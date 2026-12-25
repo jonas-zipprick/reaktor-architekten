@@ -49,6 +49,13 @@ const CORE_POS: { kind: ComponentKind; q: number; r: number }[] = [
 
 export const SCENARIOS: ScenarioDef[] = [
   {
+    id: 'klein',
+    name: 'Kleine Anlage',
+    blurb: 'Nur die sieben Grundbauteile.',
+    extras: [],
+    faceDownExtras: false,
+  },
+  {
     id: 'zufall',
     name: 'Zufälliges Kraftwerk',
     blurb: 'Sieben feste Bauteile und zwölf verdeckt gezogene Zusatzmodule.',

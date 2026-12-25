@@ -26,12 +26,14 @@ export function Board({
   targetIds,
   showLines,
   onSelect,
+  onBackground,
 }: {
   state: GameState
   selectedId: string | null
   targetIds: string[]
   showLines: boolean
   onSelect: (tile: Tile) => void
+  onBackground?: () => void
 }) {
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 })
   const viewport = useRef<HTMLDivElement>(null)
@@ -91,8 +93,13 @@ export function Board({
           setView((prev) => clampView({ ...prev, x: drag.current!.vx + dx, y: drag.current!.vy + dy }, viewport.current, boardWidth, boardHeight))
         }
       }}
-      onPointerUp={() => {
+      onPointerUp={(event) => {
+        const moved = drag.current?.moved
         drag.current = null
+        if (moved) return
+        if (event.target === event.currentTarget || (event.target as Element).classList?.contains('board-svg')) {
+          onBackground?.()
+        }
       }}
       onPointerCancel={() => {
         drag.current = null

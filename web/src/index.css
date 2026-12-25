@@ -68,6 +68,8 @@ button:disabled { opacity: 0.45; }
   background: #17211c;
   border-bottom: 4px solid #000;
 }
+.menu .row { margin: 12px 0; }
+.menu .row button { flex: 1; }
 .topbar .who { display: flex; justify-content: space-between; gap: 8px; font-size: 0.95rem; }
 .meters { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .pill {
@@ -108,7 +110,8 @@ button:disabled { opacity: 0.45; }
   padding: 6px;
   padding-bottom: calc(6px + env(safe-area-inset-bottom));
 }
-.dock-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.dock-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.dock-actions button { flex: 1 1 30%; }
 .dock-actions button { width: 100%; font-size: 0.92rem; }
 .context { display: flex; gap: 6px; flex-wrap: wrap; padding-bottom: 6px; }
 .context button { flex: 1 1 40%; }
@@ -164,7 +167,7 @@ button:disabled { opacity: 0.45; }
 }
 @media (min-width: 800px) {
   .topbar, .dock { padding-left: 12px; padding-right: 12px; }
-  .dock-actions { grid-template-columns: repeat(4, 1fr); }
+  .dock-actions button { flex: 1 1 0; }
   .context button { flex: 1 1 0; }
   .menu { max-width: 560px; margin: 0 auto; }
 }

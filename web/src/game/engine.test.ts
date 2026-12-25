@@ -21,6 +21,18 @@ function must(result: ReturnType<typeof applyAction>): GameState {
 }
 
 describe('Aufbau', () => {
+  it('startet die kleine Anlage nur mit den sieben Grundbauteilen', () => {
+    const state = createGame({
+      seed: 'klein',
+      scenarioId: 'klein',
+      playerNames: ['A'],
+      solo: true,
+    })
+    expect(state.tiles).toHaveLength(7)
+    expect(state.phase).toBe('control')
+    expect(new Set(state.tiles.map((tile) => tile.kind)).size).toBe(7)
+  })
+
   it('legt die feste Grundausstattung und bei Zufall zwölf Zusatzmodule', () => {
     const state = createGame({
       seed: 'abc',
