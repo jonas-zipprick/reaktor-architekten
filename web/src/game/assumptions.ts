@@ -33,7 +33,7 @@ export const RULE_ASSUMPTIONS: { title: string; text: string }[] = [
   },
   {
     title: 'Brennstoffnachschub',
-    text: 'Brennstoff kommt aus einem unbegrenzten Betriebslager. Nachladen kostet einen Aktionspunkt und füllt bis zur Brennkammerkapazität. Es gibt keine zusätzliche Brennstoffwirtschaft.',
+    text: 'Brennstoff kommt aus einem unbegrenzten Betriebslager. Ein grüner Chip wird auf die Brennkammer gelegt. Das kostet einen Aktionspunkt und füllt bis zur Kapazität.',
   },
   {
     title: 'Brennstabsteuerung',
@@ -45,7 +45,7 @@ export const RULE_ASSUMPTIONS: { title: string; text: string }[] = [
   },
   {
     title: 'Dampfverteilung',
-    text: 'Bypass, Sicherheitsventil, Deaerator und Druckbehälter sind freiwillige Umleitungen während der Verteilung. Ohne Turbinenventil geht der restliche Dampf automatisch zur Turbine. Mit Turbinenventil muss zurückgehaltener Dampf in einen Druckbehälter passen, sonst ist die Verteilung ungültig.',
+    text: 'Dampf liegt nach der Produktion im Sammler. In der Steuerung wird er wie Wasser aufgenommen und auf Turbine, Bypass, Sicherheitsventil, Druckbehälter oder Entgaser gelegt. Ein Turbinenventil begrenzt, wie viel Dampf in dieser Runde zur Turbine darf.',
   },
   {
     title: 'Fehlender Kondensator',

@@ -1,22 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CARD_INFO } from '../game/config'
-import {
-  applyAction,
-  canEndShift,
-  defaultDistribution,
-  expectedFeed,
-  explainAction,
-  refreshWarnings,
-} from '../game/engine'
+import { applyAction, canEndShift, expectedFeed, explainAction, refreshWarnings } from '../game/engine'
 import { predictedVoltage, voltageLimits } from '../game/demand'
-import { freeWaterSpace, isBroken, steamAmount, tileById, waterAmount } from '../game/plant'
+import { freeSteamSpace, freeWaterSpace, fuelAmount, steamAmount, tileById, waterAmount } from '../game/plant'
 import { createGame } from '../game/setup'
 import { clearCurrent, loadCurrent, loadSettings, saveCurrent, saveSettings } from '../game/storage'
-import type { Action, Balance, CardId, DistributionPlan, GameState, Mechanics, Tile } from '../game/types'
+import type { Action, Balance, CardId, GameState, Mechanics, Tile } from '../game/types'
 import { DemandMeter } from './art'
 import { Board } from './Board'
 
-type Sheet = null | 'cards' | 'distribute'
+type Sheet = null | 'cards'
+type ChipKind = 'water' | 'steam' | 'heat' | 'fuel' | 'wear' | 'marker'
+type Held = { kind: ChipKind; fromId: string }
 
 export function App() {
   const settings = useMemo(() => loadSettings(), [])
@@ -25,9 +20,8 @@ export function App() {
   const [state, setState] = useState<GameState | null>(null)
   const [sheet, setSheet] = useState<Sheet>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [waterFrom, setWaterFrom] = useState<string | null>(null)
+  const [held, setHeld] = useState<Held | null>(null)
   const [notice, setNotice] = useState('')
-  const [plan, setPlan] = useState<DistributionPlan | null>(null)
   const [scenarioId, setScenarioId] = useState('klein')
   const saved = loadCurrent()
 
@@ -65,6 +59,17 @@ export function App() {
   const player = state?.players[state.activePlayer]
   const selected = state && selectedId ? tileById(state, selectedId) : undefined
 
+  function pickChip(tile: Tile, kind: ChipKind) {
+    if (!state || state.phase !== 'control' || held) return
+    if (kind === 'water' && waterAmount(tile) > 0 && WATER_KINDS.includes(tile.kind)) setHeld({ kind, fromId: tile.id })
+    if (kind === 'steam' && steamAmount(tile) > 0 && (tile.kind === 'dampfsammler' || tile.kind === 'druckbehaelter')) setHeld({ kind, fromId: tile.id })
+    if (kind === 'heat' && tile.kind === 'brennkammer' && tile.heat > 0) setHeld({ kind, fromId: tile.id })
+    if (kind === 'wear' && (tile.wear > 0 || tile.filterLoad > 0)) setHeld({ kind, fromId: tile.id })
+    if (kind === 'marker' && tile.hot + tile.hotDirty > 0) setHeld({ kind, fromId: tile.id })
+    setSelectedId(tile.id)
+    setNotice('')
+  }
+
   function act(action: Action) {
     if (!state) return false
     const result = applyAction(state, action)
@@ -74,10 +79,6 @@ export function App() {
     }
     setNotice('')
     setState(result.state)
-    if (result.state.phase === 'distribution') {
-      setPlan(defaultDistribution(result.state))
-      setSheet('distribute')
-    }
     return true
   }
 
@@ -93,17 +94,15 @@ export function App() {
     refreshWarnings(game)
     setState(game)
     setSheet(null)
-    setWaterFrom(null)
+    setHeld(null)
     setSelectedId(null)
     clearCurrent()
   }
 
-  const waterTargets = useMemo(() => {
-    if (!state || !waterFrom) return []
-    return state.tiles
-      .filter((tile) => tile.id !== waterFrom && explainAction(state, { type: 'moveWater', fromId: waterFrom, toId: tile.id, amount: 1, viaFilter: false }) === null)
-      .map((tile) => tile.id)
-  }, [state, waterFrom])
+  const chipTargets = useMemo(() => {
+    if (!state || !held) return []
+    return state.tiles.filter((tile) => placeChip(state, held, tile.id) !== null).map((tile) => tile.id)
+  }, [state, held])
 
   if (!state) {
     return (
@@ -131,59 +130,85 @@ export function App() {
 
   const endReason = canEndShift(state)
 
-  const held = waterFrom && state ? tileById(state, waterFrom) : undefined
-  const tileActions = selected && !waterFrom ? actionsFor(state, selected) : []
+  const heldTile = held && held.fromId !== 'fluss' && held.fromId !== 'lager' ? tileById(state, held.fromId) : undefined
+  const tileActions = selected && !held ? actionsFor(state, selected) : []
+  const intake = state.tiles.find((tile) => tile.kind === 'wasserzufuhr')
+  const canDraw = Boolean(intake && explainAction(state, { type: 'drawWater' }) === null)
+  const canFuel = state.mechanics.fuel && state.tiles.some((tile) => tile.kind === 'brennkammer' && fuelAmount(tile) < state.balance.chamberFuelCapacity)
 
   return (
     <div className="app">
       <header className="topbar">
         <div className="who">
           <strong>{player?.money} Rubel</strong>
-          <span>{held ? `${waterAmount(held)} Wasser` : state.mechanics.apLimit ? `${state.actionsLeft} Aktionen` : 'Aktionen frei'}</span>
+          <span>{held ? heldLabel(state, held, heldTile) : state.mechanics.apLimit ? `${state.actionsLeft} Aktionen` : 'Aktionen frei'}</span>
         </div>
-        {state.mechanics.demand && <GridStrip state={state} plannedTurbine={sheet === 'distribute' && plan ? plan.turbine : undefined} />}
+        {state.mechanics.demand && <GridStrip state={state} />}
         {notice && <div className="warnline">{notice}</div>}
       </header>
 
       <Board
         state={state}
-        selectedId={waterFrom ?? selectedId}
-        targetIds={waterTargets}
-        showLines={Boolean(waterFrom)}
+        selectedId={held?.fromId ?? selectedId}
+        targetIds={chipTargets}
+        showLines={held?.kind === 'water' || held?.kind === 'steam'}
+        lineKind={held?.kind === 'steam' ? 'steam' : held?.kind === 'water' ? 'water' : null}
         onBackground={() => {
-          setWaterFrom(null)
+          setHeld(null)
           setSelectedId(null)
           setNotice('')
         }}
+        onChip={(tile, kind) => pickChip(tile, kind)}
         onSelect={(tile) => {
           if (state.phase === 'reveal') {
             act({ type: 'revealAll' })
             return
           }
-          if (waterFrom) {
-            if (tile.id === waterFrom) {
-              setWaterFrom(null)
+          if (held) {
+            if (tile.id === held.fromId) {
+              setHeld(null)
               setNotice('')
               return
             }
-            const moved = placeAmount(state, waterFrom, tile.id)
-            if (moved > 0 && act({ type: 'moveWater', fromId: waterFrom, toId: tile.id, amount: moved, viaFilter: false })) {
-              setWaterFrom(null)
+            const action = placeChip(state, held, tile.id)
+            if (action && act(action)) {
+              setHeld(null)
               setSelectedId(tile.id)
               return
             }
-            setWaterFrom(null)
-            setNotice('')
+            setNotice(action ? '' : 'Dieser Chip kann dort nicht liegen.')
             return
           }
           setSelectedId(tile.id)
           setSheet(null)
           setNotice('')
-          if (state.phase === 'control' && waterAmount(tile) > 0 && WATER_KINDS.includes(tile.kind)) {
-            setWaterFrom(tile.id)
-          }
+          const kind = primaryChip(state, tile)
+          if (kind) setHeld({ kind, fromId: tile.id })
         }}
       />
+
+      {(canDraw || canFuel) && state.phase === 'control' && (
+        <div className="supplies">
+          {canDraw && (
+            <button
+              className="supply"
+              onClick={() => setHeld(held?.fromId === 'fluss' ? null : { kind: 'water', fromId: 'fluss' })}
+            >
+              <span className="chip" style={{ background: '#3d8ec4' }} />
+              Fluss
+            </button>
+          )}
+          {canFuel && (
+            <button
+              className="supply"
+              onClick={() => setHeld(held?.fromId === 'lager' ? null : { kind: 'fuel', fromId: 'lager' })}
+            >
+              <span className="chip" style={{ background: '#3f8f4a' }} />
+              Lager
+            </button>
+          )}
+        </div>
+      )}
 
       <footer className="dock">
         {tileActions.length > 0 && (
@@ -197,11 +222,6 @@ export function App() {
         )}
         <div className="dock-actions">
           {state.phase === 'shift' && <button onClick={() => act({ type: 'continueShift' })}>Weiter</button>}
-          {state.phase === 'distribution' && (
-            <button className="primary" onClick={() => setSheet('distribute')}>
-              Dampf
-            </button>
-          )}
           {state.phase === 'control' && (
             <button className="primary" onClick={() => act({ type: 'beginRound' })}>
               Runde
@@ -218,7 +238,7 @@ export function App() {
               clearCurrent()
               setState(null)
               setSheet(null)
-              setWaterFrom(null)
+              setHeld(null)
             }}
           >
             Neu
@@ -268,33 +288,6 @@ export function App() {
         </div>
       )}
 
-      {sheet === 'distribute' && plan && (
-        <div className="sheet">
-          <Stepper label="Turbine" value={plan.turbine} max={plan.turbine + spareSteam(state, plan)} onChange={(turbine) => setPlan({ ...plan, turbine })} />
-          {state.tiles.some((tile) => tile.kind === 'bypassventil') && (
-            <Stepper label="Bypass" value={plan.bypass} max={plan.bypass + spareSteam(state, plan)} onChange={(bypass) => setPlan({ ...plan, bypass })} />
-          )}
-          {state.tiles.some((tile) => tile.kind === 'sicherheitsventil') && (
-            <Stepper label="Ablassen" value={plan.vent} max={plan.vent + spareSteam(state, plan)} onChange={(vent) => setPlan({ ...plan, vent })} />
-          )}
-          {state.tiles.some((tile) => tile.kind === 'druckbehaelter') && (
-            <Stepper label="Speichern" value={plan.store} max={plan.store + spareSteam(state, plan)} onChange={(store) => setPlan({ ...plan, store })} />
-          )}
-          {state.tiles.some((tile) => tile.kind === 'deaerator') && (
-            <Stepper label="Entgaser" value={plan.deaerator} max={plan.deaerator + spareSteam(state, plan)} onChange={(deaerator) => setPlan({ ...plan, deaerator })} />
-          )}
-          {explainAction(state, { type: 'distribute', plan }) && <p>{explainAction(state, { type: 'distribute', plan })}</p>}
-          <button
-            className="primary"
-            onClick={() => {
-              if (act({ type: 'distribute', plan })) setSheet(null)
-            }}
-          >
-            Bestätigen
-          </button>
-        </div>
-      )}
-
       {sheet === 'cards' && player && state.phase !== 'handoff' && (
         <div className="sheet">
           <h2>Kontakte</h2>
@@ -318,37 +311,6 @@ export function App() {
   )
 }
 
-function spareSteam(state: GameState, plan: DistributionPlan): number {
-  return Math.max(0, steamTotal(state) - plan.bypass - plan.vent - plan.store - plan.turbine - plan.deaerator)
-}
-
-function steamTotal(state: GameState): number {
-  return state.tiles.reduce(
-    (sum, tile) => sum + (tile.kind === 'dampfsammler' || tile.kind === 'druckbehaelter' ? steamAmount(tile) : 0),
-    0,
-  )
-}
-
-function Stepper({
-  label,
-  value,
-  max,
-  onChange,
-}: {
-  label: string
-  value: number
-  max?: number
-  onChange: (value: number) => void
-}) {
-  return (
-    <div className="stepper">
-      <span>{label}</span>
-      <button onClick={() => onChange(Math.max(0, value - 1))}>−</button>
-      <strong>{value}</strong>
-      <button onClick={() => onChange(max === undefined ? value + 1 : Math.min(max, value + 1))}>+</button>
-    </div>
-  )
-}
 
 function CardView({ card, onPlay }: { card: CardId; onPlay: () => void }) {
   const info = CARD_INFO[card]
@@ -362,9 +324,9 @@ function CardView({ card, onPlay }: { card: CardId; onPlay: () => void }) {
   )
 }
 
-function GridStrip({ state, plannedTurbine }: { state: GameState; plannedTurbine?: number }) {
+function GridStrip({ state }: { state: GameState }) {
   const limits = voltageLimits(state)
-  const feed = expectedFeed(state, plannedTurbine)
+  const feed = expectedFeed(state)
   const predicted = predictedVoltage(state, feed)
   return (
     <div className="gridstrip">
@@ -381,31 +343,78 @@ function GridStrip({ state, plannedTurbine }: { state: GameState; plannedTurbine
 
 const WATER_KINDS: Tile['kind'][] = ['wasserzufuhr', 'kuehlwasserbecken', 'dampferzeuger', 'kondensator', 'rueckhaltebecken', 'waermetauscher']
 
-function placeAmount(state: GameState, fromId: string, toId: string): number {
-  const from = tileById(state, fromId)
-  const to = tileById(state, toId)
-  if (!from || !to) return 0
-  const limit = Math.min(waterAmount(from), freeWaterSpace(to, state.balance))
+function primaryChip(state: GameState, tile: Tile): ChipKind | null {
+  if (state.phase !== 'control') return null
+  if ((tile.kind === 'dampfsammler' || tile.kind === 'druckbehaelter') && steamAmount(tile) > 0) return 'steam'
+  if (WATER_KINDS.includes(tile.kind) && waterAmount(tile) > 0) return 'water'
+  if (tile.kind === 'brennkammer' && tile.heat > 0) return 'heat'
+  if (tile.wear > 0 || tile.filterLoad > 0) return 'wear'
+  if (tile.hot + tile.hotDirty > 0) return 'marker'
+  return null
+}
+
+function heldLabel(_state: GameState, held: Held, tile: Tile | undefined): string {
+  if (held.kind === 'water' && held.fromId === 'fluss') return 'Wasser aus dem Fluss'
+  if (held.kind === 'fuel') return 'Brennstoff'
+  if (!tile) return 'Chip'
+  if (held.kind === 'water') return `${waterAmount(tile)} Wasser`
+  if (held.kind === 'steam') return `${steamAmount(tile)} Dampf`
+  if (held.kind === 'heat') return `${tile.heat} Wärme`
+  if (held.kind === 'wear') return `${tile.wear + tile.filterLoad} Verschleiß`
+  return `${tile.hot + tile.hotDirty} Marker`
+}
+
+function largest(state: GameState, limit: number, build: (amount: number) => Action): Action | null {
   for (let amount = limit; amount >= 1; amount--) {
-    if (!explainAction(state, { type: 'moveWater', fromId, toId, amount, viaFilter: false })) return amount
+    const action = build(amount)
+    if (explainAction(state, action) === null) return action
   }
-  return 0
+  return null
+}
+
+function placeChip(state: GameState, held: Held, toId: string): Action | null {
+  const to = tileById(state, toId)
+  if (!to) return null
+  if (held.kind === 'water' && held.fromId === 'fluss') {
+    if (to.kind !== 'wasserzufuhr') return null
+    return explainAction(state, { type: 'drawWater' }) === null ? { type: 'drawWater' } : null
+  }
+  if (held.kind === 'fuel') {
+    if (to.kind !== 'brennkammer') return null
+    const room = state.balance.chamberFuelCapacity - fuelAmount(to)
+    return largest(state, room, (amount) => ({ type: 'reloadFuel', chamberId: to.id, amount }))
+  }
+  const from = tileById(state, held.fromId)
+  if (!from) return null
+  if (held.kind === 'water') {
+    const limit = Math.min(waterAmount(from), freeWaterSpace(to, state.balance))
+    return largest(state, limit, (amount) => ({ type: 'moveWater', fromId: from.id, toId, amount, viaFilter: false }))
+  }
+  if (held.kind === 'steam') {
+    const limit = to.kind === 'dampfsammler' || to.kind === 'druckbehaelter' ? Math.min(steamAmount(from), freeSteamSpace(to, state.balance)) : steamAmount(from)
+    return largest(state, limit, (amount) => ({ type: 'moveSteam', fromId: from.id, toId, amount }))
+  }
+  if (held.kind === 'heat') {
+    if (to.kind !== 'kuehlturm') return null
+    return largest(state, from.heat, (amount) => ({ type: 'cool', chamberId: from.id, amount }))
+  }
+  if (held.kind === 'wear') {
+    if (to.kind !== 'abfalllager') return null
+    return largest(state, from.wear + from.filterLoad, (amount) => ({ type: 'repair', tileId: from.id, amount }))
+  }
+  if (held.kind === 'marker') {
+    if (to.kind !== 'endlager') return null
+    return largest(state, from.hot + from.hotDirty, (amount) => ({ type: 'decontaminate', tileId: from.id, amount }))
+  }
+  return null
 }
 
 function actionsFor(state: GameState, tile: Tile): { label: string; action: Action }[] {
   const actions: { label: string; action: Action }[] = []
   if (tile.kind === 'brennkammer' && !tile.running) actions.push({ label: 'Starten', action: { type: 'startChamber', tileId: tile.id } })
-  if (tile.kind === 'brennkammer' && tile.fuel + tile.poisonedFuel <= 1) {
-    actions.push({ label: 'Nachladen', action: { type: 'reloadFuel', chamberId: tile.id, amount: 2 } })
-  }
   if (tile.kind === 'brennstabsteuerung') {
     actions.push({ label: 'Mehr', action: { type: 'adjustRods', tileId: tile.id, delta: 1 } })
     actions.push({ label: 'Weniger', action: { type: 'adjustRods', tileId: tile.id, delta: -1 } })
-  }
-  if (tile.kind === 'wasserzufuhr') actions.push({ label: 'Wasser holen', action: { type: 'drawWater' } })
-  if (tile.kind === 'kuehlturm' && state.tiles.some((item) => item.kind === 'brennkammer' && item.heat > 0)) {
-    const chamber = state.tiles.find((item) => item.kind === 'brennkammer' && item.heat > 0)
-    if (chamber) actions.push({ label: 'Kühlen', action: { type: 'cool', chamberId: chamber.id, amount: 3 } })
   }
   if (tile.kind === 'turbinenbremse') actions.push({ label: 'Bremsen', action: { type: 'brake', amount: 2 } })
   if (tile.kind === 'notabschaltung') actions.push({ label: 'Not-Aus', action: { type: 'emergencyStop' } })
@@ -415,7 +424,5 @@ function actionsFor(state: GameState, tile: Tile): { label: string; action: Acti
     actions.push({ label: 'Phase +', action: { type: 'correctPhase', delta: 1 } })
     actions.push({ label: 'Phase −', action: { type: 'correctPhase', delta: -1 } })
   }
-  if (isBroken(tile, state.balance) || tile.wear > 0) actions.push({ label: 'Reparieren', action: { type: 'repair', tileId: tile.id, amount: 2 } })
-  if (tile.hot + tile.hotDirty > 0) actions.push({ label: 'Dekontaminieren', action: { type: 'decontaminate', tileId: tile.id, amount: state.balance.deconCapacity } })
   return actions.filter((item) => explainAction(state, item.action) === null)
 }

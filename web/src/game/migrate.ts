@@ -42,6 +42,7 @@ export function migrateState(raw: GameState): GameState {
     state.currentDemand = state.demandQueue.shift() ?? null
     state.nextDemand = state.demandQueue.shift() ?? null
   }
+  if (state.phase === 'distribution') state.phase = 'control'
   state.stats = migrateStats(state.stats)
   state.tiles = state.tiles.filter((tile): tile is Tile => Boolean(tile) && typeof tile === 'object')
   for (const tile of state.tiles) migrateTile(tile)

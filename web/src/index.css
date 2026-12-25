@@ -101,7 +101,9 @@ button:disabled { opacity: 0.45; }
 .hex { cursor: pointer; }
 .hex-body { width: 48px; height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; pointer-events: none; position: relative; }
 .machine-art { width: 32px; height: 32px; }
-.chip-stack { display: flex; height: 12px; }
+.chip-stack { display: flex; height: 12px; pointer-events: auto; }
+.supplies { display: flex; gap: 8px; padding: 4px 8px; }
+.supply { display: flex; align-items: center; gap: 6px; min-height: 36px; background: #24352c; color: #f6edd4; border: 1px solid #1b1b1b; }
 .chip { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #111; display: inline-block; }
 
 .dock {

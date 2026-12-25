@@ -342,6 +342,7 @@ export type Action =
   | { type: 'adjustRods'; tileId: string; delta: 1 | -1 }
   | { type: 'drawWater' }
   | { type: 'moveWater'; fromId: string; toId: string; amount: number; viaFilter: boolean }
+  | { type: 'moveSteam'; fromId: string; toId: string; amount: number }
   | { type: 'cool'; chamberId: string; amount: number }
   | { type: 'brake'; amount: number }
   | { type: 'closeGrid' }

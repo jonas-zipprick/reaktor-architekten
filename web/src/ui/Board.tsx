@@ -25,14 +25,18 @@ export function Board({
   selectedId,
   targetIds,
   showLines,
+  lineKind,
   onSelect,
+  onChip,
   onBackground,
 }: {
   state: GameState
   selectedId: string | null
   targetIds: string[]
   showLines: boolean
+  lineKind?: 'water' | 'steam' | null
   onSelect: (tile: Tile) => void
+  onChip?: (tile: Tile, kind: 'water' | 'steam' | 'heat' | 'wear' | 'marker') => void
   onBackground?: () => void
 }) {
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 })
@@ -175,6 +179,7 @@ export function Board({
                       hotDirtySteam={tile.hotDirtySteam}
                       radioWaste={tile.radioWaste}
                       wear={tile.wear + tile.filterLoad + tile.waste}
+                      onPick={onChip ? (kind) => onChip(tile, kind) : undefined}
                     />
                     <MachineArt kind={tile.kind} />
                     {tile.radioactive && <span className="rad-mark">☢</span>}
@@ -189,20 +194,23 @@ export function Board({
             </g>
           )
         })}
-        {showLines && (
+        {showLines && lineKind === 'water' && (
           <g pointerEvents="none">
             {drawCircuit(
               separated
-                ? pathOf(['brennkammer', 'waermetauscher', 'brennkammer'])
-                : pathOf(['wasserzufuhr', 'brennkammer', 'dampferzeuger']),
-              separated ? '#c4492c' : '#3f8f4a',
+                ? pathOf(['waermetauscher', 'dampferzeuger', 'kondensator', 'waermetauscher'])
+                : pathOf(['wasserzufuhr', 'dampferzeuger', 'kondensator', 'wasserzufuhr']),
+              '#1d4e89',
             )}
-            {drawCircuit(
-              separated
-                ? pathOf(['waermetauscher', 'dampferzeuger', 'dampfsammler', 'turbine', 'kondensator', 'waermetauscher'])
-                : pathOf(['dampferzeuger', 'dampfsammler', 'turbine', 'kondensator', 'wasserzufuhr']),
-              separated ? '#1d4e89' : '#8d1f1f',
-            )}
+          </g>
+        )}
+        {showLines && lineKind === 'steam' && (
+          <g pointerEvents="none">
+            {drawCircuit(pathOf(['dampferzeuger', 'dampfsammler', 'turbine', 'kondensator']), '#8d1f1f')}
+            {drawCircuit(pathOf(['dampfsammler', 'bypassventil', 'kondensator']), '#8d1f1f')}
+            {drawCircuit(pathOf(['dampfsammler', 'druckbehaelter']), '#8d1f1f')}
+            {drawCircuit(pathOf(['dampfsammler', 'sicherheitsventil']), '#8d1f1f')}
+            {drawCircuit(pathOf(['dampfsammler', 'deaerator']), '#8d1f1f')}
           </g>
         )}
         {centers.map(({ tile, x, y }) => {

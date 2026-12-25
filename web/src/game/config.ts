@@ -79,7 +79,7 @@ export const KIND_RULE: Record<ComponentKind, string> = {
     'Muss mit passender Drehzahl und Phase ans Netz. Die Phasenanzeige hat zwei Zeiger mit je sechs Stellungen.',
   netzanschluss: 'Zeigt, ob das Kraftwerk Strom ins Netz speist.',
   dampfsammler:
-    'Sammelt den Dampf der Runde. Ohne Ventile muss aller Dampf sofort zur Turbine.',
+    'Sammelt den Dampf der Runde. Von hier wird er als Chip weitergelegt.',
   brennstabsteuerung:
     'Steuert genau eine Brennkammer. Eine Aktion ändert die Leistung um eine Stufe.',
   kuehlwasserbecken: 'Speichert Wasser und kann den Dampferzeuger speisen. Startet voll.',

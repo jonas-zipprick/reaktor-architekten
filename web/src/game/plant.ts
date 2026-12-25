@@ -152,6 +152,11 @@ export function freeWaterSpace(tile: Tile, balance: Balance): number {
   return Math.max(0, storageCapacity(tile, balance) - waterAmount(tile))
 }
 
+export function freeSteamSpace(tile: Tile, balance: Balance): number {
+  if (tile.kind !== 'dampfsammler' && tile.kind !== 'druckbehaelter') return 0
+  return Math.max(0, usableCapacity(tile, balance) - steamAmount(tile))
+}
+
 export function labelTiles(tiles: Tile[]): void {
   const counts: Partial<Record<ComponentKind, number>> = {}
   const seen: Partial<Record<ComponentKind, number>> = {}

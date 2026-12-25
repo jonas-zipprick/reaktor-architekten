@@ -11,7 +11,6 @@ import {
   addFluid,
   cleanBlack,
   drawRiver,
-  emptyFluid,
   fluidRadio,
   fluidTotal,
   irradiate,
@@ -31,6 +30,7 @@ import {
   assignRods,
   chamberHasRods,
   cloneState,
+  freeSteamSpace,
   freeWaterSpace,
   fuelAmount,
   heatCapacity,
@@ -53,7 +53,6 @@ import type {
   ActionResult,
   CardId,
   ComponentKind,
-  DistributionPlan,
   GameState,
   Tile,
 } from './types'
@@ -250,76 +249,8 @@ function syncReady(state: GameState): { ok: boolean; reason: string } {
   return { ok: true, reason: '' }
 }
 
-function needsDistribution(state: GameState): boolean {
-  const kinds: ComponentKind[] = [
-    'bypassventil',
-    'sicherheitsventil',
-    'deaerator',
-    'druckbehaelter',
-    'turbinenventil',
-  ]
-  return state.tiles.some((tile) => kinds.includes(tile.kind) && !isBroken(tile, state.balance))
-}
-
 function collector(state: GameState): Tile | undefined {
   return tilesOf(state, 'dampfsammler')[0]
-}
-
-function steamPool(state: GameState): Fluid {
-  const pool = emptyFluid()
-  const col = collector(state)
-  if (col) addFluid(pool, readSteam(col))
-  for (const vessel of tilesOf(state, 'druckbehaelter')) addFluid(pool, readSteam(vessel))
-  return pool
-}
-
-export function defaultDistribution(state: GameState): DistributionPlan {
-  const pool = steamPool(state)
-  const total = fluidTotal(pool)
-  const bypassCap = tilesOf(state, 'bypassventil')
-    .filter((tile) => !isBroken(tile, state.balance))
-    .reduce((sum, tile) => sum + usableCapacity(tile, state.balance), 0)
-  const econ = tilesOf(state, 'turbine').reduce(
-    (sum, tile) => sum + (isBroken(tile, state.balance) ? 0 : usableCapacity(tile, state.balance)),
-    0,
-  )
-  const vesselSpace = tilesOf(state, 'druckbehaelter')
-    .filter((tile) => !isBroken(tile, state.balance))
-    .reduce((sum, tile) => sum + Math.max(0, usableCapacity(tile, state.balance) - steamAmount(tile)), 0)
-  let bypass = 0
-  let store = 0
-  let turbine = total
-  if (!state.gridConnected && state.rpm < state.balance.syncRpm) {
-    turbine = Math.min(total, Math.max(0, state.balance.syncRpm - state.rpm + state.balance.friction))
-    const rest = total - turbine
-    store = Math.min(rest, vesselSpace)
-    bypass = Math.min(rest - store, bypassCap)
-    turbine += rest - store - bypass
-  } else if (state.gridConnected) {
-    turbine = Math.min(total, Math.max(econ, 0))
-    const rest = total - turbine
-    store = Math.min(rest, vesselSpace)
-    bypass = Math.min(rest - store, bypassCap)
-    turbine += rest - store - bypass
-  }
-  const dirtyWater = state.tiles.reduce((sum, tile) => sum + tile.dirty, 0)
-  const deaeratorReady = tilesOf(state, 'deaerator').some((tile) => !isBroken(tile, state.balance))
-  const deaerator = deaeratorReady && dirtyWater > 0 && turbine > 0 && state.gridConnected ? 0 : 0
-  return {
-    release: tilesOf(state, 'druckbehaelter').reduce((sum, tile) => sum + steamAmount(tile), 0),
-    bypass,
-    vent: 0,
-    deaerator,
-    store,
-    turbine,
-    deaeratorTargetId: state.tiles.find((tile) => tile.dirty > 0)?.id ?? null,
-  }
-}
-
-function clearCollectorAndVessels(state: GameState): void {
-  const col = collector(state)
-  if (col) writeSteam(col, emptyFluid())
-  for (const vessel of tilesOf(state, 'druckbehaelter')) writeSteam(vessel, emptyFluid())
 }
 
 function condense(state: GameState, fluid: Fluid): void {
@@ -439,116 +370,7 @@ function produce(state: GameState): void {
   log(state, `Der Dampfsammler nimmt ${made} Dampf auf.`, 'info')
 }
 
-function applyDistribution(state: GameState, plan: DistributionPlan): string | null {
-  const pool = steamPool(state)
-  const total = fluidTotal(pool)
-  const bypassCap = tilesOf(state, 'bypassventil')
-    .filter((tile) => !isBroken(tile, state.balance))
-    .reduce((sum, tile) => sum + usableCapacity(tile, state.balance), 0)
-  const ventCap = tilesOf(state, 'sicherheitsventil')
-    .filter((tile) => !isBroken(tile, state.balance))
-    .reduce((sum, tile) => sum + usableCapacity(tile, state.balance), 0)
-  const vesselCap = tilesOf(state, 'druckbehaelter')
-    .filter((tile) => !isBroken(tile, state.balance))
-    .reduce((sum, tile) => sum + usableCapacity(tile, state.balance), 0)
-  const hasValve = tilesOf(state, 'turbinenventil').some((tile) => !isBroken(tile, state.balance))
-  const deaerator = tilesOf(state, 'deaerator').find((tile) => !isBroken(tile, state.balance))
-
-  const bypass = Math.max(0, Math.floor(plan.bypass))
-  const vent = Math.max(0, Math.floor(plan.vent))
-  const deaeratorUse = Math.max(0, Math.floor(plan.deaerator))
-  const store = Math.max(0, Math.floor(plan.store))
-  let turbine = Math.max(0, Math.floor(plan.turbine))
-
-  if (bypass > bypassCap) return 'Das Bypassventil schafft diese Menge nicht.'
-  if (vent > ventCap) return 'Das Sicherheitsventil schafft diese Menge nicht.'
-  if (store > vesselCap) return 'Die Druckbehälter haben nicht genug Platz.'
-  if (deaeratorUse > 0 && !deaerator) return 'Kein betriebsbereiter Entgaser vorhanden.'
-  if (deaeratorUse > (deaerator ? usableCapacity(deaerator, state.balance) : 0)) {
-    return 'Der Entgaser schafft diese Menge nicht.'
-  }
-  if (deaeratorUse > 0 && wasteSpace(state) < 1 && tilesOf(state, 'abfalllager').length > 0) {
-    return 'Für den Entgaser fehlt Platz im Abfalllager.'
-  }
-
-  const assigned = bypass + vent + deaeratorUse + store + turbine
-  if (!hasValve) {
-    turbine = total - bypass - vent - deaeratorUse - store
-    if (turbine < 0) return 'Es ist mehr Dampf umgeleitet als vorhanden.'
-  } else if (assigned !== total) {
-    return `Die Verteilung muss genau ${total} Dampf zuweisen. Aktuell ${assigned}.`
-  }
-  if (hasValve && store < total - bypass - vent - deaeratorUse - turbine) {
-    return 'Zurückgehaltener Dampf braucht Platz im Druckbehälter.'
-  }
-
-  const left = { ...pool }
-  clearCollectorAndVessels(state)
-
-  const take = (amount: number) => takeFluid(left, amount)
-
-  if (deaeratorUse > 0 && deaerator) {
-    const part = take(Math.min(deaeratorUse, state.balance.deaeratorSteam))
-    const target = plan.deaeratorTargetId ? tileById(state, plan.deaeratorTargetId) : undefined
-    const spot = target && target.dirty + target.hotDirty > 0 ? target : state.tiles.find((tile) => tile.dirty + tile.hotDirty > 0)
-    let cleaned = 0
-    if (spot) {
-      const bag = { clean: spot.water, dirty: spot.dirty, hot: spot.hot, hotDirty: spot.hotDirty }
-      const result = cleanBlack(bag, usableCapacity(deaerator, state.balance))
-      cleaned = result.cleaned
-      if (cleaned > 0) {
-        if (!depositWaste(state, cleaned, false)) return 'Abfall kann nicht eingelagert werden.'
-        spot.water = result.fluid.clean
-        spot.dirty = result.fluid.dirty
-        spot.hot = result.fluid.hot
-        spot.hotDirty = result.fluid.hotDirty
-      }
-    }
-    const home = spot ?? tilesOf(state, 'wasserzufuhr')[0]
-    if (home) putWater(home, part)
-    if (fluidRadio(part) > 0 && home) markRadioactive(state, home)
-    noteUse(state, 'deaerator')
-    log(state, `Der Deaerator reinigt ${cleaned} Wasser und verbraucht Dampf. Radioaktivität bleibt.`, 'info')
-  }
-
-  if (vent > 0) {
-    discharge(state, take(vent), 'Sicherheitsventil')
-    noteUse(state, 'sicherheitsventil')
-  }
-
-  if (bypass > 0) {
-    const part = take(bypass)
-    noteUse(state, 'bypassventil')
-    log(state, `Das Bypassventil leitet ${bypass} Dampf um.`, 'info')
-    condense(state, part)
-  }
-
-  if (store > 0) {
-    let remaining = take(store)
-    for (const vessel of tilesOf(state, 'druckbehaelter')) {
-      if (isBroken(vessel, state.balance)) continue
-      const room = usableCapacity(vessel, state.balance)
-      const chunk = takeFluid(remaining, room)
-      const held = readSteam(vessel)
-      addFluid(held, chunk)
-      writeSteam(vessel, held)
-      if (fluidRadio(chunk) > 0) markRadioactive(state, vessel)
-    }
-    noteUse(state, 'druckbehaelter')
-    log(state, `${store} Dampf bleiben im Druckbehälter.`, 'info')
-  }
-
-  const delivered = fluidTotal(left)
-  if (hasValve) turbine = Math.min(turbine, delivered)
-  else turbine = delivered
-  const sent = take(turbine)
-  runTurbine(state, sent)
-  if (fluidTotal(left) > 0) return 'Es bleibt unverteilter Dampf übrig.'
-  state.lastDistribution = { ...plan, turbine, vent, bypass, store, deaerator: deaeratorUse }
-  return null
-}
-
-function runTurbine(state: GameState, fluid: Fluid): void {
+function runTurbine(state: GameState, fluid: Fluid, applyFriction = true): void {
   const steam = fluidTotal(fluid)
   const turbine = tilesOf(state, 'turbine')[0]
   log(state, `Die Turbine erhält ${steam} Dampf.`, 'info')
@@ -564,8 +386,10 @@ function runTurbine(state: GameState, fluid: Fluid): void {
   if (!state.gridConnected) {
     state.rpm += steam
     log(state, `Die Drehzahl steigt auf ${state.rpm}.`, 'info')
-    state.rpm = Math.max(0, state.rpm - state.balance.friction)
-    log(state, `Die Reibung senkt die Drehzahl auf ${state.rpm}.`, 'info')
+    if (applyFriction) {
+      state.rpm = Math.max(0, state.rpm - state.balance.friction)
+      log(state, `Die Reibung senkt die Drehzahl auf ${state.rpm}.`, 'info')
+    }
     if (state.mechanics.overspeed && state.rpm >= state.balance.overspeedRpm) {
       state.stats.incidents += 1
       state.gridConnected = false
@@ -582,8 +406,10 @@ function runTurbine(state: GameState, fluid: Fluid): void {
 
   state.rpm = state.balance.syncRpm
   const econ = usableCapacity(turbine, state.balance)
-  const useful = Math.min(steam, econ)
-  const extra = Math.max(0, steam - econ)
+  const already = turbine.usedThisRound
+  const useful = Math.min(steam, Math.max(0, econ - already))
+  const extra = Math.max(0, steam - useful)
+  turbine.usedThisRound += steam
   const player = active(state)
   const gained = useful * state.balance.incomePerSteam * state.incomeMultiplier
   player.money += gained
@@ -676,7 +502,6 @@ function settleDemand(state: GameState): void {
 }
 
 function finishRound(state: GameState): void {
-  settleDemand(state)
   if (state.envShieldRounds > 0) state.envShieldRounds -= 1
   if (state.inspectShield > 0) state.inspectShield -= 1
   advancePhases(state)
@@ -700,25 +525,21 @@ function finishRound(state: GameState): void {
 }
 
 function beginProduction(state: GameState, original: GameState): ActionResult {
+  void original
+  if (state.stats.rounds > 0) {
+    settleDemand(state)
+    beginNextOperatingRound(state)
+  }
   produce(state)
   if (meltdownIfNeeded(state, 'Nach der Produktion überschritt die Wärme die Kapazität.')) return succeed(state)
-  if (needsDistribution(state)) {
-    state.phase = 'distribution'
-    log(state, 'Dampfverteilung: Umleitungen und Turbinenmenge festlegen.', 'info')
-    return succeed(state)
-  }
-  const pool = steamPool(state)
-  const plan: DistributionPlan = {
-    release: 0,
-    bypass: 0,
-    vent: 0,
-    deaerator: 0,
-    store: 0,
-    turbine: fluidTotal(pool),
-    deaeratorTargetId: null,
-  }
-  const problem = applyDistribution(state, plan)
-  if (problem) return fail(original, problem)
+  const collectorTile = collector(state)
+  log(
+    state,
+    collectorTile
+      ? `Der Dampf bleibt im Sammler (${steamAmount(collectorTile)}). In der Steuerung wird er als Chip weitergelegt.`
+      : 'Es gibt keinen Dampfsammler.',
+    'info',
+  )
   finishRound(state)
   return succeed(state)
 }
@@ -949,8 +770,13 @@ function handoff(state: GameState, forced: boolean): string | null {
       return `Diese Schicht braucht noch ${state.minRoundsThisShift - state.roundsThisShift} Betriebsrunde(n).`
     }
   }
-  if (state.phase === 'distribution') return 'Zuerst die Dampfverteilung abschließen.'
-  if (state.phase === 'shift') beginNextOperatingRound(state)
+  if (state.phase === 'control' && state.stats.rounds > 0) settleDemand(state)
+  if (state.phase === 'shift' && state.stats.rounds > 0) {
+    settleDemand(state)
+    beginNextOperatingRound(state)
+  } else if (state.phase === 'shift') {
+    beginNextOperatingRound(state)
+  }
   const next = state.solo ? state.activePlayer : (state.activePlayer + 1) % state.players.length
   log(state, `${active(state).name} übergibt die Schicht.`, 'info')
   state.activePlayer = next
@@ -1087,15 +913,116 @@ function applyDev(state: GameState, action: Extract<Action, { type: 'dev' }>): s
   if (patch.skipRound && state.phase === 'control') {
     const produced = beginProduction(state, state)
     if (!produced.ok) return produced.reason ?? 'Runde konnte nicht übersprungen werden.'
-    const phaseAfter = produced.state.phase
-    if (phaseAfter === 'distribution') {
-      Object.assign(state, produced.state)
-      const problem = applyDistribution(state, defaultDistribution(state))
-      if (problem) return problem
-      finishRound(state)
+    Object.assign(state, produced.state)
+    const col = collector(state)
+    const turbine = tilesOf(state, 'turbine')[0]
+    if (col && turbine && steamAmount(col) > 0 && produced.state.phase === 'shift') {
+      state.phase = 'control'
+      const moved = applyAction(state, { type: 'moveSteam', fromId: col.id, toId: turbine.id, amount: steamAmount(col) })
+      if (moved.ok) Object.assign(state, moved.state)
+      state.phase = 'shift'
     }
   }
   log(state, 'Entwicklereingriff ausgeführt.', 'info')
+  return null
+}
+
+function takeSteam(tile: Tile, amount: number): Fluid {
+  const bag = readSteam(tile)
+  const taken = takeFluid(bag, amount)
+  writeSteam(tile, bag)
+  return taken
+}
+
+function putSteam(tile: Tile, fluid: Fluid): void {
+  const bag = readSteam(tile)
+  addFluid(bag, fluid)
+  writeSteam(tile, bag)
+}
+
+function moveSteam(state: GameState, fromId: string, toId: string, rawAmount: number): string | null {
+  const from = tileById(state, fromId)
+  const to = tileById(state, toId)
+  if (!from || !to) return 'Quelle oder Ziel fehlt.'
+  if (from.id === to.id) return 'Quelle und Ziel sind gleich.'
+  if (from.kind !== 'dampfsammler' && from.kind !== 'druckbehaelter') return 'Dampf liegt nur im Sammler oder Druckbehälter.'
+  const targets: ComponentKind[] = ['dampfsammler', 'druckbehaelter', 'turbine', 'bypassventil', 'sicherheitsventil', 'deaerator']
+  if (!targets.includes(to.kind)) return 'Dampf kann dort nicht abgelegt werden.'
+  if (isBroken(to, state.balance) && to.kind !== 'turbine') return `${to.label} ist defekt.`
+  const amount = Math.floor(rawAmount)
+  if (amount <= 0) return 'Die Menge muss mindestens 1 sein.'
+  if (steamAmount(from) < amount) return 'Dort liegt nicht genug Dampf.'
+
+  if (to.kind === 'dampfsammler' || to.kind === 'druckbehaelter') {
+    if (freeSteamSpace(to, state.balance) < amount) return 'Am Ziel ist nicht genug Platz.'
+  }
+  if (to.kind === 'turbine') {
+    const valve = tilesOf(state, 'turbinenventil').find((tile) => !isBroken(tile, state.balance))
+    if (valve && valve.usedThisRound + amount > usableCapacity(valve, state.balance)) {
+      return 'Das Turbinenventil lässt diese Runde nicht mehr Dampf durch.'
+    }
+  }
+  if (to.kind === 'bypassventil' || to.kind === 'sicherheitsventil') {
+    if (to.usedThisRound + amount > usableCapacity(to, state.balance)) return `${to.label} schafft diese Menge nicht.`
+  }
+  if (to.kind === 'deaerator') {
+    const room = Math.max(0, Math.min(state.balance.deaeratorSteam, usableCapacity(to, state.balance)) - to.usedThisRound)
+    if (amount > room) return 'Der Entgaser schafft diese Menge nicht.'
+    if (wasteSpace(state) < 1 && tilesOf(state, 'abfalllager').length > 0) return 'Für den Entgaser fehlt Platz im Abfalllager.'
+  }
+
+  const cost = spend(state, 1)
+  if (cost) return cost
+  const moved = takeSteam(from, amount)
+
+  if (to.kind === 'dampfsammler' || to.kind === 'druckbehaelter') {
+    putSteam(to, moved)
+    if (fluidRadio(moved) > 0) markRadioactive(state, to)
+    log(state, `${amount} Dampf von ${from.label} nach ${to.label}.`, 'info')
+    return null
+  }
+  if (to.kind === 'bypassventil') {
+    to.usedThisRound += amount
+    noteUse(state, 'bypassventil')
+    log(state, `Das Bypassventil leitet ${amount} Dampf um.`, 'info')
+    condense(state, moved)
+    return null
+  }
+  if (to.kind === 'sicherheitsventil') {
+    to.usedThisRound += amount
+    noteUse(state, 'sicherheitsventil')
+    discharge(state, moved, 'Sicherheitsventil')
+    return null
+  }
+  if (to.kind === 'deaerator') {
+    to.usedThisRound += amount
+    const spot = state.tiles.find((tile) => tile.dirty + tile.hotDirty > 0)
+    let cleaned = 0
+    if (spot) {
+      const bag = { clean: spot.water, dirty: spot.dirty, hot: spot.hot, hotDirty: spot.hotDirty }
+      const result = cleanBlack(bag, usableCapacity(to, state.balance))
+      cleaned = result.cleaned
+      if (cleaned > 0) {
+        if (!depositWaste(state, cleaned, false)) return 'Abfall kann nicht eingelagert werden.'
+        spot.water = result.fluid.clean
+        spot.dirty = result.fluid.dirty
+        spot.hot = result.fluid.hot
+        spot.hotDirty = result.fluid.hotDirty
+      }
+    }
+    const home = spot ?? tilesOf(state, 'wasserzufuhr')[0]
+    if (home) putFluid(home, moved)
+    if (fluidRadio(moved) > 0 && home) markRadioactive(state, home)
+    noteUse(state, 'deaerator')
+    log(state, `Der Entgaser reinigt ${cleaned} Wasser und verbraucht Dampf.`, 'info')
+    return null
+  }
+
+  const valve = tilesOf(state, 'turbinenventil').find((tile) => !isBroken(tile, state.balance))
+  if (valve) valve.usedThisRound += amount
+  const turbine = tilesOf(state, 'turbine')[0]
+  const first = !turbine || turbine.usedThisRound === 0
+  runTurbine(state, moved, first && !state.gridConnected)
   return null
 }
 
@@ -1134,7 +1061,6 @@ export function applyAction(current: GameState, action: Action): ActionResult {
   if (action.type === 'continueShift') {
     if (state.phase !== 'shift') return fail(current, 'Die Schicht kann jetzt nicht fortgesetzt werden.')
     state.phase = 'control'
-    beginNextOperatingRound(state)
     return succeed(state)
   }
 
@@ -1188,12 +1114,7 @@ export function applyAction(current: GameState, action: Action): ActionResult {
   }
 
   if (action.type === 'distribute') {
-    if (state.phase !== 'distribution') return fail(current, 'Gerade wird kein Dampf verteilt.')
-    const snapshot = cloneState(current)
-    const problem = applyDistribution(state, action.plan)
-    if (problem) return fail(snapshot, problem)
-    finishRound(state)
-    return succeed(state)
+    return fail(current, 'Dampf wird als Chip verschoben.')
   }
 
   if (action.type === 'setCoolingOrder') {
@@ -1261,6 +1182,12 @@ export function applyAction(current: GameState, action: Action): ActionResult {
     if (fluidRadio(drawn) > 0) markRadioactive(state, intake)
     noteUse(state, 'wasserzufuhr')
     log(state, `${fluidTotal(drawn)} Wasserchips kommen aus dem Fluss an die Zufuhr.`, fluidRadio(drawn) > 0 ? 'warn' : 'info')
+    return succeed(state)
+  }
+
+  if (action.type === 'moveSteam') {
+    const problem = moveSteam(state, action.fromId, action.toId, action.amount)
+    if (problem) return fail(current, problem)
     return succeed(state)
   }
 
@@ -1437,7 +1364,6 @@ export function applyAction(current: GameState, action: Action): ActionResult {
 
 export function canEndShift(state: GameState): string | null {
   if (state.phase === 'ended') return 'Die Partie ist beendet.'
-  if (state.phase === 'distribution') return 'Zuerst die Dampfverteilung abschließen.'
   if (state.phase === 'reveal' || state.phase === 'handoff') return 'Die Schicht läuft noch nicht.'
   if (state.roundsThisShift < state.minRoundsThisShift) {
     return `Noch ${state.minRoundsThisShift - state.roundsThisShift} Betriebsrunde(n) bis zur möglichen Übergabe.`
@@ -1491,11 +1417,10 @@ export function expectedFeed(state: GameState, plannedTurbine?: number): number 
     const turbine = tilesOf(state, 'turbine')[0]
     const econ = turbine && !isBroken(turbine, state.balance) ? usableCapacity(turbine, state.balance) : 0
     let steam = 0
-    if (state.phase === 'distribution') {
-      steam = plannedTurbine ?? state.tiles.reduce(
-        (sum, tile) => sum + (tile.kind === 'dampfsammler' || tile.kind === 'druckbehaelter' ? steamAmount(tile) : 0),
-        0,
-      )
+    if (plannedTurbine !== undefined) {
+      steam = plannedTurbine
+    } else if (state.roundFeed > 0) {
+      steam = state.roundFeed
     } else {
       let heat = 0
       for (const chamber of chamberOrder(state)) {

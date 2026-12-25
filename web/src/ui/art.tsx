@@ -212,6 +212,7 @@ export function ChipStack({
   hotSteam = 0,
   hotDirtySteam = 0,
   radioWaste = 0,
+  onPick,
 }: {
   water: number
   dirty: number
@@ -226,6 +227,7 @@ export function ChipStack({
   hotSteam?: number
   hotDirtySteam?: number
   radioWaste?: number
+  onPick?: (kind: 'water' | 'steam' | 'heat' | 'wear' | 'marker') => void
 }) {
   const chips: { color: string; label: string }[] = []
   const push = (count: number, color: string, label: string) => {
@@ -257,6 +259,13 @@ export function ChipStack({
           key={`${chip.label}-${index}`}
           className="chip"
           style={{ background: chip.color, marginLeft: index === 0 ? 0 : -6, zIndex: index }}
+          onPointerUp={(event) => {
+            if (!onPick) return
+            event.stopPropagation()
+            const kind =
+              chip.label === 'D' ? 'steam' : chip.label === 'H' ? 'heat' : chip.label === 'V' ? 'wear' : chip.label === 'R' || chip.label === 'X' ? 'marker' : chip.label === 'W' || chip.label === 'S' ? 'water' : null
+            if (kind) onPick(kind)
+          }}
         />
       ))}
     </div>

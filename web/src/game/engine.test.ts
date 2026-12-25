@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyAction, defaultDistribution } from './engine'
+import { applyAction } from './engine'
 import { migrateState } from './migrate'
 import { createGame } from './setup'
 import { steamAmount, tilesOf, waterAmount } from './plant'
@@ -99,19 +99,16 @@ describe('Betrieb', () => {
     state.rpm = 6
     const money = state.players[0].money
     state = must(applyAction(state, { type: 'beginRound' }))
-    expect(state.phase).toBe('distribution')
+    expect(state.phase).toBe('shift')
     const collector = state.tiles.find((tile) => tile.kind === 'dampfsammler')
     const steam = collector ? steamAmount(collector) : 0
     expect(steam).toBeGreaterThan(0)
-    const plan = defaultDistribution(state)
-    plan.bypass = 0
-    plan.vent = 0
-    plan.store = 0
-    plan.deaerator = 0
-    plan.turbine = steam
-    state = must(applyAction(state, { type: 'distribute', plan }))
+    expect(state.players[0].money).toBe(money)
+    state = must(applyAction(state, { type: 'continueShift' }))
+    const turbine = tilesOf(state, 'turbine')[0]
+    state = must(applyAction(state, { type: 'moveSteam', fromId: collector!.id, toId: turbine.id, amount: steam }))
     expect(state.players[0].money).toBeGreaterThan(money)
-    expect(state.phase).toBe('shift')
+    expect(state.phase).toBe('control')
   })
 
   it('löst Kernschmelze aus, wenn Wärme die Kapazität übersteigt', () => {
@@ -121,10 +118,6 @@ describe('Betrieb', () => {
     const live = state.tiles.find((tile) => tile.id === chamber.id)
     if (live) live.heat = 6
     state = must(applyAction(state, { type: 'beginRound' }))
-    if (state.phase === 'distribution') {
-      const plan = defaultDistribution(state)
-      state = must(applyAction(state, { type: 'distribute', plan }))
-    }
     expect(state.phase).toBe('ended')
     expect(state.stats.meltdownCause).toBeTruthy()
     expect(state.players[0].money).toBe(state.balance.startMoney - state.balance.meltdownPenalty)
@@ -165,9 +158,6 @@ describe('Zufall und Historie', () => {
       const chamber = tilesOf(state, 'brennkammer')[0]
       state = must(applyAction(state, { type: 'startChamber', tileId: chamber.id }))
       state = must(applyAction(state, { type: 'beginRound' }))
-      if (state.phase === 'distribution') {
-        state = must(applyAction(state, { type: 'distribute', plan: defaultDistribution(state) }))
-      }
       return state.tiles.map((tile) => tile.wear)
     }
     expect(run()).toEqual(run())
@@ -190,17 +180,8 @@ describe('Netz und Fluss', () => {
     state = must(applyAction(state, { type: 'startChamber', tileId: chamber.id }))
     state = must(applyAction(state, { type: 'moveWater', fromId: intake.id, toId: generator.id, amount: 2, viaFilter: false }))
     state = must(applyAction(state, { type: 'beginRound' }))
-    if (state.phase === 'distribution') {
-      const collector = state.tiles.find((tile) => tile.kind === 'dampfsammler')
-      const steam = collector ? steamAmount(collector) : 0
-      const plan = defaultDistribution(state)
-      plan.bypass = 0
-      plan.vent = 0
-      plan.store = 0
-      plan.deaerator = 0
-      plan.turbine = steam
-      state = must(applyAction(state, { type: 'distribute', plan }))
-    }
+    state = deliverSteam(state)
+    state = must(applyAction(state, { type: 'beginRound' }))
     expect(state.gridVoltage).toBe(0 + state.stats.feedTotal - 3)
   })
 
@@ -240,16 +221,18 @@ function runGridRound(state: GameState, water = 2): GameState {
     state = must(applyAction(state, { type: 'moveWater', fromId: intake.id, toId: generator.id, amount: water, viaFilter: false }))
   }
   state = must(applyAction(state, { type: 'beginRound' }))
-  if (state.phase === 'distribution') {
-    const collector = state.tiles.find((tile) => tile.kind === 'dampfsammler')
-    const steam = collector ? steamAmount(collector) : 0
-    const plan = defaultDistribution(state)
-    plan.bypass = 0
-    plan.vent = 0
-    plan.store = 0
-    plan.deaerator = 0
-    plan.turbine = steam
-    state = must(applyAction(state, { type: 'distribute', plan }))
+  state = deliverSteam(state)
+  state = must(applyAction(state, { type: 'beginRound' }))
+  return state
+}
+
+function deliverSteam(state: GameState): GameState {
+  if (state.phase === 'shift') state = must(applyAction(state, { type: 'continueShift' }))
+  const collector = state.tiles.find((tile) => tile.kind === 'dampfsammler')
+  const turbine = tilesOf(state, 'turbine')[0]
+  const steam = collector ? steamAmount(collector) : 0
+  if (collector && turbine && steam > 0) {
+    state = must(applyAction(state, { type: 'moveSteam', fromId: collector.id, toId: turbine.id, amount: steam }))
   }
   return state
 }
@@ -350,12 +333,20 @@ describe('Wechselwirkungen', () => {
     expect(target.dirty).toBe(0)
   })
 
+  it('legt Brennstoff als Chip auf die Brennkammer', () => {
+    let state = muster('brennstoff')
+    const chamber = tilesOf(state, 'brennkammer')[0]
+    chamber.fuel = 1
+    state = must(applyAction(state, { type: 'reloadFuel', chamberId: chamber.id, amount: 2 }))
+    expect(tilesOf(state, 'brennkammer')[0].fuel).toBe(3)
+  })
+
   it('macht Schichtfortsetzung rückgängig und ergänzt alte Spielstände', () => {
     let state = muster('undo')
     state = runGridRound(state)
     const previousDemand = state.currentDemand?.title
     const continued = must(applyAction(state, { type: 'continueShift' }))
-    expect(continued.currentDemand?.title).not.toBe(previousDemand)
+    expect(continued.currentDemand?.title).toBe(previousDemand)
     const legacy = structuredClone(state) as GameState
     delete (legacy as { gridVoltage?: number }).gridVoltage
     delete (legacy as { river?: unknown }).river
@@ -376,6 +367,12 @@ describe('Wechselwirkungen', () => {
 
   it('weist einen unvollständigen Spielstand zurück', () => {
     expect(() => migrateState({ version: 1, tiles: [], players: [] } as unknown as GameState)).toThrow()
+  })
+
+  it('nimmt einen alten Verteilungsstand in die Steuerung zurück', () => {
+    const legacy = structuredClone(muster('phase')) as GameState
+    legacy.phase = 'distribution'
+    expect(migrateState(legacy).phase).toBe('control')
   })
 })
 
