@@ -184,11 +184,11 @@ export function App() {
   }
 
   function act(action: Action) {
-    if (!state) return
+    if (!state) return false
     const result = applyAction(state, action)
     if (!result.ok) {
       setNotice(result.reason ?? 'Aktion nicht möglich.')
-      return
+      return false
     }
     setNotice('')
     commit(result.state, state)
@@ -196,6 +196,7 @@ export function App() {
       setPlan(defaultDistribution(result.state))
       setSheet('distribute')
     }
+    return true
   }
 
   function startGame() {
@@ -312,7 +313,7 @@ export function App() {
           <span className="pill">Drehzahl {state.rpm}</span>
         </div>
         {state.mechanics.demand && (
-          <GridStrip state={state} />
+          <GridStrip state={state} plannedTurbine={sheet === 'distribute' && plan ? plan.turbine : undefined} />
         )}
         {state.mechanics.radiation && (
           <div className="riverline">
@@ -324,6 +325,9 @@ export function App() {
         )}
         {state.warnings[0] && <div className="warnline">{state.warnings[0]}</div>}
         {notice && <div className="warnline">{notice}</div>}
+        <div className="picked">
+          {selected ? `${selected.label}: Wasser ${waterAmount(selected)}, Wärme ${selected.heat}, Dampf ${steamAmount(selected)}` : 'Plättchen antippen'}
+        </div>
       </header>
 
       <Board
@@ -356,6 +360,7 @@ export function App() {
           <button onClick={() => setBoardKey((value) => value + 1)}>Feld zentrieren</button>
           <button onClick={() => setShowLines((value) => !value)}>{showLines ? 'Leitungen aus' : 'Leitungen'}</button>
         </div>
+        {endReason && state.phase !== 'ended' && <div className="warnline">{endReason}</div>}
         <div className="dock-actions">
           <button onClick={() => setSheet('cards')} disabled={!state.mechanics.cards || state.phase === 'handoff'}>
             Regierungskontakte
@@ -396,7 +401,6 @@ export function App() {
           <button onClick={() => setSheet('settings')}>Einstellungen</button>
           <button onClick={() => setSheet('dev')}>Entwicklermodus</button>
         </div>
-        {endReason && state.phase !== 'ended' && <div className="warnline">{endReason}</div>}
       </footer>
 
       {state.phase === 'handoff' && (
@@ -490,16 +494,16 @@ export function App() {
           {previewProduction(state).map((line) => (
             <p key={line}>{line}</p>
           ))}
-          <Stepper label="Bypass" value={plan.bypass} onChange={(bypass) => setPlan({ ...plan, bypass })} />
-          <Stepper label="Ablassen" value={plan.vent} onChange={(vent) => setPlan({ ...plan, vent })} />
-          <Stepper label="Speichern" value={plan.store} onChange={(store) => setPlan({ ...plan, store })} />
-          <Stepper label="Turbine" value={plan.turbine} onChange={(turbine) => setPlan({ ...plan, turbine })} />
-          <Stepper label="Deaerator" value={plan.deaerator} onChange={(deaerator) => setPlan({ ...plan, deaerator })} />
+          <Stepper label="Bypass" value={plan.bypass} max={plan.bypass + spareSteam(state, plan)} onChange={(bypass) => setPlan({ ...plan, bypass })} />
+          <Stepper label="Ablassen" value={plan.vent} max={plan.vent + spareSteam(state, plan)} onChange={(vent) => setPlan({ ...plan, vent })} />
+          <Stepper label="Speichern" value={plan.store} max={plan.store + spareSteam(state, plan)} onChange={(store) => setPlan({ ...plan, store })} />
+          <Stepper label="Turbine" value={plan.turbine} max={plan.turbine + spareSteam(state, plan)} onChange={(turbine) => setPlan({ ...plan, turbine })} />
+          <Stepper label="Entgaser" value={plan.deaerator} max={plan.deaerator + spareSteam(state, plan)} onChange={(deaerator) => setPlan({ ...plan, deaerator })} />
+          {explainAction(state, { type: 'distribute', plan }) && <p>{explainAction(state, { type: 'distribute', plan })}</p>}
           <button
             className="primary"
             onClick={() => {
-              act({ type: 'distribute', plan })
-              setSheet(null)
+              if (act({ type: 'distribute', plan })) setSheet(null)
             }}
           >
             Verteilung bestätigen
@@ -916,13 +920,34 @@ export function App() {
   )
 }
 
-function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+function spareSteam(state: GameState, plan: DistributionPlan): number {
+  return Math.max(0, steamTotal(state) - plan.bypass - plan.vent - plan.store - plan.turbine - plan.deaerator)
+}
+
+function steamTotal(state: GameState): number {
+  return state.tiles.reduce(
+    (sum, tile) => sum + (tile.kind === 'dampfsammler' || tile.kind === 'druckbehaelter' ? steamAmount(tile) : 0),
+    0,
+  )
+}
+
+function Stepper({
+  label,
+  value,
+  max,
+  onChange,
+}: {
+  label: string
+  value: number
+  max?: number
+  onChange: (value: number) => void
+}) {
   return (
     <div className="stepper">
       <span>{label}</span>
       <button onClick={() => onChange(Math.max(0, value - 1))}>−</button>
       <strong>{value}</strong>
-      <button onClick={() => onChange(value + 1)}>+</button>
+      <button onClick={() => onChange(max === undefined ? value + 1 : Math.min(max, value + 1))}>+</button>
     </div>
   )
 }
@@ -939,9 +964,9 @@ function CardView({ card, onPlay }: { card: CardId; onPlay: () => void }) {
   )
 }
 
-function GridStrip({ state }: { state: GameState }) {
+function GridStrip({ state, plannedTurbine }: { state: GameState; plannedTurbine?: number }) {
   const limits = voltageLimits(state)
-  const feed = expectedFeed(state)
+  const feed = expectedFeed(state, plannedTurbine)
   const predicted = predictedVoltage(state, feed)
   const showNext = state.balance.demandPreview > 0
   return (

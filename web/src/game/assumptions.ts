@@ -1,7 +1,7 @@
 export const RULE_ASSUMPTIONS: { title: string; text: string }[] = [
   {
     title: 'Bedarfsbeginn',
-    text: 'Der Bedarfsmesser bleibt bis zur ersten erfolgreichen Netzsynchronisation aus. Danach wird jede Betriebsrunde abgerechnet, auch wenn das Netz später getrennt ist. Dann zählt die Einspeisung als null.',
+    text: 'Der Bedarfsmesser bleibt bis zur ersten erfolgreichen Netzsynchronisation aus. Danach wird jede Betriebsrunde abgerechnet, auch wenn das Netz später getrennt ist. Dann zählt die Einspeisung als null. Ein Netzzusammenbruch setzt die Spannung auf 0 zurück.',
   },
   {
     title: 'Turbinenleistung',

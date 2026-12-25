@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { GameState, Tile } from '../game/types'
 import { heatCapacity, isBroken, steamAmount, usableCapacity, waterAmount } from '../game/plant'
 import { ChipStack, MachineArt } from './art'
@@ -34,6 +34,7 @@ export function Board({
   onSelect: (tile: Tile) => void
 }) {
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 })
+  const viewport = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
   const pinch = useRef<{ dist: number; scale: number } | null>(null)
 
@@ -43,7 +44,20 @@ export function Board({
   const minX = Math.min(...xs, 0) - 78
   const minY = Math.min(...ys, 0) - 78
   const maxX = Math.max(...xs, 0) + 78
-  const maxY = Math.max(...ys, 0) + 108
+  const maxY = Math.max(...ys, 0) + 78
+  const boardWidth = maxX - minX
+  const boardHeight = maxY - minY
+
+  useEffect(() => {
+    const box = viewport.current
+    if (!box) return
+    const scale = Math.min(1, box.clientWidth / boardWidth, box.clientHeight / boardHeight)
+    setView({
+      x: (box.clientWidth - boardWidth * scale) / 2,
+      y: (box.clientHeight - boardHeight * scale) / 2,
+      scale,
+    })
+  }, [boardWidth, boardHeight, state.tiles.length])
 
   const exchanger = state.tiles.find((tile) => tile.kind === 'waermetauscher' && !tile.faceDown)
   const separated = Boolean(state.mechanics.radiation && exchanger && !isBroken(exchanger, state.balance))
@@ -55,6 +69,7 @@ export function Board({
 
   return (
     <div
+      ref={viewport}
       className="board-viewport"
       onPointerDown={(event) => {
         if (event.pointerType === 'touch' && event.isPrimary === false) return
@@ -65,7 +80,9 @@ export function Board({
         const dx = event.clientX - drag.current.x
         const dy = event.clientY - drag.current.y
         if (Math.hypot(dx, dy) > 8) drag.current.moved = true
-        if (drag.current.moved) setView((prev) => ({ ...prev, x: drag.current!.vx + dx, y: drag.current!.vy + dy }))
+        if (drag.current.moved) {
+          setView((prev) => clampView({ ...prev, x: drag.current!.vx + dx, y: drag.current!.vy + dy }, viewport.current, boardWidth, boardHeight))
+        }
       }}
       onPointerUp={() => {
         drag.current = null
@@ -90,8 +107,8 @@ export function Board({
           const a = event.touches[0]
           const b = event.touches[1]
           const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
-          const scale = Math.min(2.2, Math.max(0.55, pinch.current.scale * (dist / pinch.current.dist)))
-          setView((prev) => ({ ...prev, scale }))
+          const scale = Math.min(2.2, Math.max(0.45, pinch.current.scale * (dist / pinch.current.dist)))
+          setView((prev) => clampView({ ...prev, scale }, viewport.current, boardWidth, boardHeight))
         }
       }}
       onTouchEnd={() => {
@@ -100,7 +117,9 @@ export function Board({
     >
       <svg
         className="board-svg"
-        viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}
+        viewBox={`${minX} ${minY} ${boardWidth} ${boardHeight}`}
+        width={boardWidth}
+        height={boardHeight}
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
       >
         {centers.map(({ tile, x, y }) => {
@@ -126,7 +145,7 @@ export function Board({
                 strokeWidth={selected || target ? 4 : 2}
               />
               {!tile.faceDown && (
-                <foreignObject x={x - 28} y={y - 30} width="56" height="60">
+                <foreignObject x={x - 24} y={y - 32} width="48" height="44">
                   <div className="hex-body">
                     <ChipStack
                       water={tile.water}
@@ -168,17 +187,16 @@ export function Board({
               separated
                 ? pathOf(['waermetauscher', 'dampferzeuger', 'dampfsammler', 'turbine', 'kondensator', 'waermetauscher'])
                 : pathOf(['dampferzeuger', 'dampfsammler', 'turbine', 'kondensator', 'wasserzufuhr']),
-              separated ? '#3d8ec4' : '#d7c48a',
+              separated ? '#1d4e89' : '#8d1f1f',
             )}
           </g>
         )}
         {centers.map(({ tile, x, y }) => {
           if (tile.faceDown) return null
-          const drop = (Math.abs(tile.q) + Math.abs(tile.r)) % 2 === 0 ? 0 : 14
           return (
             <g key={`${tile.id}-label`} pointerEvents="none">
-              <rect x={x - 36} y={y + 22 + drop} width="72" height="20" rx="2" fill="#1b1b1b" opacity="0.92" />
-              <text x={x} y={y + 36 + drop} textAnchor="middle" fill="#f6edd4" fontSize="13" fontWeight="700">
+              <rect x={x - 34} y={y + 14} width="68" height="18" rx="2" fill="#1b1b1b" opacity="0.94" />
+              <text x={x} y={y + 27} textAnchor="middle" fill="#f6edd4" fontSize="12" fontWeight="700">
                 {shortName(tile)} {tile.kind === 'brennkammer' ? `${tile.heat}/${heatCapacity(tile, state)}` : shortCap(tile, state)}
               </text>
             </g>
@@ -189,11 +207,30 @@ export function Board({
   )
 }
 
+function clampView(
+  view: { x: number; y: number; scale: number },
+  box: HTMLDivElement | null,
+  boardWidth: number,
+  boardHeight: number,
+) {
+  if (!box) return view
+  return {
+    ...view,
+    x: clampAxis(view.x, box.clientWidth, boardWidth * view.scale),
+    y: clampAxis(view.y, box.clientHeight, boardHeight * view.scale),
+  }
+}
+
+function clampAxis(pos: number, viewSize: number, contentSize: number): number {
+  if (contentSize <= viewSize) return (viewSize - contentSize) / 2
+  return Math.min(16, Math.max(viewSize - contentSize - 16, pos))
+}
+
 function drawCircuit(tiles: Tile[], color: string) {
   return tiles.slice(1).map((tile, index) => {
     const a = hexCenter(tiles[index].q, tiles[index].r)
     const b = hexCenter(tile.q, tile.r)
-    return <line key={`${tiles[index].id}-${tile.id}-${color}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth="3" opacity="0.8" />
+    return <line key={`${tiles[index].id}-${tile.id}-${color}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth="6" opacity="0.95" />
   })
 }
 
@@ -214,7 +251,7 @@ function shortName(tile: Tile): string {
     turbinenventil: 'Ventil',
     druckbehaelter: 'Druck',
     kondensator: 'Kondens',
-    deaerator: 'Deaer.',
+    deaerator: 'Entgas.',
     sicherheitsventil: 'Sicherh.',
     turbinenbremse: 'Bremse',
     werkstatt: 'Werkstatt',

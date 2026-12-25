@@ -463,12 +463,12 @@ function applyDistribution(state: GameState, plan: DistributionPlan): string | n
   if (bypass > bypassCap) return 'Das Bypassventil schafft diese Menge nicht.'
   if (vent > ventCap) return 'Das Sicherheitsventil schafft diese Menge nicht.'
   if (store > vesselCap) return 'Die Druckbehälter haben nicht genug Platz.'
-  if (deaeratorUse > 0 && !deaerator) return 'Kein betriebsbereiter Deaerator vorhanden.'
+  if (deaeratorUse > 0 && !deaerator) return 'Kein betriebsbereiter Entgaser vorhanden.'
   if (deaeratorUse > (deaerator ? usableCapacity(deaerator, state.balance) : 0)) {
-    return 'Der Deaerator schafft diese Menge nicht.'
+    return 'Der Entgaser schafft diese Menge nicht.'
   }
   if (deaeratorUse > 0 && wasteSpace(state) < 1 && tilesOf(state, 'abfalllager').length > 0) {
-    return 'Für den Deaerator fehlt Platz im Abfalllager.'
+    return 'Für den Entgaser fehlt Platz im Abfalllager.'
   }
 
   const assigned = bypass + vent + deaeratorUse + store + turbine
@@ -664,7 +664,7 @@ function settleDemand(state: GameState): void {
     const player = active(state)
     state.gridConnected = false
     player.money -= state.balance.collapseFine
-    state.gridVoltage = state.balance.voltageStart
+    state.gridVoltage = 0
     const generator = tilesOf(state, 'generator')[0]
     if (generator) addWear(state, generator, state.balance.collapseWear, 'Netzzusammenbruch')
     state.stats.collapses += 1
@@ -1462,7 +1462,12 @@ export function previewProduction(state: GameState): string[] {
   const generator = tilesOf(state, 'dampferzeuger')[0]
   const water = generator ? waterAmount(generator) : 0
   const steam = Math.min(heat, water)
+  const stored = state.tiles.reduce(
+    (sum, tile) => sum + (tile.kind === 'dampfsammler' || tile.kind === 'druckbehaelter' ? steamAmount(tile) : 0),
+    0,
+  )
   lines.push(`Erwarteter Dampf: ${steam}. Wärme ohne Wasser bliebe in den Kammern.`)
+  if (stored > 0) lines.push(`Bereits vorhandener Dampf: ${stored}.`)
   if (!state.gridConnected) {
     lines.push(`Ohne Netz ändert Dampf die Drehzahl, danach sinkt sie um ${state.balance.friction}.`)
   } else {
@@ -1480,14 +1485,14 @@ export function previewProduction(state: GameState): string[] {
   return lines
 }
 
-export function expectedFeed(state: GameState): number {
+export function expectedFeed(state: GameState, plannedTurbine?: number): number {
   let useful = 0
   if (state.gridConnected) {
     const turbine = tilesOf(state, 'turbine')[0]
     const econ = turbine && !isBroken(turbine, state.balance) ? usableCapacity(turbine, state.balance) : 0
     let steam = 0
     if (state.phase === 'distribution') {
-      steam = state.tiles.reduce(
+      steam = plannedTurbine ?? state.tiles.reduce(
         (sum, tile) => sum + (tile.kind === 'dampfsammler' || tile.kind === 'druckbehaelter' ? steamAmount(tile) : 0),
         0,
       )
