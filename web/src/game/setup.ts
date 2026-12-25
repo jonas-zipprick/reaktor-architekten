@@ -8,6 +8,7 @@ import {
 import {
   assignRods,
   axialNeighbors,
+  fuelAmount,
   keyOf,
   labelTiles,
   makeTile,
@@ -39,6 +40,7 @@ export interface ScenarioDef {
 
 const CORE_POS: { kind: ComponentKind; q: number; r: number }[] = [
   { kind: 'wasserzufuhr', q: 0, r: -1 },
+  { kind: 'brennstabsteuerung', q: 1, r: -1 },
   { kind: 'dampferzeuger', q: -1, r: 0 },
   { kind: 'brennkammer', q: 0, r: 0 },
   { kind: 'dampfsammler', q: -1, r: 1 },
@@ -51,14 +53,14 @@ export const SCENARIOS: ScenarioDef[] = [
   {
     id: 'klein',
     name: 'Kleine Anlage',
-    blurb: 'Nur die sieben Grundbauteile.',
+    blurb: 'Grundbauteile und ein Kontrollstab.',
     extras: [],
     faceDownExtras: false,
   },
   {
     id: 'zufall',
     name: 'Zufälliges Kraftwerk',
-    blurb: 'Sieben feste Bauteile und zwölf verdeckt gezogene Zusatzmodule.',
+    blurb: 'Feste Grundbauteile und zwölf verdeckt gezogene Zusatzmodule.',
     extras: 'random',
     faceDownExtras: true,
   },
@@ -85,7 +87,7 @@ export const SCENARIOS: ScenarioDef[] = [
   {
     id: 'plan',
     name: 'Sowjetische Planwirtschaft',
-    blurb: 'Drei Brennkammern, ein Wasserbecken und keine Brennstabsteuerung.',
+    blurb: 'Drei Brennkammern und ein Wasserbecken.',
     extras: [
       'brennkammer',
       'brennkammer',
@@ -385,6 +387,33 @@ function drawExtras(balance: Balance, count: number, rngState: number): { kinds:
   return { kinds: mixed.items.slice(0, take), state: mixed.state }
 }
 
+function ensureControlRods(tiles: Tile[], rngState: number): number {
+  assignRods(tiles)
+  const chambers = tiles.filter((tile) => tile.kind === 'brennkammer')
+  const linked = new Set(tiles.filter((tile) => tile.kind === 'brennstabsteuerung' && tile.linkedChamberId).map((tile) => tile.linkedChamberId))
+  let state = rngState
+  for (const chamber of chambers) {
+    if (linked.has(chamber.id)) continue
+    const spot = placeAround(tiles, state)
+    state = spot.state
+    tiles.push(makeTile('brennstabsteuerung', spot.q, spot.r))
+  }
+  return state
+}
+
+function parkUranium(state: GameState): void {
+  assignRods(state.tiles)
+  for (const chamber of state.tiles.filter((tile) => tile.kind === 'brennkammer')) {
+    const rod = state.tiles.find((tile) => tile.kind === 'brennstabsteuerung' && tile.linkedChamberId === chamber.id)
+    if (!rod) continue
+    const parked = Math.max(0, state.balance.chamberFuelCapacity - fuelAmount(chamber))
+    rod.fuel = parked
+    rod.poisonedFuel = 0
+    chamber.running = fuelAmount(chamber) > 0
+    chamber.power = fuelAmount(chamber)
+  }
+}
+
 function placeAround(existing: Tile[], rngState: number): { q: number; r: number; state: number } {
   const occupied = new Set(existing.map((tile) => keyOf(tile.q, tile.r)))
   const frontier: { q: number; r: number }[] = []
@@ -471,11 +500,11 @@ export function createGame(options: NewGameOptions): GameState {
   }
 
   for (const tile of tiles) {
-    if (tile.kind === 'brennkammer') tile.fuel = balance.chamberFuelCapacity
     if (tile.kind === 'kuehlwasserbecken') tile.water = Math.min(balance.pondStartWater, balance.pondCapacity)
     if (tile.kind === 'wasserzufuhr') tile.water = balance.startWater
   }
 
+  rngState = ensureControlRods(tiles, rngState)
   assignRods(tiles)
   labelTiles(tiles)
 
@@ -577,6 +606,7 @@ export function createGame(options: NewGameOptions): GameState {
     state.nextDemand = balance.demandPreview > 0 ? drawDemand(state) : null
   }
   scenario.prepare?.(state)
+  parkUranium(state)
   state.log.push({
     round: 1,
     shift: 1,

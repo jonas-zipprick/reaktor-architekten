@@ -227,46 +227,59 @@ export function ChipStack({
   hotSteam?: number
   hotDirtySteam?: number
   radioWaste?: number
-  onPick?: (kind: 'water' | 'steam' | 'heat' | 'wear' | 'marker') => void
+  onPick?: (kind: 'water' | 'steam' | 'heat' | 'fuel' | 'wear' | 'marker') => void
 }) {
-  const chips: { color: string; label: string }[] = []
-  const push = (count: number, color: string, label: string) => {
-    for (let i = 0; i < Math.min(count, 3); i++) chips.push({ color, label })
+  const piles: { count: number; colors: string[]; pick: 'water' | 'steam' | 'heat' | 'fuel' | 'wear' | 'marker' | null }[] = []
+  const add = (count: number, colors: string[], pick: 'water' | 'steam' | 'heat' | 'fuel' | 'wear' | 'marker' | null) => {
+    if (count > 0) piles.push({ count, colors, pick })
   }
-  const stack = (count: number, colors: string[], label: string) => {
-    for (let i = 0; i < Math.min(count, 2); i++) {
-      for (const color of colors) chips.push({ color, label })
-    }
-  }
-  stack(water, ['#3d8ec4'], 'W')
-  stack(dirty, ['#3d8ec4', '#1a1a1a'], 'S')
-  stack(hot, ['#3d8ec4', '#3f8f4a'], 'R')
-  stack(hotDirty, ['#3d8ec4', '#3f8f4a', '#1a1a1a'], 'X')
-  push(heat, '#c4492c', 'H')
-  push(fuel, '#3f8f4a', 'U')
-  push(poisoned, '#3f8f4a', 'G')
-  stack(steam, ['#d9e4e6'], 'D')
-  stack(dirtySteam, ['#d9e4e6', '#1a1a1a'], 'D')
-  stack(hotSteam, ['#d9e4e6', '#3f8f4a'], 'D')
-  stack(hotDirtySteam, ['#d9e4e6', '#3f8f4a', '#1a1a1a'], 'D')
-  push(wear, '#1a1a1a', 'V')
-  push(radioWaste, '#3f8f4a', 'E')
-  if (chips.length === 0) return null
+  add(water, ['#3d8ec4'], 'water')
+  add(dirty, ['#3d8ec4', '#1a1a1a'], 'water')
+  add(hot, ['#3d8ec4', '#3f8f4a'], 'water')
+  add(hotDirty, ['#3d8ec4', '#3f8f4a', '#1a1a1a'], 'water')
+  add(heat, ['#c4492c'], 'heat')
+  add(fuel, ['#3f8f4a'], 'fuel')
+  add(poisoned, ['#6fbf73'], 'fuel')
+  add(steam, ['#c5d5d8'], 'steam')
+  add(dirtySteam, ['#c5d5d8', '#1a1a1a'], 'steam')
+  add(hotSteam, ['#c5d5d8', '#3f8f4a'], 'steam')
+  add(hotDirtySteam, ['#c5d5d8', '#3f8f4a', '#1a1a1a'], 'steam')
+  add(wear, ['#1a1a1a'], 'wear')
+  add(radioWaste, ['#3f8f4a'], 'marker')
+  if (piles.length === 0) return null
   return (
     <div className="chip-stack" aria-hidden="true">
-      {chips.map((chip, index) => (
+      {piles.map((pile, pileIndex) => (
         <span
-          key={`${chip.label}-${index}`}
-          className="chip"
-          style={{ background: chip.color, marginLeft: index === 0 ? 0 : -6, zIndex: index }}
+          key={`${pile.pick}-${pileIndex}`}
+          className="pile"
           onPointerUp={(event) => {
-            if (!onPick) return
+            if (!onPick || !pile.pick) return
             event.stopPropagation()
-            const kind =
-              chip.label === 'D' ? 'steam' : chip.label === 'H' ? 'heat' : chip.label === 'V' ? 'wear' : chip.label === 'R' || chip.label === 'X' ? 'marker' : chip.label === 'W' || chip.label === 'S' ? 'water' : null
-            if (kind) onPick(kind)
+            onPick(pile.pick)
           }}
-        />
+        >
+          {Array.from({ length: Math.min(pile.count, 3) }, (_, index) => (
+            <span
+              key={index}
+              className="pile-unit"
+              style={{
+                marginLeft: index === 0 ? 0 : -7,
+                height: 12 + (pile.colors.length - 1) * 4,
+                zIndex: index + 1,
+              }}
+            >
+              {pile.colors.map((color, layer) => (
+                <span
+                  key={`${color}-${layer}`}
+                  className="chip"
+                  style={{ background: color, left: layer * 2, bottom: layer * 4, zIndex: layer + 1 }}
+                />
+              ))}
+            </span>
+          ))}
+          {pile.count > 1 && <span className="pile-count">{pile.count}</span>}
+        </span>
       ))}
     </div>
   )

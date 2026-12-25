@@ -36,7 +36,7 @@ export function Board({
   showLines: boolean
   lineKind?: 'water' | 'steam' | null
   onSelect: (tile: Tile) => void
-  onChip?: (tile: Tile, kind: 'water' | 'steam' | 'heat' | 'wear' | 'marker') => void
+  onChip?: (tile: Tile, kind: 'water' | 'steam' | 'heat' | 'fuel' | 'wear' | 'marker') => void
   onBackground?: () => void
 }) {
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 })
@@ -163,7 +163,7 @@ export function Board({
                 strokeWidth={selected || target ? 4 : 2}
               />
               {!tile.faceDown && (
-                <foreignObject x={x - 24} y={y - 32} width="48" height="44">
+                <foreignObject x={x - 26} y={y - 36} width="52" height="50">
                   <div className="hex-body">
                     <ChipStack
                       water={tile.water}
@@ -198,10 +198,11 @@ export function Board({
           <g pointerEvents="none">
             {drawCircuit(
               separated
-                ? pathOf(['waermetauscher', 'dampferzeuger', 'kondensator', 'waermetauscher'])
-                : pathOf(['wasserzufuhr', 'dampferzeuger', 'kondensator', 'wasserzufuhr']),
-              '#1d4e89',
+                ? pathOf(['brennkammer', 'waermetauscher', 'brennkammer'])
+                : pathOf(['wasserzufuhr', 'brennkammer', 'dampferzeuger', 'kondensator', 'wasserzufuhr']),
+              separated ? '#c4492c' : '#1d4e89',
             )}
+            {separated && drawCircuit(pathOf(['wasserzufuhr', 'dampferzeuger', 'kondensator', 'wasserzufuhr']), '#1d4e89')}
           </g>
         )}
         {showLines && lineKind === 'steam' && (
@@ -265,7 +266,7 @@ function shortName(tile: Tile): string {
     generator: 'Generator',
     netzanschluss: 'Netz',
     dampfsammler: 'Sammler',
-    brennstabsteuerung: 'Stäbe',
+    brennstabsteuerung: 'Stab',
     kuehlwasserbecken: 'Becken',
     wasserpumpe: 'Pumpe',
     kuehlturm: 'Kühlturm',
@@ -293,6 +294,9 @@ function shortName(tile: Tile): string {
 function shortCap(tile: Tile, state: GameState): string {
   if (waterAmount(tile) > 0) return `${waterAmount(tile)}`
   if (steamAmount(tile) > 0) return `${steamAmount(tile)}`
+  if ((tile.kind === 'brennstabsteuerung' || tile.kind === 'brennkammer') && tile.fuel + tile.poisonedFuel > 0) {
+    return `${tile.fuel + tile.poisonedFuel}`
+  }
   if (tile.radioWaste > 0) return `E${tile.radioWaste}`
   if (tile.wear > 0) return `V${tile.wear}`
   const cap = usableCapacity(tile, state.balance)

@@ -132,6 +132,15 @@ export function fuelAmount(tile: Tile): number {
   return tile.fuel + tile.poisonedFuel
 }
 
+export function fuelCapacity(tile: Tile, balance: Balance): number {
+  if (tile.kind === 'brennkammer' || tile.kind === 'brennstabsteuerung') return balance.chamberFuelCapacity
+  return 0
+}
+
+export function freeFuelSpace(tile: Tile, balance: Balance): number {
+  return Math.max(0, fuelCapacity(tile, balance) - fuelAmount(tile))
+}
+
 export function storageCapacity(tile: Tile, balance: Balance): number {
   if (tile.kind === 'kondensator') return Math.max(0, balance.condenserWaterStorage - effectiveWear(tile))
   if (tile.kind === 'druckbehaelter') return usableCapacity(tile, balance)
@@ -141,7 +150,8 @@ export function storageCapacity(tile: Tile, balance: Balance): number {
     tile.kind === 'kuehlwasserbecken' ||
     tile.kind === 'dampferzeuger' ||
     tile.kind === 'rueckhaltebecken' ||
-    tile.kind === 'waermetauscher'
+    tile.kind === 'waermetauscher' ||
+    tile.kind === 'brennkammer'
   ) {
     return usableCapacity(tile, balance)
   }

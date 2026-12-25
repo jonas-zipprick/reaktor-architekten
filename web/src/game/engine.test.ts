@@ -20,17 +20,32 @@ function must(result: ReturnType<typeof applyAction>): GameState {
   return result.state
 }
 
+function rodFor(state: GameState, chamberId: string) {
+  const rod = state.tiles.find((tile) => tile.kind === 'brennstabsteuerung' && tile.linkedChamberId === chamberId)
+  if (!rod) throw new Error('Kontrollstab fehlt')
+  return rod
+}
+
+function insertUranium(state: GameState, amount: number): GameState {
+  const chamber = tilesOf(state, 'brennkammer')[0]
+  const rod = rodFor(state, chamber.id)
+  if (chamber.fuel + chamber.poisonedFuel >= amount) return state
+  return must(applyAction(state, { type: 'moveFuel', fromId: rod.id, toId: chamber.id, amount: amount - (chamber.fuel + chamber.poisonedFuel) }))
+}
+
 describe('Aufbau', () => {
-  it('startet die kleine Anlage nur mit den sieben Grundbauteilen', () => {
+  it('startet die kleine Anlage mit Kammer und Kontrollstab', () => {
     const state = createGame({
       seed: 'klein',
       scenarioId: 'klein',
       playerNames: ['A'],
       solo: true,
     })
-    expect(state.tiles).toHaveLength(7)
+    expect(state.tiles).toHaveLength(8)
     expect(state.phase).toBe('control')
-    expect(new Set(state.tiles.map((tile) => tile.kind)).size).toBe(7)
+    expect(tilesOf(state, 'brennstabsteuerung')).toHaveLength(1)
+    expect(tilesOf(state, 'brennkammer')[0].fuel).toBe(0)
+    expect(tilesOf(state, 'brennstabsteuerung')[0].fuel).toBe(state.balance.chamberFuelCapacity)
   })
 
   it('legt die feste Grundausstattung und bei Zufall zwölf Zusatzmodule', () => {
@@ -42,7 +57,8 @@ describe('Aufbau', () => {
     })
     expect(tilesOf(state, 'brennkammer').length).toBeGreaterThanOrEqual(1)
     expect(tilesOf(state, 'turbine')).toHaveLength(1)
-    expect(state.tiles.length).toBe(7 + state.balance.randomHexCount)
+    expect(state.tiles.length).toBeGreaterThanOrEqual(8 + state.balance.randomHexCount)
+    expect(tilesOf(state, 'brennstabsteuerung').length).toBeGreaterThanOrEqual(tilesOf(state, 'brennkammer').length)
     expect(state.phase).toBe('reveal')
   })
 
@@ -62,35 +78,46 @@ describe('Aufbau', () => {
       solo: true,
     })
     expect(tilesOf(state, 'brennkammer')).toHaveLength(3)
-    expect(tilesOf(state, 'brennstabsteuerung')).toHaveLength(0)
+    expect(tilesOf(state, 'brennstabsteuerung')).toHaveLength(3)
   })
 })
 
 describe('Betrieb', () => {
-  it('startet eine Brennkammer ohne Steuerung auf Volllast', () => {
+  it('lässt Uran auf dem Kontrollstab keine Wärme erzeugen', () => {
     let state = createGame({
-      seed: 'plan',
-      scenarioId: 'plan',
+      seed: 'stab',
+      scenarioId: 'klein',
       playerNames: ['A'],
       solo: true,
-      mechanics: { cards: false, fuel: false },
+      mechanics: { cards: false },
     })
-    const chamber = tilesOf(state, 'brennkammer')[0]
-    state = must(applyAction(state, { type: 'startChamber', tileId: chamber.id }))
-    expect(state.tiles.find((tile) => tile.id === chamber.id)?.power).toBe(3)
+    const heat = tilesOf(state, 'brennkammer')[0].heat
+    state = must(applyAction(state, { type: 'beginRound' }))
+    expect(tilesOf(state, 'brennkammer')[0].heat).toBe(heat)
+    expect(tilesOf(state, 'brennstabsteuerung')[0].fuel).toBe(state.balance.chamberFuelCapacity)
+  })
+
+  it('erzeugt mehr Wärme, wenn mehr Uran in der Kammer liegt', () => {
+    let low = createGame({ seed: 'wenig', scenarioId: 'klein', playerNames: ['A'], solo: true, mechanics: { cards: false, fuel: false } })
+    let high = createGame({ seed: 'viel', scenarioId: 'klein', playerNames: ['A'], solo: true, mechanics: { cards: false, fuel: false } })
+    low = insertUranium(low, 1)
+    high = insertUranium(high, 4)
+    low = must(applyAction(low, { type: 'beginRound' }))
+    high = must(applyAction(high, { type: 'beginRound' }))
+    expect(tilesOf(low, 'brennkammer')[0].heat).toBe(1)
+    expect(tilesOf(high, 'brennkammer')[0].heat).toBe(4)
   })
 
   it('paart Wasser und Wärme zu Dampf und zahlt am Netz', () => {
     let state = muster()
     const chamber = tilesOf(state, 'brennkammer')[0]
-    const generator = tilesOf(state, 'dampferzeuger')[0]
     const intake = tilesOf(state, 'wasserzufuhr')[0]
-    state = must(applyAction(state, { type: 'startChamber', tileId: chamber.id }))
+    state = insertUranium(state, 3)
     state = must(
       applyAction(state, {
         type: 'moveWater',
         fromId: intake.id,
-        toId: generator.id,
+        toId: chamber.id,
         amount: 2,
         viaFilter: false,
       }),
@@ -114,7 +141,7 @@ describe('Betrieb', () => {
   it('löst Kernschmelze aus, wenn Wärme die Kapazität übersteigt', () => {
     let state = muster('schmelze')
     const chamber = tilesOf(state, 'brennkammer')[0]
-    state = must(applyAction(state, { type: 'startChamber', tileId: chamber.id }))
+    state = insertUranium(state, 3)
     const live = state.tiles.find((tile) => tile.id === chamber.id)
     if (live) live.heat = 6
     state = must(applyAction(state, { type: 'beginRound' }))
@@ -155,8 +182,7 @@ describe('Zufall und Historie', () => {
     const run = () => {
       let state = muster('alterung')
       state.mechanics.aging = true
-      const chamber = tilesOf(state, 'brennkammer')[0]
-      state = must(applyAction(state, { type: 'startChamber', tileId: chamber.id }))
+      state = insertUranium(state, 2)
       state = must(applyAction(state, { type: 'beginRound' }))
       return state.tiles.map((tile) => tile.wear)
     }
@@ -175,10 +201,9 @@ describe('Netz und Fluss', () => {
     state.currentDemand = { level: 1, demand: 3, title: 'Test' }
     state.roundFeed = 0
     const chamber = tilesOf(state, 'brennkammer')[0]
-    const generator = tilesOf(state, 'dampferzeuger')[0]
     const intake = tilesOf(state, 'wasserzufuhr')[0]
-    state = must(applyAction(state, { type: 'startChamber', tileId: chamber.id }))
-    state = must(applyAction(state, { type: 'moveWater', fromId: intake.id, toId: generator.id, amount: 2, viaFilter: false }))
+    state = insertUranium(state, 2)
+    state = must(applyAction(state, { type: 'moveWater', fromId: intake.id, toId: chamber.id, amount: 2, viaFilter: false }))
     state = must(applyAction(state, { type: 'beginRound' }))
     state = deliverSteam(state)
     state = must(applyAction(state, { type: 'beginRound' }))
@@ -193,12 +218,11 @@ describe('Netz und Fluss', () => {
       solo: true,
       mechanics: { cards: false, contamination: false, radiation: true },
     })
-    const generator = tilesOf(state, 'dampferzeuger')[0]
-    generator.hot = 2
-    generator.water = 0
     const chamber = tilesOf(state, 'brennkammer')[0]
-    state = must(applyAction(state, { type: 'startChamber', tileId: chamber.id }))
-    state.tiles.find((tile) => tile.id === generator.id)!.hot = 2
+    chamber.hot = 2
+    chamber.water = 0
+    state = insertUranium(state, 2)
+    state.tiles.find((tile) => tile.id === chamber.id)!.hot = 2
     state = must(applyAction(state, { type: 'beginRound' }))
     const collector = state.tiles.find((tile) => tile.kind === 'dampfsammler')
     expect((collector?.hotSteam ?? 0) + (collector?.hotDirtySteam ?? 0)).toBeGreaterThan(0)
@@ -216,9 +240,17 @@ function runGridRound(state: GameState, water = 2): GameState {
   const chamber = tilesOf(state, 'brennkammer')[0]
   const generator = tilesOf(state, 'dampferzeuger')[0]
   const intake = tilesOf(state, 'wasserzufuhr')[0]
-  if (!chamber.running) state = must(applyAction(state, { type: 'startChamber', tileId: chamber.id }))
-  if (waterAmount(generator) < water) {
-    state = must(applyAction(state, { type: 'moveWater', fromId: intake.id, toId: generator.id, amount: water, viaFilter: false }))
+  state = insertUranium(state, 2)
+  const exchanger = tilesOf(state, 'waermetauscher').find((tile) => !tile.faceDown)
+  if (exchanger) {
+    if (waterAmount(chamber) < water) {
+      state = must(applyAction(state, { type: 'moveWater', fromId: intake.id, toId: chamber.id, amount: water, viaFilter: false }))
+    }
+    if (waterAmount(generator) < water) {
+      state = must(applyAction(state, { type: 'moveWater', fromId: intake.id, toId: generator.id, amount: water, viaFilter: false }))
+    }
+  } else if (waterAmount(chamber) < water) {
+    state = must(applyAction(state, { type: 'moveWater', fromId: intake.id, toId: chamber.id, amount: water, viaFilter: false }))
   }
   state = must(applyAction(state, { type: 'beginRound' }))
   state = deliverSteam(state)
@@ -286,16 +318,19 @@ describe('Wechselwirkungen', () => {
       solo: true,
       mechanics: { cards: false, contamination: false },
     })
-    const exchanger = tilesOf(clean, 'waermetauscher')[0]
     const intake = tilesOf(clean, 'wasserzufuhr')[0]
     const generator = tilesOf(clean, 'dampferzeuger')[0]
-    clean = must(applyAction(clean, { type: 'moveWater', fromId: intake.id, toId: exchanger.id, amount: 2, viaFilter: false }))
+    const cleanChamber = tilesOf(clean, 'brennkammer')[0]
+    clean = must(applyAction(clean, { type: 'moveWater', fromId: intake.id, toId: cleanChamber.id, amount: 2, viaFilter: false }))
     clean = must(applyAction(clean, { type: 'moveWater', fromId: intake.id, toId: generator.id, amount: 2, viaFilter: false }))
     clean = runGridRound(clean, 0)
+    const cooledChamber = tilesOf(clean, 'brennkammer')[0]
     const collectorSteam = clean.tiles.find((tile) => tile.kind === 'kondensator')
-    expect(exchanger.hot + (tilesOf(clean, 'waermetauscher')[0].hot ?? 0)).toBeGreaterThanOrEqual(0)
-    expect(tilesOf(clean, 'waermetauscher')[0].hot + tilesOf(clean, 'waermetauscher')[0].hotDirty).toBeGreaterThan(0)
+    expect(cooledChamber.hot + cooledChamber.hotDirty).toBeGreaterThan(0)
     expect((collectorSteam?.hot ?? 0) + (collectorSteam?.hotDirty ?? 0)).toBe(0)
+    if (clean.phase === 'shift') clean = must(applyAction(clean, { type: 'continueShift' }))
+    const leaked = applyAction(clean, { type: 'moveWater', fromId: cooledChamber.id, toId: generator.id, amount: 1, viaFilter: false })
+    expect(leaked.ok).toBe(false)
   })
 
   it('führt belastetes Wasser in den Fluss zurück und kann es erneut ziehen', () => {
@@ -336,9 +371,40 @@ describe('Wechselwirkungen', () => {
   it('legt Brennstoff als Chip auf die Brennkammer', () => {
     let state = muster('brennstoff')
     const chamber = tilesOf(state, 'brennkammer')[0]
-    chamber.fuel = 1
-    state = must(applyAction(state, { type: 'reloadFuel', chamberId: chamber.id, amount: 2 }))
+    const rod = rodFor(state, chamber.id)
+    state = must(applyAction(state, { type: 'moveFuel', fromId: rod.id, toId: chamber.id, amount: 3 }))
     expect(tilesOf(state, 'brennkammer')[0].fuel).toBe(3)
+    expect(rodFor(state, chamber.id).fuel).toBe(state.balance.chamberFuelCapacity - 3)
+  })
+
+  it('macht Kühlwasser in der laufenden Kammer radioaktiv', () => {
+    let state = createGame({
+      seed: 'kammerwasser',
+      scenarioId: 'klein',
+      playerNames: ['A'],
+      solo: true,
+      mechanics: { cards: false, radiation: true },
+    })
+    const chamber = tilesOf(state, 'brennkammer')[0]
+    const intake = tilesOf(state, 'wasserzufuhr')[0]
+    state = insertUranium(state, 3)
+    state = must(applyAction(state, { type: 'moveWater', fromId: intake.id, toId: chamber.id, amount: 2, viaFilter: false }))
+    state = must(applyAction(state, { type: 'moveWater', fromId: intake.id, toId: chamber.id, amount: 2, viaFilter: false }))
+    state = must(applyAction(state, { type: 'beginRound' }))
+    const cooled = tilesOf(state, 'brennkammer')[0]
+    expect(cooled.heat).toBeLessThan(3)
+    expect(cooled.hot + cooled.hotDirty).toBeGreaterThan(0)
+    const collector = tilesOf(state, 'dampfsammler')[0]
+    expect(collector.hotSteam + collector.hotDirtySteam).toBeGreaterThan(0)
+  })
+
+  it('hält radioaktives Wasser vom natürlichen Wasser fern', () => {
+    const state = muster('trennung')
+    const intake = tilesOf(state, 'wasserzufuhr')[0]
+    const chamber = tilesOf(state, 'brennkammer')[0]
+    chamber.hot = 1
+    const result = applyAction(state, { type: 'moveWater', fromId: chamber.id, toId: intake.id, amount: 1, viaFilter: false })
+    expect(result.ok).toBe(false)
   })
 
   it('macht Schichtfortsetzung rückgängig und ergänzt alte Spielstände', () => {

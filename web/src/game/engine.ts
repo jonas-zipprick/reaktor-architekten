@@ -18,6 +18,7 @@ import {
   pourRiver,
   putWater as putFluid,
   readSteam,
+  readWater,
   riverHot,
   stripGreen,
   takeFluid,
@@ -28,8 +29,8 @@ import {
 import { cloneBalance } from './config'
 import {
   assignRods,
-  chamberHasRods,
   cloneState,
+  freeFuelSpace,
   freeSteamSpace,
   freeWaterSpace,
   fuelAmount,
@@ -141,6 +142,39 @@ function putWater(tile: Tile, fluid: Fluid): void {
 
 function hasExchanger(state: GameState): boolean {
   return state.mechanics.radiation && tilesOf(state, 'waermetauscher').some((tile) => !isBroken(tile, state.balance))
+}
+
+function watersClash(left: Fluid, right: Fluid): boolean {
+  return fluidTotal(left) > 0 && fluidTotal(right) > 0 && fluidRadio(left) > 0 !== fluidRadio(right) > 0
+}
+
+function splitCompatible(existing: Fluid, incoming: Fluid): { kept: Fluid; returned: Fluid } {
+  const kept = { clean: 0, dirty: 0, hot: 0, hotDirty: 0 }
+  const returned = { clean: 0, dirty: 0, hot: 0, hotDirty: 0 }
+  if (watersClash(existing, incoming) && !(incoming.clean + incoming.dirty > 0 && fluidRadio(incoming) > 0)) {
+    return { kept, returned: { ...incoming } }
+  }
+  const keepHot =
+    fluidTotal(existing) > 0 ? fluidRadio(existing) > 0 : fluidRadio(incoming) > 0 && incoming.clean + incoming.dirty === 0
+  if (keepHot) {
+    kept.hot = incoming.hot
+    kept.hotDirty = incoming.hotDirty
+    returned.clean = incoming.clean
+    returned.dirty = incoming.dirty
+  } else {
+    kept.clean = incoming.clean
+    kept.dirty = incoming.dirty
+    returned.hot = incoming.hot
+    returned.hotDirty = incoming.hotDirty
+  }
+  return { kept, returned }
+}
+
+function circuitProblem(state: GameState, from: Tile, to: Tile): string | null {
+  if (!hasExchanger(state)) return null
+  if (fluidRadio(readWater(from)) <= 0) return null
+  if (to.kind === 'brennkammer' || to.kind === 'waermetauscher' || to.kind === 'rueckhaltebecken') return null
+  return 'Radioaktives Primärwasser bleibt bei Kammer, Wärmetauscher und Rückhaltebecken.'
 }
 
 function discharge(state: GameState, fluid: Fluid, why: string): void {
@@ -265,13 +299,16 @@ function condense(state: GameState, fluid: Fluid): void {
     const room = freeWaterSpace(condenser, state.balance)
     const can = Math.min(cap, room, fluidTotal(left))
     const taken = takeFluid(left, can)
-    putWater(condenser, taken)
-    condenser.usedThisRound += can
-    if (taken.dirty + taken.hotDirty > 0) contaminationRisk(state, condenser, 'verunreinigter Dampf')
-    if (fluidRadio(taken) > 0) markRadioactive(state, condenser)
-    if (can > 0) {
+    const split = splitCompatible(readWater(condenser), taken)
+    putWater(condenser, split.kept)
+    addFluid(left, split.returned)
+    const placed = fluidTotal(split.kept)
+    condenser.usedThisRound += placed
+    if (split.kept.dirty + split.kept.hotDirty > 0) contaminationRisk(state, condenser, 'verunreinigter Dampf')
+    if (fluidRadio(split.kept) > 0) markRadioactive(state, condenser)
+    if (placed > 0) {
       noteUse(state, 'kondensator')
-      log(state, `${condenser.label} gewinnt ${can} Wasser zurück.`, 'info')
+      log(state, `${condenser.label} gewinnt ${placed} Wasser zurück.`, 'info')
     }
   }
   if (fluidTotal(left) > 0) discharge(state, left, 'Kondensator voll')
@@ -298,26 +335,25 @@ function meltdownIfNeeded(state: GameState, cause: string): boolean {
 function produce(state: GameState): void {
   log(state, 'Automatische Produktion beginnt.', 'info')
   for (const chamber of chamberOrder(state)) {
-    if (!chamber.running || chamber.power <= 0) continue
+    const chips = fuelAmount(chamber)
+    chamber.running = chips > 0
+    chamber.power = chips
+    if (chips <= 0) continue
     if (isBroken(chamber, state.balance)) {
       log(state, `${chamber.label} ist defekt und erzeugt keine Wärme.`, 'warn')
       continue
     }
+    const heat = chips
+    chamber.heat += heat
     if (state.mechanics.fuel) {
-      const need = state.balance.fuelPerActiveRound
-      if (fuelAmount(chamber) < need) {
-        chamber.running = false
-        chamber.power = 0
-        log(state, `${chamber.label} hat keinen Brennstoff mehr und geht aus.`, 'warn')
-        continue
-      }
+      const need = Math.min(chips, state.balance.fuelPerActiveRound)
       const poisoned = Math.min(chamber.poisonedFuel, need)
       chamber.poisonedFuel -= poisoned
       chamber.fuel -= need - poisoned
       if (poisoned > 0) contaminationRisk(state, chamber, 'vergifteter Brennstoff')
+      chamber.running = fuelAmount(chamber) > 0
+      chamber.power = fuelAmount(chamber)
     }
-    const heat = Math.round((state.balance.heatAtFull * chamber.power) / 3)
-    chamber.heat += heat
     noteUse(state, 'brennkammer')
     log(state, `${chamber.label} erzeugt ${heat} Wärme. Gespeichert: ${chamber.heat}.`, chamber.heat > heatCapacity(chamber, state) ? 'bad' : 'info')
   }
@@ -330,44 +366,58 @@ function produce(state: GameState): void {
     return
   }
   const exchanger = hasExchanger(state) ? tilesOf(state, 'waermetauscher').find((tile) => !isBroken(tile, state.balance)) : undefined
-  let heatBudget = exchanger ? usableCapacity(exchanger, state.balance) : 999
-  if (exchanger && waterAmount(exchanger) > 0 && chamberOrder(state).some((chamber) => chamber.running)) {
-    const primary = takeWater(exchanger, waterAmount(exchanger))
-    putWater(exchanger, state.mechanics.radiation ? irradiate(primary) : primary)
-    markRadioactive(state, exchanger)
-    log(state, 'Primärwasser hat den Reaktorkern berührt und ist radioaktiv.', 'warn')
+  const coreRan = chamberOrder(state).some((chamber) => fuelAmount(chamber) > 0 && !isBroken(chamber, state.balance))
+  if (coreRan && state.mechanics.radiation) {
+    for (const chamber of chamberOrder(state)) irradiateStoredWater(state, chamber)
+    if (exchanger) irradiateStoredWater(state, exchanger)
   }
-  let waterLeft = Math.min(waterAmount(generator), usableCapacity(generator, state.balance))
-  for (const chamber of chamberOrder(state)) {
-    if (waterLeft <= 0 || heatBudget <= 0) break
-    const use = Math.min(waterLeft, chamber.heat, heatBudget)
-    if (use <= 0) continue
-    let taken = takeWater(generator, use)
-    if (!exchanger && state.mechanics.radiation && chamber.running) {
-      const roll = randInt(state.rngState, 1000)
-      state.rngState = roll.state
-      if (roll.value < Math.round(state.balance.radiationChance * 1000)) taken = irradiate(taken)
-      markRadioactive(state, chamber)
+  if (exchanger) {
+    let heatBudget = usableCapacity(exchanger, state.balance)
+    let primaryWater = waterAmount(exchanger) + chamberOrder(state).reduce((sum, chamber) => sum + waterAmount(chamber), 0)
+    let waterLeft = Math.min(waterAmount(generator), usableCapacity(generator, state.balance))
+    for (const chamber of chamberOrder(state)) {
+      if (waterLeft <= 0 || heatBudget <= 0 || primaryWater <= 0) break
+      const use = Math.min(waterLeft, chamber.heat, heatBudget, primaryWater)
+      if (use <= 0) continue
+      const taken = takeWater(generator, use)
+      chamber.heat -= use
+      const steam = readSteam(col)
+      addFluid(steam, taken)
+      writeSteam(col, steam)
+      waterLeft -= use
+      heatBudget -= use
+      primaryWater -= use
+      noteUse(state, 'dampferzeuger')
+      noteUse(state, 'waermetauscher')
+      log(state, `Der Wärmetauscher kühlt ${chamber.label} um ${use}. Das Primärwasser bleibt im Kernkreislauf.`, 'info')
     }
-    chamber.heat -= use
-    const steam = readSteam(col)
-    addFluid(steam, taken)
-    writeSteam(col, steam)
-    waterLeft -= use
-    heatBudget -= use
-    noteUse(state, 'dampferzeuger')
-    if (exchanger) noteUse(state, 'waermetauscher')
-    log(
-      state,
-      `Der Dampferzeuger kühlt ${chamber.label} um ${use}. ${chamber.heat} Wärme verbleiben dort.`,
-      'info',
-    )
-    if (taken.dirty + taken.hotDirty > 0) contaminationRisk(state, generator, 'verunreinigtes Speisewasser')
-    if (fluidRadio(taken) > 0) markRadioactive(state, generator)
+  } else {
+    for (const chamber of chamberOrder(state)) {
+      const use = Math.min(waterAmount(chamber), chamber.heat, usableCapacity(generator, state.balance))
+      if (use <= 0) continue
+      let taken = takeWater(chamber, use)
+      if (state.mechanics.radiation && fuelAmount(chamber) > 0) taken = irradiate(taken)
+      chamber.heat -= use
+      const steam = readSteam(col)
+      addFluid(steam, taken)
+      writeSteam(col, steam)
+      noteUse(state, 'dampferzeuger')
+      log(state, `${chamber.label} wird um ${use} gekühlt. ${chamber.heat} Wärme verbleiben dort.`, 'info')
+      if (taken.dirty + taken.hotDirty > 0) contaminationRisk(state, chamber, 'verunreinigtes Kühlwasser')
+      if (fluidRadio(taken) > 0) markRadioactive(state, chamber)
+    }
   }
   const made = steamAmount(col)
   state.stats.radioactiveWaterSeen += fluidRadio(readSteam(col))
   log(state, `Der Dampfsammler nimmt ${made} Dampf auf.`, 'info')
+}
+
+function irradiateStoredWater(state: GameState, tile: Tile): void {
+  if (waterAmount(tile) <= 0) return
+  const water = takeWater(tile, waterAmount(tile))
+  putWater(tile, irradiate(water))
+  markRadioactive(state, tile)
+  log(state, `${tile.label}: Kühlwasser ist radioaktiv.`, 'warn')
 }
 
 function runTurbine(state: GameState, fluid: Fluid, applyFriction = true): void {
@@ -550,7 +600,7 @@ export function refreshWarnings(state: GameState): void {
     const cap = heatCapacity(chamber, state)
     if (chamber.heat >= cap && cap > 0) warnings.push(`${chamber.label}: Wärme an der Grenze (${chamber.heat}/${cap}).`)
     else if (chamber.heat >= cap - 1 && chamber.running) warnings.push(`${chamber.label}: Wärme ${chamber.heat} von ${cap}.`)
-    if (chamber.running && state.mechanics.fuel && fuelAmount(chamber) <= 1) {
+    if (fuelAmount(chamber) > 0 && state.mechanics.fuel && fuelAmount(chamber) <= 1) {
       warnings.push(`${chamber.label}: Brennstoff wird knapp.`)
     }
   }
@@ -638,6 +688,13 @@ function playCard(state: GameState, card: CardId, tileId?: string, tileIds?: str
     for (const chamber of chambers) {
       chamber.fuel = state.balance.chamberFuelCapacity
       chamber.poisonedFuel = 0
+      chamber.running = true
+      chamber.power = chamber.fuel
+      const rod = tilesOf(state, 'brennstabsteuerung').find((tile) => tile.linkedChamberId === chamber.id)
+      if (rod) {
+        rod.fuel = 0
+        rod.poisonedFuel = 0
+      }
     }
     log(state, 'Zwei Brennkammern sind wieder mit Brennstoff gefüllt.', 'info')
   } else if (card === 'held') {
@@ -839,10 +896,18 @@ function applyDev(state: GameState, action: Extract<Action, { type: 'dev' }>): s
   }
   if (patch.addTileKind) {
     const tile = makeTile(patch.addTileKind, state.tiles.length, 2)
-    if (tile.kind === 'brennkammer') tile.fuel = state.balance.chamberFuelCapacity
-    if (tile.kind === 'kuehlwasserbecken') tile.water = state.balance.pondCapacity
-    state.tiles.push(tile)
-    assignRods(state.tiles)
+    if (tile.kind === 'brennkammer') {
+      const spot = state.tiles.length
+      state.tiles.push(tile)
+      state.tiles.push(makeTile('brennstabsteuerung', spot, 3))
+      assignRods(state.tiles)
+      const rod = state.tiles.find((item) => item.kind === 'brennstabsteuerung' && item.linkedChamberId === tile.id)
+      if (rod) rod.fuel = state.balance.chamberFuelCapacity
+    } else {
+      if (tile.kind === 'kuehlwasserbecken') tile.water = state.balance.pondCapacity
+      state.tiles.push(tile)
+      assignRods(state.tiles)
+    }
     labelTiles(state.tiles)
   }
   if (patch.replaceTile) {
@@ -1133,35 +1198,35 @@ export function applyAction(current: GameState, action: Action): ActionResult {
   const blocked = requireControl(state)
   if (blocked) return fail(current, blocked)
 
-  if (action.type === 'startChamber') {
-    const tile = tileById(state, action.tileId)
-    if (!tile || tile.kind !== 'brennkammer') return fail(current, 'Das ist keine Brennkammer.')
-    if (isBroken(tile, state.balance)) return fail(current, `${tile.label} ist defekt.`)
-    if (tile.running) return fail(current, `${tile.label} läuft schon.`)
-    if (state.mechanics.fuel && fuelAmount(tile) <= 0) return fail(current, 'Kein Brennstoff in der Kammer.')
+  if (action.type === 'moveFuel') {
+    const from = tileById(state, action.fromId)
+    const to = tileById(state, action.toId)
+    if (!from || !to) return fail(current, 'Quelle oder Ziel fehlt.')
+    const rod = from.kind === 'brennstabsteuerung' ? from : to.kind === 'brennstabsteuerung' ? to : undefined
+    const chamber = from.kind === 'brennkammer' ? from : to.kind === 'brennkammer' ? to : undefined
+    if (!rod || !chamber || rod.linkedChamberId !== chamber.id) {
+      return fail(current, 'Uran-Chips gehören auf den Kontrollstab oder in die zugehörige Kammer.')
+    }
+    if (rod.faceDown || chamber.faceDown) return fail(current, 'Das Feld ist noch verdeckt.')
+    if (isBroken(rod, state.balance)) return fail(current, 'Der Kontrollstab ist defekt.')
+    if (isBroken(chamber, state.balance)) return fail(current, `${chamber.label} ist defekt.`)
+    const amount = Math.floor(action.amount)
+    if (amount <= 0) return fail(current, 'Die Menge muss mindestens 1 sein.')
+    if (fuelAmount(from) < amount) return fail(current, 'Dort liegen nicht genug Uran-Chips.')
+    if (freeFuelSpace(to, state.balance) < amount) return fail(current, 'Am Ziel ist nicht genug Platz.')
     const cost = spend(state, 1)
     if (cost) return fail(current, cost)
-    tile.running = true
-    tile.power = chamberHasRods(state, tile.id) ? 1 : 3
-    noteUse(state, 'brennkammer')
-    log(state, `${tile.label} startet auf Stufe ${tile.power}.`, 'info')
-    return succeed(state)
-  }
-
-  if (action.type === 'adjustRods') {
-    const rod = tileById(state, action.tileId)
-    if (!rod || rod.kind !== 'brennstabsteuerung') return fail(current, 'Das ist keine Brennstabsteuerung.')
-    if (isBroken(rod, state.balance)) return fail(current, 'Die Brennstabsteuerung ist defekt.')
-    const chamber = rod.linkedChamberId ? tileById(state, rod.linkedChamberId) : undefined
-    if (!chamber) return fail(current, 'Diese Steuerung ist keiner Brennkammer zugeordnet.')
-    const next = chamber.power + action.delta
-    if (next < 0 || next > 3) return fail(current, 'Die Leistungsstufe liegt schon am Anschlag.')
-    const cost = spend(state, 1)
-    if (cost) return fail(current, cost)
-    chamber.power = next
-    chamber.running = next > 0
+    let left = amount
+    const poisoned = Math.min(from.poisonedFuel, left)
+    from.poisonedFuel -= poisoned
+    to.poisonedFuel += poisoned
+    left -= poisoned
+    from.fuel -= left
+    to.fuel += left
+    chamber.running = fuelAmount(chamber) > 0
+    chamber.power = fuelAmount(chamber)
     noteUse(state, 'brennstabsteuerung')
-    log(state, `${chamber.label} steht jetzt auf Stufe ${next}.`, 'info')
+    log(state, `${amount} Uran von ${from.label} nach ${to.label}.`, 'info')
     return succeed(state)
   }
 
@@ -1178,10 +1243,15 @@ export function applyAction(current: GameState, action: Action): ActionResult {
     if (state.mechanics.contamination) {
       drawn = { clean: 0, dirty: drawn.clean + drawn.dirty, hot: 0, hotDirty: drawn.hot + drawn.hotDirty }
     }
-    putWater(intake, drawn)
-    if (fluidRadio(drawn) > 0) markRadioactive(state, intake)
+    const split = splitCompatible(readWater(intake), drawn)
+    if (fluidTotal(split.kept) <= 0) {
+      return fail(current, 'Radioaktives Wasser und natürliches Wasser bleiben getrennt.')
+    }
+    pourRiver(state, split.returned)
+    putWater(intake, split.kept)
+    if (fluidRadio(split.kept) > 0) markRadioactive(state, intake)
     noteUse(state, 'wasserzufuhr')
-    log(state, `${fluidTotal(drawn)} Wasserchips kommen aus dem Fluss an die Zufuhr.`, fluidRadio(drawn) > 0 ? 'warn' : 'info')
+    log(state, `${fluidTotal(split.kept)} Wasserchips kommen aus dem Fluss an die Zufuhr.`, fluidRadio(split.kept) > 0 ? 'warn' : 'info')
     return succeed(state)
   }
 
@@ -1195,15 +1265,20 @@ export function applyAction(current: GameState, action: Action): ActionResult {
     const from = tileById(state, action.fromId)
     const to = tileById(state, action.toId)
     if (!from || !to) return fail(current, 'Quelle oder Ziel fehlt.')
-    const allowed: ComponentKind[] = ['wasserzufuhr', 'kuehlwasserbecken', 'dampferzeuger', 'kondensator', 'rueckhaltebecken', 'waermetauscher']
+    const allowed: ComponentKind[] = ['wasserzufuhr', 'kuehlwasserbecken', 'dampferzeuger', 'kondensator', 'rueckhaltebecken', 'waermetauscher', 'brennkammer']
     if (!allowed.includes(from.kind) || !allowed.includes(to.kind)) {
       return fail(current, 'Wasser kann nur zwischen den Wasserspeichern bewegt werden.')
     }
     if (from.id === to.id) return fail(current, 'Quelle und Ziel sind gleich.')
+    const circuit = circuitProblem(state, from, to)
+    if (circuit) return fail(current, circuit)
     const amount = Math.floor(action.amount)
     if (amount <= 0) return fail(current, 'Die Menge muss mindestens 1 sein.')
     if (waterAmount(from) < amount) return fail(current, 'Dort liegt nicht genug Wasser.')
     if (freeWaterSpace(to, state.balance) < amount) return fail(current, 'Am Ziel ist nicht genug Platz.')
+    if (waterAmount(to) > 0 && fluidRadio(readWater(from)) > 0 !== fluidRadio(readWater(to)) > 0) {
+      return fail(current, 'Radioaktives Wasser und natürliches Wasser bleiben getrennt.')
+    }
     const pump = pumpAllowance(state)
     if (amount > pump.max) return fail(current, `Mit dieser Förderung sind höchstens ${pump.max} Wasser möglich.`)
     const cost = spend(state, 1)
@@ -1303,19 +1378,6 @@ export function applyAction(current: GameState, action: Action): ActionResult {
     return succeed(state)
   }
 
-  if (action.type === 'reloadFuel') {
-    const chamber = tileById(state, action.chamberId)
-    if (!chamber || chamber.kind !== 'brennkammer') return fail(current, 'Das ist keine Brennkammer.')
-    const room = state.balance.chamberFuelCapacity - fuelAmount(chamber)
-    const amount = Math.min(Math.max(1, action.amount), room)
-    if (amount <= 0) return fail(current, 'Die Brennkammer ist schon voll.')
-    const cost = spend(state, 1)
-    if (cost) return fail(current, cost)
-    chamber.fuel += amount
-    log(state, `${chamber.label} erhält ${amount} Brennstoff.`, 'info')
-    return succeed(state)
-  }
-
   if (action.type === 'repair') {
     const shop = tilesOf(state, 'werkstatt').find((tile) => !isBroken(tile, state.balance))
     if (!shop) return fail(current, 'Keine betriebsbereite Werkstatt.')
@@ -1350,12 +1412,19 @@ export function applyAction(current: GameState, action: Action): ActionResult {
     const cost = spend(state, 1)
     if (cost) return fail(current, cost)
     for (const chamber of tilesOf(state, 'brennkammer')) {
+      const rod = tilesOf(state, 'brennstabsteuerung').find((tile) => tile.linkedChamberId === chamber.id)
+      if (rod) {
+        rod.fuel += chamber.fuel
+        rod.poisonedFuel += chamber.poisonedFuel
+      }
+      chamber.fuel = 0
+      chamber.poisonedFuel = 0
       chamber.running = false
       chamber.power = 0
       addWear(state, chamber, state.balance.emergencyWear, 'Notabschaltung')
     }
     noteUse(state, 'notabschaltung')
-    log(state, 'Notabschaltung. Alle Brennkammern sind aus. Die Wärme bleibt.', 'warn')
+    log(state, 'Notabschaltung. Die Uran-Chips liegen wieder auf den Kontrollstäben. Die Wärme bleibt.', 'warn')
     return succeed(state)
   }
 
@@ -1380,8 +1449,8 @@ export function previewProduction(state: GameState): string[] {
   const lines: string[] = []
   let heat = 0
   for (const chamber of chamberOrder(state)) {
-    if (!chamber.running || chamber.power <= 0) continue
-    const add = Math.round((state.balance.heatAtFull * chamber.power) / 3)
+    if (fuelAmount(chamber) <= 0) continue
+    const add = fuelAmount(chamber)
     heat += chamber.heat + add
     lines.push(`${chamber.label} würde ${add} Wärme erzeugen.`)
   }
@@ -1424,13 +1493,18 @@ export function expectedFeed(state: GameState, plannedTurbine?: number): number 
     } else {
       let heat = 0
       for (const chamber of chamberOrder(state)) {
-        if (!chamber.running || chamber.power <= 0) continue
-        heat += chamber.heat + Math.round((state.balance.heatAtFull * chamber.power) / 3)
+        if (fuelAmount(chamber) <= 0) continue
+        heat += chamber.heat + fuelAmount(chamber)
       }
       const generator = tilesOf(state, 'dampferzeuger')[0]
-      steam = Math.min(heat, generator ? waterAmount(generator) : 0)
       const exchanger = tilesOf(state, 'waermetauscher').find((tile) => !isBroken(tile, state.balance))
-      if (state.mechanics.radiation && exchanger) steam = Math.min(steam, usableCapacity(exchanger, state.balance))
+      if (state.mechanics.radiation && exchanger) {
+        const primary = waterAmount(exchanger) + chamberOrder(state).reduce((sum, chamber) => sum + waterAmount(chamber), 0)
+        steam = Math.min(heat, generator ? waterAmount(generator) : 0, primary, usableCapacity(exchanger, state.balance))
+      } else {
+        const chamberWater = chamberOrder(state).reduce((sum, chamber) => sum + waterAmount(chamber), 0)
+        steam = Math.min(heat, chamberWater)
+      }
     }
     useful = Math.min(steam, econ)
   }

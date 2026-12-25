@@ -338,8 +338,6 @@ export interface NewGameOptions {
 export type Action =
   | { type: 'revealNext' }
   | { type: 'revealAll' }
-  | { type: 'startChamber'; tileId: string }
-  | { type: 'adjustRods'; tileId: string; delta: 1 | -1 }
   | { type: 'drawWater' }
   | { type: 'moveWater'; fromId: string; toId: string; amount: number; viaFilter: boolean }
   | { type: 'moveSteam'; fromId: string; toId: string; amount: number }
@@ -348,7 +346,7 @@ export type Action =
   | { type: 'closeGrid' }
   | { type: 'openGrid' }
   | { type: 'correctPhase'; delta: 1 | -1 }
-  | { type: 'reloadFuel'; chamberId: string; amount: number }
+  | { type: 'moveFuel'; fromId: string; toId: string; amount: number }
   | { type: 'repair'; tileId: string; amount: number }
   | { type: 'cleanFilter'; tileId: string }
   | { type: 'emergencyStop' }

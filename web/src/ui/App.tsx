@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CARD_INFO, KIND_LABEL, KIND_RULE } from '../game/config'
 import { applyAction, canEndShift, expectedFeed, explainAction, refreshWarnings } from '../game/engine'
 import { predictedVoltage, voltageLimits } from '../game/demand'
-import { freeSteamSpace, freeWaterSpace, fuelAmount, steamAmount, tileById, waterAmount } from '../game/plant'
+import { freeFuelSpace, freeSteamSpace, freeWaterSpace, fuelAmount, steamAmount, tileById, waterAmount } from '../game/plant'
 import { createGame } from '../game/setup'
 import { clearCurrent, loadCurrent, loadSettings, saveCurrent, saveSettings } from '../game/storage'
 import type { Action, Balance, CardId, GameState, Mechanics, Tile } from '../game/types'
@@ -63,6 +63,7 @@ export function App() {
     if (!state || state.phase !== 'control' || held) return
     if (kind === 'water' && waterAmount(tile) > 0 && WATER_KINDS.includes(tile.kind)) setHeld({ kind, fromId: tile.id })
     if (kind === 'steam' && steamAmount(tile) > 0 && (tile.kind === 'dampfsammler' || tile.kind === 'druckbehaelter')) setHeld({ kind, fromId: tile.id })
+    if (kind === 'fuel' && fuelAmount(tile) > 0 && (tile.kind === 'brennkammer' || tile.kind === 'brennstabsteuerung')) setHeld({ kind, fromId: tile.id })
     if (kind === 'heat' && tile.kind === 'brennkammer' && tile.heat > 0) setHeld({ kind, fromId: tile.id })
     if (kind === 'wear' && (tile.wear > 0 || tile.filterLoad > 0)) setHeld({ kind, fromId: tile.id })
     if (kind === 'marker' && tile.hot + tile.hotDirty > 0) setHeld({ kind, fromId: tile.id })
@@ -130,11 +131,10 @@ export function App() {
 
   const endReason = canEndShift(state)
 
-  const heldTile = held && held.fromId !== 'fluss' && held.fromId !== 'lager' ? tileById(state, held.fromId) : undefined
+  const heldTile = held && held.fromId !== 'fluss' ? tileById(state, held.fromId) : undefined
   const tileActions = selected && !held ? actionsFor(state, selected) : []
   const intake = state.tiles.find((tile) => tile.kind === 'wasserzufuhr')
   const canDraw = Boolean(intake && explainAction(state, { type: 'drawWater' }) === null)
-  const canFuel = state.mechanics.fuel && state.tiles.some((tile) => tile.kind === 'brennkammer' && fuelAmount(tile) < state.balance.chamberFuelCapacity)
 
   return (
     <div className="app">
@@ -177,7 +177,7 @@ export function App() {
               return
             }
             setSelectedId(tile.id)
-            setNotice(action ? '' : rejectReason(held, tile))
+            setNotice(action ? '' : placeReject(state, held, tile))
             return
           }
           setSelectedId(tile.id)
@@ -188,26 +188,15 @@ export function App() {
         }}
       />
 
-      {(canDraw || canFuel) && state.phase === 'control' && (
+      {canDraw && state.phase === 'control' && (
         <div className="supplies">
-          {canDraw && (
-            <button
-              className="supply"
-              onClick={() => setHeld(held?.fromId === 'fluss' ? null : { kind: 'water', fromId: 'fluss' })}
-            >
-              <span className="chip" style={{ background: '#3d8ec4' }} />
-              Fluss
-            </button>
-          )}
-          {canFuel && (
-            <button
-              className="supply"
-              onClick={() => setHeld(held?.fromId === 'lager' ? null : { kind: 'fuel', fromId: 'lager' })}
-            >
-              <span className="chip" style={{ background: '#3f8f4a' }} />
-              Lager
-            </button>
-          )}
+          <button
+            className="supply"
+            onClick={() => setHeld(held?.fromId === 'fluss' ? null : { kind: 'water', fromId: 'fluss' })}
+          >
+            <span className="chip" style={{ background: '#3d8ec4' }} />
+            Fluss
+          </button>
         </div>
       )}
 
@@ -347,12 +336,13 @@ function GridStrip({ state }: { state: GameState }) {
   )
 }
 
-const WATER_KINDS: Tile['kind'][] = ['wasserzufuhr', 'kuehlwasserbecken', 'dampferzeuger', 'kondensator', 'rueckhaltebecken', 'waermetauscher']
+const WATER_KINDS: Tile['kind'][] = ['wasserzufuhr', 'kuehlwasserbecken', 'dampferzeuger', 'kondensator', 'rueckhaltebecken', 'waermetauscher', 'brennkammer']
 
 function primaryChip(state: GameState, tile: Tile): ChipKind | null {
   if (state.phase !== 'control') return null
   if ((tile.kind === 'dampfsammler' || tile.kind === 'druckbehaelter') && steamAmount(tile) > 0) return 'steam'
   if (WATER_KINDS.includes(tile.kind) && waterAmount(tile) > 0) return 'water'
+  if ((tile.kind === 'brennkammer' || tile.kind === 'brennstabsteuerung') && fuelAmount(tile) > 0) return 'fuel'
   if (tile.kind === 'brennkammer' && tile.heat > 0) return 'heat'
   if (tile.wear > 0 || tile.filterLoad > 0) return 'wear'
   if (tile.hot + tile.hotDirty > 0) return 'marker'
@@ -361,7 +351,7 @@ function primaryChip(state: GameState, tile: Tile): ChipKind | null {
 
 function heldLabel(_state: GameState, held: Held, tile: Tile | undefined): string {
   if (held.kind === 'water' && held.fromId === 'fluss') return 'Wasser aus dem Fluss'
-  if (held.kind === 'fuel') return 'Brennstoff'
+  if (held.kind === 'fuel') return tile ? `${fuelAmount(tile)} Uran` : 'Uran'
   if (!tile) return 'Chip'
   if (held.kind === 'water') return `${waterAmount(tile)} Wasser`
   if (held.kind === 'steam') return `${steamAmount(tile)} Dampf`
@@ -378,13 +368,23 @@ function largest(state: GameState, limit: number, build: (amount: number) => Act
   return null
 }
 
-function rejectReason(held: Held, tile: Tile): string {
-  if (held.kind === 'water' && tile.kind === 'brennkammer') {
-    return 'Die Brennkammer nimmt kein Wasser. Kühlwasser gehört in den Dampferzeuger.'
+function placeReject(state: GameState, held: Held, tile: Tile): string {
+  const from = held.fromId === 'fluss' ? null : tileById(state, held.fromId)
+  if (held.kind === 'water' && from) {
+    const reason = explainAction(state, { type: 'moveWater', fromId: from.id, toId: tile.id, amount: 1, viaFilter: false })
+    if (reason) return reason
   }
-  if (held.kind === 'water') return 'Wasser kann nur auf einen Wasserspeicher.'
+  if (held.kind === 'fuel' && from) {
+    const reason = explainAction(state, { type: 'moveFuel', fromId: from.id, toId: tile.id, amount: 1 })
+    if (reason) return reason
+  }
+  return rejectReason(held, tile)
+}
+
+function rejectReason(held: Held, _tile: Tile): string {
+  if (held.kind === 'water') return 'Dieses Wasser kann dort nicht liegen. Radioaktives Wasser bleibt vom natürlichen Wasser getrennt.'
   if (held.kind === 'steam') return 'Dampf kann dort nicht liegen.'
-  if (held.kind === 'fuel') return 'Brennstoff gehört auf die Brennkammer.'
+  if (held.kind === 'fuel') return 'Uran-Chips gehören auf den Kontrollstab oder in die zugehörige Kammer.'
   if (held.kind === 'heat') return 'Wärme kann nur zum Kühlturm.'
   if (held.kind === 'wear') return 'Verschleiß gehört ins Abfalllager.'
   if (held.kind === 'marker') return 'Strahlenmarker gehören ins Endlager.'
@@ -398,14 +398,16 @@ function placeChip(state: GameState, held: Held, toId: string): Action | null {
     if (to.kind !== 'wasserzufuhr') return null
     return explainAction(state, { type: 'drawWater' }) === null ? { type: 'drawWater' } : null
   }
-  if (held.kind === 'fuel') {
-    if (to.kind !== 'brennkammer') return null
-    const room = state.balance.chamberFuelCapacity - fuelAmount(to)
-    return largest(state, room, (amount) => ({ type: 'reloadFuel', chamberId: to.id, amount }))
-  }
   const from = tileById(state, held.fromId)
   if (!from) return null
+  if (held.kind === 'fuel') {
+    const limit = Math.min(fuelAmount(from), freeFuelSpace(to, state.balance))
+    return largest(state, limit, (amount) => ({ type: 'moveFuel', fromId: from.id, toId, amount }))
+  }
   if (held.kind === 'water') {
+    if (to.kind === 'dekontamination') {
+      return largest(state, from.hot + from.hotDirty, (amount) => ({ type: 'decontaminate', tileId: from.id, amount }))
+    }
     const limit = Math.min(waterAmount(from), freeWaterSpace(to, state.balance))
     return largest(state, limit, (amount) => ({ type: 'moveWater', fromId: from.id, toId, amount, viaFilter: false }))
   }
@@ -430,11 +432,6 @@ function placeChip(state: GameState, held: Held, toId: string): Action | null {
 
 function actionsFor(state: GameState, tile: Tile): { label: string; action: Action }[] {
   const actions: { label: string; action: Action }[] = []
-  if (tile.kind === 'brennkammer' && !tile.running) actions.push({ label: 'Starten', action: { type: 'startChamber', tileId: tile.id } })
-  if (tile.kind === 'brennstabsteuerung') {
-    actions.push({ label: 'Mehr', action: { type: 'adjustRods', tileId: tile.id, delta: 1 } })
-    actions.push({ label: 'Weniger', action: { type: 'adjustRods', tileId: tile.id, delta: -1 } })
-  }
   if (tile.kind === 'turbinenbremse') actions.push({ label: 'Bremsen', action: { type: 'brake', amount: 2 } })
   if (tile.kind === 'notabschaltung') actions.push({ label: 'Not-Aus', action: { type: 'emergencyStop' } })
   if (tile.kind === 'generator' && !state.gridConnected) actions.push({ label: 'Netz an', action: { type: 'closeGrid' } })

@@ -13,7 +13,7 @@ export const RULE_ASSUMPTIONS: { title: string; text: string }[] = [
   },
   {
     title: 'Wasserkreislauf',
-    text: 'Ein betriebsbereiter Wärmetauscher trennt die Kreisläufe. Primärwasser liegt auf dem Wärmetauscher und wird radioaktiv, wenn eine Brennkammer läuft. Der Dampferzeuger verdampft dann nur Sekundärwasser, und zwar höchstens so viel Wärme, wie der Wärmetauscher schafft. Ohne Wärmetauscher wird verdampftes Wasser radioaktiv, wenn die gekühlte Kammer läuft.',
+    text: 'Kühlwasser liegt in der Brennkammer. Läuft der Kern, wird dieses Wasser radioaktiv. Ohne Wärmetauscher verdampft die Kammer ihr Wasser zu Dampf. Ein Wärmetauscher trennt die Kreisläufe: Primärwasser bleibt bei Kammer und Wärmetauscher, der Dampferzeuger verdampft nur natürliches Sekundärwasser.',
   },
   {
     title: 'Export und Import',
@@ -29,15 +29,11 @@ export const RULE_ASSUMPTIONS: { title: string; text: string }[] = [
   },
   {
     title: 'Wasser bewegen',
-    text: 'Wasser darf im Prototyp zwischen Zufuhr, Becken, Dampferzeuger und Kondensator bewegt werden, unabhängig von der Entfernung. Ohne nutzbare Pumpe gelten zwei Chips je Aktion, mit Pumpe die Pumpenkapazität. Die Pumpenkapazität gilt zugleich als Grenze pro Betriebsrunde; ist sie erschöpft, bleibt das Tragen von Hand möglich.',
+    text: 'Wasser darf zwischen Zufuhr, Becken, Brennkammer, Dampferzeuger, Kondensator, Wärmetauscher und Rückhaltebecken bewegt werden. Radioaktives und natürliches Wasser kommen nicht auf denselben Speicher. Mit Wärmetauscher bleibt Primärwasser bei Kammer und Wärmetauscher. Ohne nutzbare Pumpe gelten zwei Chips je Aktion, mit Pumpe die Pumpenkapazität.',
   },
   {
-    title: 'Brennstoffnachschub',
-    text: 'Brennstoff kommt aus einem unbegrenzten Betriebslager. Ein grüner Chip wird auf die Brennkammer gelegt. Das kostet einen Aktionspunkt und füllt bis zur Kapazität.',
-  },
-  {
-    title: 'Brennstabsteuerung',
-    text: 'Jede Steuerung wird beim Aufbau einer Brennkammer zugeordnet. Start mit Steuerung setzt Stufe 1, ohne Steuerung Stufe 3. Eine Steuerungsaktion ändert die Stufe um eins; Stufe 0 schaltet ab.',
+    title: 'Uran und Kontrollstab',
+    text: 'Jede Brennkammer hat einen Kontrollstab. Die grünen Uran-Chips liegen zu Beginn auf dem Stab und reagieren dort nicht. Eine Aktion schiebt so viele Chips wie möglich zwischen Stab und Kammer. In der Kammer erzeugt jeder Uran-Chip eine Wärme. Zurück auf dem Stab reagieren sie nicht.',
   },
   {
     title: 'Kühlreihenfolge',

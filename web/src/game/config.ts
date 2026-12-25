@@ -2,6 +2,7 @@ import type { Balance, CardId, ComponentKind, Mechanics } from './types'
 
 export const CORE_KINDS: ComponentKind[] = [
   'brennkammer',
+  'brennstabsteuerung',
   'dampferzeuger',
   'wasserzufuhr',
   'turbine',
@@ -43,7 +44,7 @@ export const KIND_LABEL: Record<ComponentKind, string> = {
   generator: 'Generator',
   netzanschluss: 'Netzanschluss',
   dampfsammler: 'Dampfsammler',
-  brennstabsteuerung: 'Brennstabsteuerung',
+  brennstabsteuerung: 'Kontrollstab',
   kuehlwasserbecken: 'Kühlwasserbecken',
   wasserpumpe: 'Wasserpumpe',
   kuehlturm: 'Kühlturm',
@@ -68,9 +69,9 @@ export const KIND_LABEL: Record<ComponentKind, string> = {
 
 export const KIND_RULE: Record<ComponentKind, string> = {
   brennkammer:
-    'Die Brennkammer nimmt kein Wasser. Sie speichert Wärme und Brennstoff. Der Dampferzeuger kühlt sie, indem er Wasser verdampft. Auf Volllast entstehen drei Wärme, und ein Brennstoff wird verbraucht. Zu viel Wärme führt zur Kernschmelze.',
+    'Grüne Uran-Chips reagieren nur hier. Jeder Chip erzeugt eine Wärme. Kühlwasser kommt in die Kammer. Am laufenden Kern wird es radioaktiv, blau mit grünem Marker. Ohne Wärmetauscher wird dieses Wasser zu Dampf. Mit Wärmetauscher bleibt es im Primärkreislauf.',
   dampferzeuger:
-    'Hierhin kommt das Kühlwasser. In der Produktion werden Wasser und Wärme der Brennkammer paarweise zu Dampf. Übrige Wärme bleibt in der Kammer.',
+    'Ohne Wärmetauscher macht der Dampferzeuger aus dem gekühlten Kammerwasser Dampf. Mit Wärmetauscher verdampft er nur sauberes Sekundärwasser. Radioaktives Wasser bleibt draußen.',
   wasserzufuhr:
     'Für einen Aktionspunkt kommen zwei Wasserchips zufällig aus dem Fluss. Die bisherige Verunreinigung der Zuleitung bleibt, wenn diese Mechanik an ist.',
   turbine:
@@ -81,7 +82,7 @@ export const KIND_RULE: Record<ComponentKind, string> = {
   dampfsammler:
     'Sammelt den Dampf der Runde. Von hier wird er als Chip weitergelegt.',
   brennstabsteuerung:
-    'Steuert genau eine Brennkammer. Eine Aktion ändert die Leistung um eine Stufe.',
+    'Hier liegen die grünen Uran-Chips und reagieren nicht. Schiebe sie in die zugehörige Kammer, dann erzeugen sie Wärme. Zurück auf den Stab hören sie auf.',
   kuehlwasserbecken: 'Speichert Wasser und kann den Dampferzeuger speisen. Startet voll.',
   wasserpumpe: 'Bewegt mit einer Aktion mehr Wasser als das Tragen von Hand.',
   kuehlturm: 'Entfernt Wärme aus einer Brennkammer. Diese Wärme erzeugt keinen Strom.',
@@ -95,10 +96,10 @@ export const KIND_RULE: Record<ComponentKind, string> = {
   werkstatt: 'Entfernt Verschleiß. Die schwarzen Chips müssen ins Abfalllager.',
   abfalllager: 'Nimmt schwarze Chips auf. Ist es voll, kann nichts mehr eingelagert werden.',
   synchronisationsautomatik: 'Erleichtert das Schließen des Netzschalters.',
-  notabschaltung: 'Schaltet alle Brennkammern sofort ab. Vorhandene Wärme bleibt. Es entsteht Verschleiß.',
+  notabschaltung: 'Zieht die Uran-Chips aus allen Kammern zurück auf die Kontrollstäbe. Vorhandene Wärme bleibt. Es entsteht Verschleiß.',
   wasserfilter: 'Reinigt Wasser beim Durchleiten, bis der Filter voll ist. Grüne Strahlenmarker bleiben.',
   waermetauscher:
-    'Überträgt nur Wärme zwischen Primär- und Sekundärkreislauf. Wasser und Belastung bleiben getrennt. Kapazität vier Wärme.',
+    'Trennt die Kreisläufe. Primärwasser liegt auf Kammer und Wärmetauscher und wird radioaktiv. Sekundärwasser im Dampferzeuger bleibt natürlich. Wärme geht hinüber, Wasser nicht.',
   dekontamination:
     'Kostet eine Aktion und reinigt bis zu zwei radioaktive Wasser. Die grünen Marker müssen ins Endlager.',
   rueckhaltebecken: 'Speichert acht Wasser, auch belastetes, und hält es von der Umwelt fern.',
