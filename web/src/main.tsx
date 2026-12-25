@@ -3,11 +3,21 @@ import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import './index.css'
 import { App } from './ui/App'
+import { ErrorBoundary } from './ui/ErrorBoundary'
 
-registerSW({ immediate: true })
+try {
+  registerSW({ immediate: true })
+} catch (error) {
+  console.error('Service Worker konnte nicht starten', error)
+}
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const root = document.getElementById('root')
+if (root) {
+  createRoot(root).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </StrictMode>,
+  )
+}
