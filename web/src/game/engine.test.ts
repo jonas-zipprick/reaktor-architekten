@@ -351,6 +351,20 @@ describe('Wechselwirkungen', () => {
     expect(migrated.gridVoltage).toBe(migrated.balance.voltageStart)
     expect(migrated.river.clean).toBeGreaterThan(0)
   })
+
+  it('ergänzt fehlende Statistik und Warnungen, statt beim Laden abzustürzen', () => {
+    const legacy = structuredClone(muster('laden')) as GameState
+    delete (legacy as { stats?: unknown }).stats
+    delete (legacy as { warnings?: unknown }).warnings
+    const migrated = migrateState(legacy)
+    expect(migrated.stats.demandTotal).toBe(0)
+    expect(migrated.warnings).toEqual([])
+    expect(migrated.players[0]?.hand).toEqual(expect.any(Array))
+  })
+
+  it('weist einen unvollständigen Spielstand zurück', () => {
+    expect(() => migrateState({ version: 1, tiles: [], players: [] } as unknown as GameState)).toThrow()
+  })
 })
 
 describe('Schicht', () => {

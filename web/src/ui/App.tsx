@@ -167,8 +167,12 @@ export function App() {
     const timer = window.setInterval(() => {
       setState((current) => {
         if (!current || current.phase !== 'reveal') return current
-        const result = applyAction(current, { type: 'revealNext' })
-        return result.ok ? result.state : current
+        try {
+          const result = applyAction(current, { type: 'revealNext' })
+          return result.ok ? result.state : current
+        } catch {
+          return current
+        }
       })
     }, 280)
     return () => window.clearInterval(timer)
@@ -323,7 +327,7 @@ export function App() {
               : ' · direkter Kreislauf'}
           </div>
         )}
-        {state.warnings[0] && <div className="warnline">{state.warnings[0]}</div>}
+        {state.warnings?.[0] && <div className="warnline">{state.warnings[0]}</div>}
         {notice && <div className="warnline">{notice}</div>}
         <div className="picked">
           {selected ? `${selected.label}: Wasser ${waterAmount(selected)}, Wärme ${selected.heat}, Dampf ${steamAmount(selected)}` : 'Plättchen antippen'}

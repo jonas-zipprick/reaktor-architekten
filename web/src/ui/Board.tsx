@@ -38,7 +38,8 @@ export function Board({
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
   const pinch = useRef<{ dist: number; scale: number } | null>(null)
 
-  const centers = state.tiles.map((tile) => ({ tile, ...hexCenter(tile.q, tile.r) }))
+  const tiles = Array.isArray(state.tiles) ? state.tiles : []
+  const centers = tiles.map((tile) => ({ tile, ...hexCenter(tile.q, tile.r) }))
   const xs = centers.map((item) => item.x)
   const ys = centers.map((item) => item.y)
   const minX = Math.min(...xs, 0) - 78
@@ -51,17 +52,23 @@ export function Board({
   useEffect(() => {
     const box = viewport.current
     if (!box) return
-    const scale = Math.min(1, box.clientWidth / boardWidth, box.clientHeight / boardHeight)
-    setView({
-      x: (box.clientWidth - boardWidth * scale) / 2,
-      y: (box.clientHeight - boardHeight * scale) / 2,
-      scale,
-    })
-  }, [boardWidth, boardHeight, state.tiles.length])
+    const fit = () => {
+      const scale = Math.min(1.35, box.clientWidth / boardWidth, box.clientHeight / boardHeight)
+      setView({
+        x: (box.clientWidth - boardWidth * scale) / 2,
+        y: (box.clientHeight - boardHeight * scale) / 2,
+        scale,
+      })
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [boardWidth, boardHeight, tiles.length])
 
-  const exchanger = state.tiles.find((tile) => tile.kind === 'waermetauscher' && !tile.faceDown)
-  const separated = Boolean(state.mechanics.radiation && exchanger && !isBroken(exchanger, state.balance))
-  const byKind = (kind: string) => state.tiles.find((tile) => tile.kind === kind && !tile.faceDown)
+  const exchanger = tiles.find((tile) => tile.kind === 'waermetauscher' && !tile.faceDown)
+  const separated = Boolean(state.mechanics?.radiation && exchanger && !isBroken(exchanger, state.balance))
+  const byKind = (kind: string) => tiles.find((tile) => tile.kind === kind && !tile.faceDown)
   const pathOf = (kinds: string[]) =>
     kinds
       .map((kind) => byKind(kind))
