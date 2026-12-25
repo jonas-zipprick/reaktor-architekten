@@ -68,9 +68,9 @@ export const KIND_LABEL: Record<ComponentKind, string> = {
 
 export const KIND_RULE: Record<ComponentKind, string> = {
   brennkammer:
-    'Startet aus. Auf Volllast entstehen drei Wärme, und ein Brennstoff wird verbraucht. Ohne Brennstabsteuerung läuft sie immer auf Volllast. Zu viel Wärme führt zur Kernschmelze.',
+    'Die Brennkammer nimmt kein Wasser. Sie speichert Wärme und Brennstoff. Der Dampferzeuger kühlt sie, indem er Wasser verdampft. Auf Volllast entstehen drei Wärme, und ein Brennstoff wird verbraucht. Zu viel Wärme führt zur Kernschmelze.',
   dampferzeuger:
-    'Nimmt Wasser auf. In der Produktion werden Wasser und Wärme paarweise zu Dampf. Übrige Wärme bleibt in der Brennkammer.',
+    'Hierhin kommt das Kühlwasser. In der Produktion werden Wasser und Wärme der Brennkammer paarweise zu Dampf. Übrige Wärme bleibt in der Kammer.',
   wasserzufuhr:
     'Für einen Aktionspunkt kommen zwei Wasserchips zufällig aus dem Fluss. Die bisherige Verunreinigung der Zuleitung bleibt, wenn diese Mechanik an ist.',
   turbine:

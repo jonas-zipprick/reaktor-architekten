@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CARD_INFO } from '../game/config'
+import { CARD_INFO, KIND_LABEL, KIND_RULE } from '../game/config'
 import { applyAction, canEndShift, expectedFeed, explainAction, refreshWarnings } from '../game/engine'
 import { predictedVoltage, voltageLimits } from '../game/demand'
 import { freeSteamSpace, freeWaterSpace, fuelAmount, steamAmount, tileById, waterAmount } from '../game/plant'
@@ -176,7 +176,8 @@ export function App() {
               setSelectedId(tile.id)
               return
             }
-            setNotice(action ? '' : 'Dieser Chip kann dort nicht liegen.')
+            setSelectedId(tile.id)
+            setNotice(action ? '' : rejectReason(held, tile))
             return
           }
           setSelectedId(tile.id)
@@ -211,6 +212,11 @@ export function App() {
       )}
 
       <footer className="dock">
+        {selected && (
+          <p className="explain">
+            <strong>{KIND_LABEL[selected.kind]}.</strong> {KIND_RULE[selected.kind]}
+          </p>
+        )}
         {tileActions.length > 0 && (
           <div className="context">
             {tileActions.map((item) => (
@@ -370,6 +376,19 @@ function largest(state: GameState, limit: number, build: (amount: number) => Act
     if (explainAction(state, action) === null) return action
   }
   return null
+}
+
+function rejectReason(held: Held, tile: Tile): string {
+  if (held.kind === 'water' && tile.kind === 'brennkammer') {
+    return 'Die Brennkammer nimmt kein Wasser. Kühlwasser gehört in den Dampferzeuger.'
+  }
+  if (held.kind === 'water') return 'Wasser kann nur auf einen Wasserspeicher.'
+  if (held.kind === 'steam') return 'Dampf kann dort nicht liegen.'
+  if (held.kind === 'fuel') return 'Brennstoff gehört auf die Brennkammer.'
+  if (held.kind === 'heat') return 'Wärme kann nur zum Kühlturm.'
+  if (held.kind === 'wear') return 'Verschleiß gehört ins Abfalllager.'
+  if (held.kind === 'marker') return 'Strahlenmarker gehören ins Endlager.'
+  return 'Dieser Chip kann dort nicht liegen.'
 }
 
 function placeChip(state: GameState, held: Held, toId: string): Action | null {
