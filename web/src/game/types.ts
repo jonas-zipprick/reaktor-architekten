@@ -22,6 +22,11 @@ export type ComponentKind =
   | 'synchronisationsautomatik'
   | 'notabschaltung'
   | 'wasserfilter'
+  | 'waermetauscher'
+  | 'dekontamination'
+  | 'rueckhaltebecken'
+  | 'endlager'
+  | 'strahlenschutz'
 
 export type Phase =
   | 'reveal'
@@ -45,6 +50,19 @@ export type CardId =
   | 'unbedenklich'
   | 'grenzwerte'
   | 'moskau'
+  | 'stromausfall'
+  | 'sperrstunde'
+  | 'export'
+  | 'parteitag'
+  | 'netzgrenzen'
+  | 'importe'
+  | 'fische'
+  | 'messgeraete'
+  | 'nebenfluss'
+  | 'sperrgebiet'
+  | 'gewaesser'
+  | 'staatsgeheimnis'
+  | 'endlagerkarte'
 
 export interface Tile {
   id: string
@@ -64,6 +82,13 @@ export interface Tile {
   dirty: number
   steam: number
   dirtySteam: number
+  hot: number
+  hotDirty: number
+  hotSteam: number
+  hotDirtySteam: number
+  radioactive: boolean
+  radioWaste: number
+  endBonus: number
   filterLoad: number
   waste: number
   linkedChamberId: string | null
@@ -94,6 +119,8 @@ export interface Mechanics {
   randomPlant: boolean
   apLimit: boolean
   neighbors: boolean
+  demand: boolean
+  radiation: boolean
 }
 
 export interface Balance {
@@ -151,6 +178,40 @@ export interface Balance {
   pressureWear: number
   defaultDurability: number
   pool: Record<string, number>
+  voltageMin: number
+  voltageMax: number
+  voltageStart: number
+  demandLevels: number
+  demandPreview: number
+  demandNeedsSync: number
+  collapseFine: number
+  collapseWear: number
+  riverStart: number
+  radiationChance: number
+  radioRepairExtra: number
+  radioReplaceCost: number
+  envLimit1: number
+  envLimit2: number
+  envLimit3: number
+  envLimit4: number
+  envFine1: number
+  envFine2: number
+  envFine3: number
+  envFine4: number
+  deconCapacity: number
+  endCapacity: number
+  exchangerCapacity: number
+  retentionCapacity: number
+  wideLimit: number
+  exportCap: number
+  importFeed: number
+  partyDemand: number
+  outageDemand: number
+  sideRiverWater: number
+  envAward: number
+  endCardBonus: number
+  inspectRounds: number
+  demandDeck: number[][]
 }
 
 export interface DistributionPlan {
@@ -181,6 +242,32 @@ export interface Stats {
   cardsUsed: Record<string, number>
   meltdownCause: string | null
   eventChain: string[]
+  demandTotal: number
+  feedTotal: number
+  deviationSum: number
+  maxOver: number
+  maxUnder: number
+  collapses: number
+  collapseBlame: string[]
+  radioactiveWaterSeen: number
+  envByShift: Record<string, number>
+  contaminatedMachines: number
+  envFines: number
+  envFineTotal: number
+  deconUses: number
+}
+
+export interface DemandCard {
+  level: number
+  demand: number
+  title: string
+}
+
+export interface RiverBag {
+  clean: number
+  dirty: number
+  hot: number
+  hotDirty: number
 }
 
 export interface GameState {
@@ -218,6 +305,24 @@ export interface GameState {
   winnerIds: string[]
   revealIndex: number
   deck: CardId[]
+  gridVoltage: number
+  demandActive: boolean
+  everSynced: boolean
+  currentDemand: DemandCard | null
+  nextDemand: DemandCard | null
+  demandQueue: DemandCard[]
+  demandLevel: number
+  roundFeed: number
+  roundDemandAdjust: number
+  demandFactor: number
+  feedBonus: number
+  exportSale: number
+  wideLimits: boolean
+  river: RiverBag
+  envStage: number
+  ignoreEnvFine: boolean
+  envShieldRounds: number
+  inspectShield: number
 }
 
 export interface NewGameOptions {
@@ -252,6 +357,9 @@ export type Action =
   | { type: 'distribute'; plan: DistributionPlan }
   | { type: 'endShift' }
   | { type: 'acceptHandoff' }
+  | { type: 'continueShift' }
+  | { type: 'decontaminate'; tileId: string; amount: number }
+  | { type: 'returnRiver'; tileId: string; amount: number }
   | { type: 'dev'; patch: DevPatch }
 
 export interface DevPatch {
@@ -271,6 +379,16 @@ export interface DevPatch {
   skipRound?: boolean
   regenerate?: boolean
   hand?: { player: number; cards: CardId[] }
+  gridVoltage?: number
+  demandActive?: boolean
+  everSynced?: boolean
+  river?: Partial<RiverBag>
+  envStage?: number
+  currentDemand?: number
+  nextDemand?: number
+  roundFeed?: number
+  envShieldRounds?: number
+  inspectShield?: number
 }
 
 export interface ActionResult {

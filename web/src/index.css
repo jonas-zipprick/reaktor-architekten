@@ -15,13 +15,14 @@ html, body, #root { margin: 0; height: 100%; background: var(--metal); color: va
 button, input, select, textarea { font: inherit; }
 button { touch-action: manipulation; }
 
-.app { min-height: 100%; display: flex; flex-direction: column; background:
+.app { min-height: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; background:
   radial-gradient(circle at 20% 0%, #31443a, transparent 40%),
   linear-gradient(180deg, #1a2420, #121816); }
 
 .menu, .sheet, .handoff, .overlay {
   padding: 16px;
 }
+.menu { overflow: auto; height: 100%; }
 .menu h1 { font-size: 1.45rem; line-height: 1.15; margin: 0 0 8px; }
 .menu > p, .menu > h1 + p { color: #d5cba8; }
 .panel .muted, .panel p { color: #3a3226; }
@@ -45,7 +46,8 @@ input, select, textarea {
   color: var(--ink);
   padding: 8px;
 }
-textarea { min-height: 120px; }
+textarea { min-height: 120px; width: 100%; }
+.sheet textarea { min-height: 220px; }
 
 button, .btn {
   min-height: 46px;
@@ -75,6 +77,14 @@ button:disabled { opacity: 0.45; }
   font-size: 0.82rem;
 }
 .warnline { color: #f0d36a; font-size: 0.82rem; margin-top: 4px; }
+.demand-meter { width: 100%; height: 42px; display: block; }
+.gridstrip { margin-top: 6px; }
+.gridmeta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 0.75rem; }
+.demandcard { font-size: 0.75rem; color: #f0d36a; }
+.mutedcard { color: #d5cba8; }
+.riverline { margin-top: 4px; font-size: 0.75rem; color: #d5cba8; }
+.rad-mark { position: absolute; right: 2px; top: 0; font-size: 12px; color: #f0d36a; }
+.hex-body { position: relative; }
 .board-viewport {
   flex: 1;
   min-height: 280px;
@@ -86,7 +96,7 @@ button:disabled { opacity: 0.45; }
 }
 .board-svg { width: 100%; height: 100%; transform-origin: center center; }
 .hex { cursor: pointer; }
-.hex-body { width: 56px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; pointer-events: none; }
+.hex-body { width: 56px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; pointer-events: none; position: relative; }
 .machine-art { width: 42px; height: 42px; }
 .chip-stack { display: flex; height: 12px; }
 .chip { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #111; display: inline-block; }
@@ -107,8 +117,9 @@ button:disabled { opacity: 0.45; }
 .sheet {
   position: fixed;
   left: 0; right: 0; bottom: 0;
-  max-height: 78vh;
+  max-height: 58vh;
   overflow: auto;
+  overscroll-behavior: contain;
   background: #e7dcc0;
   color: #1c1812;
   border-top: 6px solid #8d1f1f;

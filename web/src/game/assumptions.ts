@@ -1,7 +1,31 @@
 export const RULE_ASSUMPTIONS: { title: string; text: string }[] = [
   {
+    title: 'Bedarfsbeginn',
+    text: 'Der Bedarfsmesser bleibt bis zur ersten erfolgreichen Netzsynchronisation aus. Danach wird jede Betriebsrunde abgerechnet, auch wenn das Netz später getrennt ist. Dann zählt die Einspeisung als null.',
+  },
+  {
+    title: 'Turbinenleistung',
+    text: 'Die wirtschaftliche Turbinenleistung startet bei acht, damit die Einspeisung den Bedarf der Stufe III übertreffen kann. Der Wert bleibt im Entwicklermodus änderbar.',
+  },
+  {
+    title: 'Fluss',
+    text: 'Das Startwasser der Zufuhr wird aus dem Fluss gezogen. Das Kühlwasserbecken bleibt eine eigene Anlagenfüllung. Gefördertes Flusswasser erhält zusätzlich die bisherige schwarze Verunreinigung, wenn diese Mechanik an ist. Abgelassenes und nicht kondensiertes Wasser geht mit allen Markern in den Fluss.',
+  },
+  {
+    title: 'Wasserkreislauf',
+    text: 'Ein betriebsbereiter Wärmetauscher trennt die Kreisläufe. Primärwasser liegt auf dem Wärmetauscher und wird radioaktiv, wenn eine Brennkammer läuft. Der Dampferzeuger verdampft dann nur Sekundärwasser, und zwar höchstens so viel Wärme, wie der Wärmetauscher schafft. Ohne Wärmetauscher wird verdampftes Wasser radioaktiv, wenn die gekühlte Kammer läuft.',
+  },
+  {
+    title: 'Export und Import',
+    text: 'Export in die DDR nimmt bis zu vier bereits eingespeiste Energie aus der Netzabrechnung, das Einkommen bleibt. Stromimporte erhöhen nur die Einspeisung.',
+  },
+  {
+    title: 'Kontaminierte Reparatur',
+    text: 'Eine radioaktive Maschine kostet einen zusätzlichen Aktionspunkt, außer die Strahlenschutzabteilung ist betriebsbereit. Der Austausch über die Generalüberholung kostet die zusätzlichen Entsorgungsrubel.',
+  },
+  {
     title: 'Startwasser',
-    text: 'Die sechs Startwasserchips liegen sauber auf der Wasserzufuhr. Ein vorhandenes Kühlwasserbecken startet zusätzlich voll, weil die Grundausstattung und das Becken getrennt beschrieben sind.',
+    text: 'Die Startwasserchips der Zufuhr werden aus dem Fluss gezogen. Ein vorhandenes Kühlwasserbecken startet zusätzlich voll, weil die Grundausstattung und das Becken getrennt beschrieben sind.',
   },
   {
     title: 'Wasser bewegen',

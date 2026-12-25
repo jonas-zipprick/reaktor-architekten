@@ -159,6 +159,41 @@ export function MachineArt({ kind }: { kind: ComponentKind }) {
           <rect x="24" y="20" width="16" height="24" fill="#3d6f8c" />
         </>
       )}
+      {kind === 'waermetauscher' && (
+        <>
+          <rect x="8" y="18" width="20" height="28" rx="3" fill="#c4492c" stroke="#1b1b1b" />
+          <rect x="36" y="18" width="20" height="28" rx="3" fill="#3d6f8c" stroke="#1b1b1b" />
+          <path d="M28 26 H36 M28 38 H36" stroke="#f0d36a" strokeWidth="3" />
+        </>
+      )}
+      {kind === 'dekontamination' && (
+        <>
+          <rect x="14" y="16" width="36" height="32" rx="4" fill="#3f8f4a" stroke="#1b1b1b" />
+          <circle cx="32" cy="32" r="8" fill="#d9e4e6" />
+          <path d="M32 24 V40 M24 32 H40" stroke="#1b1b1b" strokeWidth="2" />
+        </>
+      )}
+      {kind === 'rueckhaltebecken' && (
+        <>
+          <rect x="8" y="20" width="48" height="28" rx="3" fill="#2f5870" stroke="#d5e6ee" />
+          <path d="M12 32 Q22 26 32 32 T52 32" fill="none" stroke="#9fd0e6" strokeWidth="2" />
+          <rect x="10" y="18" width="44" height="4" fill="#8d1f1f" />
+        </>
+      )}
+      {kind === 'endlager' && (
+        <>
+          <rect x="16" y="22" width="32" height="26" fill="#3f8f4a" stroke="#1b1b1b" />
+          <path d="M16 22 L32 10 L48 22" fill="#f0d36a" stroke="#1b1b1b" />
+          <circle cx="32" cy="34" r="5" fill="#1b1b1b" />
+        </>
+      )}
+      {kind === 'strahlenschutz' && (
+        <>
+          <circle cx="32" cy="32" r="18" fill="#f0d36a" stroke="#1b1b1b" />
+          <path d="M32 18 L40 34 H24 Z" fill="#1b1b1b" />
+          <circle cx="32" cy="36" r="3" fill="#1b1b1b" />
+        </>
+      )}
     </svg>
   )
 }
@@ -172,6 +207,11 @@ export function ChipStack({
   steam,
   dirtySteam,
   wear,
+  hot = 0,
+  hotDirty = 0,
+  hotSteam = 0,
+  hotDirtySteam = 0,
+  radioWaste = 0,
 }: {
   water: number
   dirty: number
@@ -181,19 +221,34 @@ export function ChipStack({
   steam: number
   dirtySteam: number
   wear: number
+  hot?: number
+  hotDirty?: number
+  hotSteam?: number
+  hotDirtySteam?: number
+  radioWaste?: number
 }) {
   const chips: { color: string; label: string }[] = []
   const push = (count: number, color: string, label: string) => {
-    for (let i = 0; i < Math.min(count, 4); i++) chips.push({ color, label })
+    for (let i = 0; i < Math.min(count, 3); i++) chips.push({ color, label })
   }
-  push(water, '#3d8ec4', 'W')
-  push(dirty, '#3d8ec4', 'S')
+  const stack = (count: number, colors: string[], label: string) => {
+    for (let i = 0; i < Math.min(count, 2); i++) {
+      for (const color of colors) chips.push({ color, label })
+    }
+  }
+  stack(water, ['#3d8ec4'], 'W')
+  stack(dirty, ['#3d8ec4', '#1a1a1a'], 'S')
+  stack(hot, ['#3d8ec4', '#3f8f4a'], 'R')
+  stack(hotDirty, ['#3d8ec4', '#3f8f4a', '#1a1a1a'], 'X')
   push(heat, '#c4492c', 'H')
   push(fuel, '#3f8f4a', 'U')
   push(poisoned, '#3f8f4a', 'G')
-  push(steam, '#d9e4e6', 'D')
-  push(dirtySteam, '#8aa0a4', 'D')
+  stack(steam, ['#d9e4e6'], 'D')
+  stack(dirtySteam, ['#d9e4e6', '#1a1a1a'], 'D')
+  stack(hotSteam, ['#d9e4e6', '#3f8f4a'], 'D')
+  stack(hotDirtySteam, ['#d9e4e6', '#3f8f4a', '#1a1a1a'], 'D')
   push(wear, '#1a1a1a', 'V')
+  push(radioWaste, '#3f8f4a', 'E')
   if (chips.length === 0) return null
   return (
     <div className="chip-stack" aria-hidden="true">
@@ -205,6 +260,46 @@ export function ChipStack({
         />
       ))}
     </div>
+  )
+}
+
+export function DemandMeter({
+  value,
+  predicted,
+  min,
+  max,
+  active,
+}: {
+  value: number
+  predicted: number
+  min: number
+  max: number
+  active: boolean
+}) {
+  const span = Math.max(1, max - min)
+  const clamp = (n: number) => Math.max(min - 0.6, Math.min(max + 0.6, n))
+  const xOf = (n: number) => 8 + ((clamp(n) - min) / span) * 184
+  const band = (n: number) => {
+    if (n <= min + 1 || n >= max - 1) return '#8d1f1f'
+    if (n <= min + 3 || n >= max - 3) return '#c47a22'
+    return '#2f7d4a'
+  }
+  const needle = (n: number, color: string, opacity: number) => (
+    <polygon points={`${xOf(n) - 4},34 ${xOf(n) + 4},34 ${xOf(n)},16`} fill={color} opacity={opacity} />
+  )
+  const ticks = []
+  for (let n = min; n <= max; n++) ticks.push(n)
+  return (
+    <svg className="demand-meter" viewBox="0 0 200 42" role="img" aria-label={`Netzspannung ${value}`} opacity={active ? 1 : 0.45}>
+      {ticks.map((n) => (
+        <rect key={n} x={xOf(n) - 184 / span / 2} y="18" width={184 / span} height="10" fill={band(n)} />
+      ))}
+      <text x="8" y="14" fill="#e7dcc0" fontSize="8">{min}</text>
+      <text x="100" y="14" fill="#e7dcc0" fontSize="8" textAnchor="middle">0</text>
+      <text x="192" y="14" fill="#e7dcc0" fontSize="8" textAnchor="end">{max}</text>
+      {active && needle(predicted, '#f6edd4', 0.45)}
+      {needle(value, active ? '#f0d36a' : '#8a8474', 1)}
+    </svg>
   )
 }
 

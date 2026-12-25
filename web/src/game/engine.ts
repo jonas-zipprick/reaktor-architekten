@@ -1,4 +1,31 @@
 import { ALL_CARDS, CARD_INFO, isCoreKind } from './cards-meta'
+import {
+  ENV_TEXT,
+  drawDemand,
+  effectiveDemand,
+  envStageFor,
+  predictedVoltage,
+  voltageLimits,
+} from './demand'
+import {
+  addFluid,
+  cleanBlack,
+  drawRiver,
+  emptyFluid,
+  fluidRadio,
+  fluidTotal,
+  irradiate,
+  markRadioactive,
+  pourRiver,
+  putWater as putFluid,
+  readSteam,
+  riverHot,
+  stripGreen,
+  takeFluid,
+  takeWater as takeFluidWater,
+  writeSteam,
+  type Fluid,
+} from './fluids'
 import { cloneBalance } from './config'
 import {
   assignRods,
@@ -105,17 +132,48 @@ function grantContacts(state: GameState, playerIndex: number): void {
   }
 }
 
-function takeWater(tile: Tile, amount: number): { clean: number; dirty: number } {
-  const dirty = Math.min(tile.dirty, amount)
-  tile.dirty -= dirty
-  const clean = Math.min(tile.water, amount - dirty)
-  tile.water -= clean
-  return { clean, dirty }
+function takeWater(tile: Tile, amount: number): Fluid {
+  return takeFluidWater(tile, amount)
 }
 
-function putWater(tile: Tile, clean: number, dirty: number): void {
-  tile.water += clean
-  tile.dirty += dirty
+function putWater(tile: Tile, fluid: Fluid): void {
+  putFluid(tile, fluid)
+}
+
+function hasExchanger(state: GameState): boolean {
+  return state.mechanics.radiation && tilesOf(state, 'waermetauscher').some((tile) => !isBroken(tile, state.balance))
+}
+
+function discharge(state: GameState, fluid: Fluid, why: string): void {
+  if (fluidTotal(fluid) <= 0) return
+  pourRiver(state, fluid)
+  log(state, `${fluidTotal(fluid)} Wasser gehen in den Fluss (${why}).`, fluidRadio(fluid) > 0 ? 'bad' : 'warn')
+  noteEnvironment(state)
+}
+
+function noteEnvironment(state: GameState): void {
+  if (!state.mechanics.radiation) return
+  const hot = riverHot(state.river)
+  state.stats.envByShift[String(state.shift)] = hot
+  const stage = envStageFor(hot, state.balance)
+  if (stage <= state.envStage) return
+  const fines = [0, state.balance.envFine1, state.balance.envFine2, state.balance.envFine3, state.balance.envFine4]
+  for (let next = state.envStage + 1; next <= stage; next++) {
+    log(state, ENV_TEXT[next], 'bad')
+    state.stats.eventChain.push(`Runde ${state.round}: ${ENV_TEXT[next]}`)
+    const blocked = state.ignoreEnvFine || state.envShieldRounds > 0 || state.inspectShield > 0
+    if (!blocked) {
+      const player = active(state)
+      player.money -= fines[next]
+      state.stats.envFines += 1
+      state.stats.envFineTotal += fines[next]
+      log(state, `${player.name} zahlt ${fines[next]} Rubel Umweltstrafe.`, 'bad')
+    } else {
+      log(state, 'Die Umweltstrafe entfällt, die Belastung bleibt.', 'warn')
+      state.ignoreEnvFine = false
+    }
+  }
+  state.envStage = stage
 }
 
 function pumpAllowance(state: GameState): { max: number; pump: Tile | null } {
@@ -207,20 +265,17 @@ function collector(state: GameState): Tile | undefined {
   return tilesOf(state, 'dampfsammler')[0]
 }
 
-function steamPool(state: GameState): { clean: number; dirty: number } {
+function steamPool(state: GameState): Fluid {
+  const pool = emptyFluid()
   const col = collector(state)
-  let clean = col?.steam ?? 0
-  let dirty = col?.dirtySteam ?? 0
-  for (const vessel of tilesOf(state, 'druckbehaelter')) {
-    clean += vessel.steam
-    dirty += vessel.dirtySteam
-  }
-  return { clean, dirty }
+  if (col) addFluid(pool, readSteam(col))
+  for (const vessel of tilesOf(state, 'druckbehaelter')) addFluid(pool, readSteam(vessel))
+  return pool
 }
 
 export function defaultDistribution(state: GameState): DistributionPlan {
   const pool = steamPool(state)
-  const total = pool.clean + pool.dirty
+  const total = fluidTotal(pool)
   const bypassCap = tilesOf(state, 'bypassventil')
     .filter((tile) => !isBroken(tile, state.balance))
     .reduce((sum, tile) => sum + usableCapacity(tile, state.balance), 0)
@@ -263,54 +318,32 @@ export function defaultDistribution(state: GameState): DistributionPlan {
 
 function clearCollectorAndVessels(state: GameState): void {
   const col = collector(state)
-  if (col) {
-    col.steam = 0
-    col.dirtySteam = 0
-  }
-  for (const vessel of tilesOf(state, 'druckbehaelter')) {
-    vessel.steam = 0
-    vessel.dirtySteam = 0
-  }
+  if (col) writeSteam(col, emptyFluid())
+  for (const vessel of tilesOf(state, 'druckbehaelter')) writeSteam(vessel, emptyFluid())
 }
 
-function takeSteam(clean: number, dirty: number, amount: number): { clean: number; dirty: number; leftClean: number; leftDirty: number } {
-  const useDirty = Math.min(dirty, amount)
-  const useClean = Math.min(clean, amount - useDirty)
-  return {
-    clean: useClean,
-    dirty: useDirty,
-    leftClean: clean - useClean,
-    leftDirty: dirty - useDirty,
-  }
-}
-
-function condense(state: GameState, clean: number, dirty: number): void {
-  let leftClean = clean
-  let leftDirty = dirty
+function condense(state: GameState, fluid: Fluid): void {
+  const left = { ...fluid }
   const condensers = tilesOf(state, 'kondensator').filter((tile) => !isBroken(tile, state.balance))
   if (condensers.length === 0) {
-    if (clean + dirty > 0) log(state, `${clean + dirty} Dampf gehen ohne Kondensator verloren.`, 'warn')
+    discharge(state, left, 'offener Kreislauf ohne Kondensator')
     return
   }
   for (const condenser of condensers) {
     const cap = Math.max(0, usableCapacity(condenser, state.balance) - condenser.usedThisRound)
     const room = freeWaterSpace(condenser, state.balance)
-    const can = Math.min(cap, room, leftClean + leftDirty)
-    const taken = takeSteam(leftClean, leftDirty, can)
-    condenser.water += taken.clean
-    condenser.dirty += taken.dirty
+    const can = Math.min(cap, room, fluidTotal(left))
+    const taken = takeFluid(left, can)
+    putWater(condenser, taken)
     condenser.usedThisRound += can
-    leftClean = taken.leftClean
-    leftDirty = taken.leftDirty
-    if (taken.dirty > 0) contaminationRisk(state, condenser, 'verunreinigter Dampf')
+    if (taken.dirty + taken.hotDirty > 0) contaminationRisk(state, condenser, 'verunreinigter Dampf')
+    if (fluidRadio(taken) > 0) markRadioactive(state, condenser)
     if (can > 0) {
       noteUse(state, 'kondensator')
       log(state, `${condenser.label} gewinnt ${can} Wasser zurück.`, 'info')
     }
   }
-  if (leftClean + leftDirty > 0) {
-    log(state, `${leftClean + leftDirty} Dampf kann der Kondensator nicht mehr aufnehmen und geht verloren.`, 'warn')
-  }
+  if (fluidTotal(left) > 0) discharge(state, left, 'Kondensator voll')
 }
 
 function meltdownIfNeeded(state: GameState, cause: string): boolean {
@@ -365,31 +398,50 @@ function produce(state: GameState): void {
     log(state, 'Der Dampferzeuger ist defekt. Es entsteht kein Dampf.', 'bad')
     return
   }
+  const exchanger = hasExchanger(state) ? tilesOf(state, 'waermetauscher').find((tile) => !isBroken(tile, state.balance)) : undefined
+  let heatBudget = exchanger ? usableCapacity(exchanger, state.balance) : 999
+  if (exchanger && waterAmount(exchanger) > 0 && chamberOrder(state).some((chamber) => chamber.running)) {
+    const primary = takeWater(exchanger, waterAmount(exchanger))
+    putWater(exchanger, state.mechanics.radiation ? irradiate(primary) : primary)
+    markRadioactive(state, exchanger)
+    log(state, 'Primärwasser hat den Reaktorkern berührt und ist radioaktiv.', 'warn')
+  }
   let waterLeft = Math.min(waterAmount(generator), usableCapacity(generator, state.balance))
   for (const chamber of chamberOrder(state)) {
-    if (waterLeft <= 0) break
-    const use = Math.min(waterLeft, chamber.heat)
+    if (waterLeft <= 0 || heatBudget <= 0) break
+    const use = Math.min(waterLeft, chamber.heat, heatBudget)
     if (use <= 0) continue
-    const taken = takeWater(generator, use)
+    let taken = takeWater(generator, use)
+    if (!exchanger && state.mechanics.radiation && chamber.running) {
+      const roll = randInt(state.rngState, 1000)
+      state.rngState = roll.state
+      if (roll.value < Math.round(state.balance.radiationChance * 1000)) taken = irradiate(taken)
+      markRadioactive(state, chamber)
+    }
     chamber.heat -= use
-    col.steam += taken.clean
-    col.dirtySteam += taken.dirty
+    const steam = readSteam(col)
+    addFluid(steam, taken)
+    writeSteam(col, steam)
     waterLeft -= use
+    heatBudget -= use
     noteUse(state, 'dampferzeuger')
+    if (exchanger) noteUse(state, 'waermetauscher')
     log(
       state,
       `Der Dampferzeuger kühlt ${chamber.label} um ${use}. ${chamber.heat} Wärme verbleiben dort.`,
       'info',
     )
-    if (taken.dirty > 0) contaminationRisk(state, generator, 'verunreinigtes Speisewasser')
+    if (taken.dirty + taken.hotDirty > 0) contaminationRisk(state, generator, 'verunreinigtes Speisewasser')
+    if (fluidRadio(taken) > 0) markRadioactive(state, generator)
   }
   const made = steamAmount(col)
+  state.stats.radioactiveWaterSeen += fluidRadio(readSteam(col))
   log(state, `Der Dampfsammler nimmt ${made} Dampf auf.`, 'info')
 }
 
 function applyDistribution(state: GameState, plan: DistributionPlan): string | null {
   const pool = steamPool(state)
-  const total = pool.clean + pool.dirty
+  const total = fluidTotal(pool)
   const bypassCap = tilesOf(state, 'bypassventil')
     .filter((tile) => !isBroken(tile, state.balance))
     .reduce((sum, tile) => sum + usableCapacity(tile, state.balance), 0)
@@ -430,87 +482,84 @@ function applyDistribution(state: GameState, plan: DistributionPlan): string | n
     return 'Zurückgehaltener Dampf braucht Platz im Druckbehälter.'
   }
 
-  let clean = pool.clean
-  let dirty = pool.dirty
+  const left = { ...pool }
   clearCollectorAndVessels(state)
 
-  const take = (amount: number) => {
-    const part = takeSteam(clean, dirty, amount)
-    clean = part.leftClean
-    dirty = part.leftDirty
-    return part
-  }
+  const take = (amount: number) => takeFluid(left, amount)
 
   if (deaeratorUse > 0 && deaerator) {
     const part = take(Math.min(deaeratorUse, state.balance.deaeratorSteam))
     const target = plan.deaeratorTargetId ? tileById(state, plan.deaeratorTargetId) : undefined
-    const spot = target && target.dirty > 0 ? target : state.tiles.find((tile) => tile.dirty > 0)
-    const cleaned = spot ? Math.min(spot.dirty, usableCapacity(deaerator, state.balance)) : 0
-    if (spot && cleaned > 0) {
-      if (!depositWaste(state, cleaned, false)) return 'Abfall kann nicht eingelagert werden.'
-      spot.dirty -= cleaned
-      spot.water += cleaned
+    const spot = target && target.dirty + target.hotDirty > 0 ? target : state.tiles.find((tile) => tile.dirty + tile.hotDirty > 0)
+    let cleaned = 0
+    if (spot) {
+      const bag = { clean: spot.water, dirty: spot.dirty, hot: spot.hot, hotDirty: spot.hotDirty }
+      const result = cleanBlack(bag, usableCapacity(deaerator, state.balance))
+      cleaned = result.cleaned
+      if (cleaned > 0) {
+        if (!depositWaste(state, cleaned, false)) return 'Abfall kann nicht eingelagert werden.'
+        spot.water = result.fluid.clean
+        spot.dirty = result.fluid.dirty
+        spot.hot = result.fluid.hot
+        spot.hotDirty = result.fluid.hotDirty
+      }
     }
-    const recoveredDirty = part.dirty
-    const recoveredClean = part.clean
     const home = spot ?? tilesOf(state, 'wasserzufuhr')[0]
-    if (home) putWater(home, recoveredClean, recoveredDirty)
+    if (home) putWater(home, part)
+    if (fluidRadio(part) > 0 && home) markRadioactive(state, home)
     noteUse(state, 'deaerator')
-    log(state, `Der Deaerator reinigt ${cleaned} Wasser und verbraucht Dampf.`, 'info')
+    log(state, `Der Deaerator reinigt ${cleaned} Wasser und verbraucht Dampf. Radioaktivität bleibt.`, 'info')
   }
 
   if (vent > 0) {
-    take(vent)
+    discharge(state, take(vent), 'Sicherheitsventil')
     noteUse(state, 'sicherheitsventil')
-    log(state, `Das Sicherheitsventil lässt ${vent} Dampf ab. Das Wasser ist verloren.`, 'warn')
   }
 
   if (bypass > 0) {
     const part = take(bypass)
     noteUse(state, 'bypassventil')
     log(state, `Das Bypassventil leitet ${bypass} Dampf um.`, 'info')
-    condense(state, part.clean, part.dirty)
+    condense(state, part)
   }
 
   if (store > 0) {
-    const part = take(store)
-    let leftClean = part.clean
-    let leftDirty = part.dirty
+    let remaining = take(store)
     for (const vessel of tilesOf(state, 'druckbehaelter')) {
       if (isBroken(vessel, state.balance)) continue
       const room = usableCapacity(vessel, state.balance)
-      const put = Math.min(room, leftClean + leftDirty)
-      const chunk = takeSteam(leftClean, leftDirty, put)
-      vessel.steam += chunk.clean
-      vessel.dirtySteam += chunk.dirty
-      leftClean = chunk.leftClean
-      leftDirty = chunk.leftDirty
+      const chunk = takeFluid(remaining, room)
+      const held = readSteam(vessel)
+      addFluid(held, chunk)
+      writeSteam(vessel, held)
+      if (fluidRadio(chunk) > 0) markRadioactive(state, vessel)
     }
     noteUse(state, 'druckbehaelter')
     log(state, `${store} Dampf bleiben im Druckbehälter.`, 'info')
   }
 
-  const delivered = clean + dirty
+  const delivered = fluidTotal(left)
   if (hasValve) turbine = Math.min(turbine, delivered)
   else turbine = delivered
   const sent = take(turbine)
-  runTurbine(state, sent.clean, sent.dirty)
-  if (clean + dirty > 0) return 'Es bleibt unverteilter Dampf übrig.'
+  runTurbine(state, sent)
+  if (fluidTotal(left) > 0) return 'Es bleibt unverteilter Dampf übrig.'
   state.lastDistribution = { ...plan, turbine, vent, bypass, store, deaerator: deaeratorUse }
   return null
 }
 
-function runTurbine(state: GameState, clean: number, dirty: number): void {
-  const steam = clean + dirty
+function runTurbine(state: GameState, fluid: Fluid): void {
+  const steam = fluidTotal(fluid)
   const turbine = tilesOf(state, 'turbine')[0]
   log(state, `Die Turbine erhält ${steam} Dampf.`, 'info')
   if (!turbine || isBroken(turbine, state.balance)) {
     log(state, 'Die Turbine ist defekt. Der Dampf geht ungenutzt weiter.', 'bad')
-    condense(state, clean, dirty)
+    condense(state, fluid)
     return
   }
   noteUse(state, 'turbine')
-  if (dirty > 0) contaminationRisk(state, turbine, 'verunreinigter Dampf')
+  if (fluid.dirty + fluid.hotDirty > 0) contaminationRisk(state, turbine, 'verunreinigter Dampf')
+  if (fluidRadio(fluid) > 0) markRadioactive(state, turbine)
 
   if (!state.gridConnected) {
     state.rpm += steam
@@ -527,7 +576,7 @@ function runTurbine(state: GameState, clean: number, dirty: number): void {
     } else if (state.rpm === state.balance.syncRpm) {
       log(state, 'Der Generator kann synchronisiert werden.', 'good')
     }
-    condense(state, clean, dirty)
+    condense(state, fluid)
     return
   }
 
@@ -543,6 +592,7 @@ function runTurbine(state: GameState, clean: number, dirty: number): void {
   player.energyLifetime += useful
   noteUse(state, 'generator')
   noteUse(state, 'netzanschluss')
+  state.roundFeed += useful
   log(state, `${useful} Dampf erzeugen ${useful} Energie und ${gained} Rubel.`, 'good')
   if (extra > 0 && state.mechanics.localDamage) {
     state.stats.incidents += 1
@@ -551,7 +601,7 @@ function runTurbine(state: GameState, clean: number, dirty: number): void {
     state.stats.eventChain.push(`Runde ${state.round}: Turbine überlastet.`)
   }
   grantContacts(state, state.activePlayer)
-  condense(state, clean, dirty)
+  condense(state, fluid)
 }
 
 function advancePhases(state: GameState): void {
@@ -582,9 +632,9 @@ function checkPressure(state: GameState): void {
     const held = steamAmount(vessel)
     if (held > cap) {
       const lost = held - cap
-      const dropDirty = Math.min(vessel.dirtySteam, lost)
-      vessel.dirtySteam -= dropDirty
-      vessel.steam -= lost - dropDirty
+      const bag = readSteam(vessel)
+      takeFluid(bag, lost)
+      writeSteam(vessel, bag)
       state.stats.incidents += 1
       addWear(state, vessel, state.balance.pressureWear, 'überfüllter Druckbehälter')
       fine(state, state.balance.pressureFine, 'Druckentlastung')
@@ -593,7 +643,42 @@ function checkPressure(state: GameState): void {
   }
 }
 
+function settleDemand(state: GameState): void {
+  if (!state.mechanics.demand || !state.demandActive) {
+    log(state, 'Der Bedarfsmesser ist noch nicht aktiv.', 'info')
+    return
+  }
+  const demand = effectiveDemand(state)
+  const exported = Math.min(state.exportSale, state.roundFeed)
+  const feed = Math.max(0, state.roundFeed - exported) + state.feedBonus
+  state.gridVoltage = state.gridVoltage + feed - demand
+  const deviation = feed - demand
+  state.stats.demandTotal += demand
+  state.stats.feedTotal += feed
+  state.stats.deviationSum += Math.abs(deviation)
+  state.stats.maxOver = Math.max(state.stats.maxOver, deviation)
+  state.stats.maxUnder = Math.max(state.stats.maxUnder, -deviation)
+  log(state, `Netzabrechnung: Einspeisung ${feed}, Bedarf ${demand}, Spannung ${state.gridVoltage}.`, 'info')
+  const limits = voltageLimits(state)
+  if (state.gridVoltage > limits.max || state.gridVoltage < limits.min) {
+    const player = active(state)
+    state.gridConnected = false
+    player.money -= state.balance.collapseFine
+    state.gridVoltage = state.balance.voltageStart
+    const generator = tilesOf(state, 'generator')[0]
+    if (generator) addWear(state, generator, state.balance.collapseWear, 'Netzzusammenbruch')
+    state.stats.collapses += 1
+    state.stats.incidents += 1
+    state.stats.collapseBlame.push(`${player.name}, Runde ${state.round}`)
+    log(state, `Netzzusammenbruch. ${player.name} verliert ${state.balance.collapseFine} Rubel. Das Netz ist getrennt.`, 'bad')
+    state.stats.eventChain.push(`Runde ${state.round}: Netzzusammenbruch durch ${player.name}.`)
+  }
+}
+
 function finishRound(state: GameState): void {
+  settleDemand(state)
+  if (state.envShieldRounds > 0) state.envShieldRounds -= 1
+  if (state.inspectShield > 0) state.inspectShield -= 1
   advancePhases(state)
   checkPressure(state)
   agePlant(state)
@@ -629,7 +714,7 @@ function beginProduction(state: GameState, original: GameState): ActionResult {
     vent: 0,
     deaerator: 0,
     store: 0,
-    turbine: pool.clean + pool.dirty,
+    turbine: fluidTotal(pool),
     deaeratorTargetId: null,
   }
   const problem = applyDistribution(state, plan)
@@ -663,6 +748,12 @@ export function refreshWarnings(state: GameState): void {
     if (store.waste >= usableCapacity(store, state.balance)) warnings.push(`${store.label} ist voll.`)
   }
   if (state.mechanics.neighbors) warnings.push('Nachbarschaftsregeln sind eingeschaltet, im Prototyp aber noch ohne Wirkung.')
+  if (state.mechanics.demand && state.demandActive) {
+    const limits = voltageLimits(state)
+    if (state.gridVoltage <= limits.min + 1) warnings.push(`Netzspannung ${state.gridVoltage}: nahe der Untergrenze ${limits.min}.`)
+    if (state.gridVoltage >= limits.max - 1) warnings.push(`Netzspannung ${state.gridVoltage}: nahe der Obergrenze ${limits.max}.`)
+  }
+  if (state.mechanics.radiation && state.envStage > 0) warnings.push(`Fluss: ${ENV_TEXT[state.envStage]}`)
   state.warnings = warnings
 }
 
@@ -762,6 +853,15 @@ function playCard(state: GameState, card: CardId, tileId?: string, tileIds?: str
     const roll = randInt(state.rngState, extras.length)
     state.rngState = roll.state
     const victim = extras[roll.value]
+    if (victim.radioactive) {
+      active(state).money -= state.balance.radioReplaceCost
+      log(state, `Entsorgung der kontaminierten Maschine kostet ${state.balance.radioReplaceCost} Rubel.`, 'warn')
+    }
+    victim.radioactive = false
+    victim.hot = 0
+    victim.hotDirty = 0
+    victim.hotSteam = 0
+    victim.hotDirtySteam = 0
     const kinds = Object.keys(state.balance.pool) as ComponentKind[]
     const pick = randInt(state.rngState, kinds.length)
     state.rngState = pick.state
@@ -792,12 +892,51 @@ function playCard(state: GameState, card: CardId, tileId?: string, tileIds?: str
     state.generatorPhase = state.gridPhase
     state.expertAlign = true
     log(state, 'Der Experte gleicht die Generatorphase an.', 'good')
+  } else if (card === 'stromausfall') {
+    state.roundDemandAdjust -= state.balance.outageDemand
+  } else if (card === 'sperrstunde') {
+    state.demandFactor = 0.5
+  } else if (card === 'export') {
+    state.exportSale = state.balance.exportCap
+  } else if (card === 'parteitag') {
+    state.roundDemandAdjust += state.balance.partyDemand
+  } else if (card === 'netzgrenzen') {
+    state.wideLimits = true
+  } else if (card === 'importe') {
+    state.feedBonus += state.balance.importFeed
+  } else if (card === 'fische' || card === 'staatsgeheimnis') {
+    state.ignoreEnvFine = true
+  } else if (card === 'messgeraete') {
+    state.envShieldRounds = Math.max(state.envShieldRounds, 1)
+  } else if (card === 'nebenfluss') {
+    state.river.clean += state.balance.sideRiverWater
+  } else if (card === 'sperrgebiet') {
+    state.inspectShield = state.balance.inspectRounds
+  } else if (card === 'gewaesser') {
+    active(state).money += state.balance.envAward
+  } else if (card === 'endlagerkarte') {
+    const store = tilesOf(state, 'endlager')[0]
+    if (!store) return 'Kein Endlager vorhanden.'
+    store.endBonus += state.balance.endCardBonus
   }
   return null
 }
 
 function isCore(kind: ComponentKind): boolean {
   return isCoreKind(kind)
+}
+
+function beginNextOperatingRound(state: GameState): void {
+  state.roundFeed = 0
+  state.roundDemandAdjust = 0
+  state.demandFactor = 1
+  state.feedBonus = 0
+  state.exportSale = 0
+  state.wideLimits = false
+  if (!state.mechanics.demand) return
+  state.currentDemand = state.nextDemand ?? state.currentDemand
+  state.nextDemand = state.balance.demandPreview > 0 ? drawDemand(state) : null
+  if (state.currentDemand) log(state, `Bedarfskarte: ${state.currentDemand.title} (${state.currentDemand.demand}).`, 'info')
 }
 
 function handoff(state: GameState, forced: boolean): string | null {
@@ -811,6 +950,7 @@ function handoff(state: GameState, forced: boolean): string | null {
     }
   }
   if (state.phase === 'distribution') return 'Zuerst die Dampfverteilung abschließen.'
+  if (state.phase === 'shift') beginNextOperatingRound(state)
   const next = state.solo ? state.activePlayer : (state.activePlayer + 1) % state.players.length
   log(state, `${active(state).name} übergibt die Schicht.`, 'info')
   state.activePlayer = next
@@ -842,6 +982,16 @@ function applyDev(state: GameState, action: Extract<Action, { type: 'dev' }>): s
   if (patch.gridPhase !== undefined) state.gridPhase = mod(patch.gridPhase, state.balance.phaseCount)
   if (patch.generatorPhase !== undefined) state.generatorPhase = mod(patch.generatorPhase, state.balance.phaseCount)
   if (patch.agingDisabled !== undefined) state.agingDisabled = patch.agingDisabled
+  if (patch.gridVoltage !== undefined) state.gridVoltage = patch.gridVoltage
+  if (patch.demandActive !== undefined) state.demandActive = patch.demandActive
+  if (patch.river) state.river = { ...state.river, ...patch.river }
+  if (patch.envStage !== undefined) state.envStage = patch.envStage
+  if (patch.everSynced !== undefined) state.everSynced = patch.everSynced
+  if (patch.roundFeed !== undefined) state.roundFeed = Math.max(0, patch.roundFeed)
+  if (patch.envShieldRounds !== undefined) state.envShieldRounds = Math.max(0, patch.envShieldRounds)
+  if (patch.inspectShield !== undefined) state.inspectShield = Math.max(0, patch.inspectShield)
+  if (patch.currentDemand !== undefined && state.currentDemand) state.currentDemand = { ...state.currentDemand, demand: patch.currentDemand }
+  if (patch.nextDemand !== undefined && state.nextDemand) state.nextDemand = { ...state.nextDemand, demand: patch.nextDemand }
   if (patch.hand) {
     const player = state.players[patch.hand.player]
     if (!player) return 'Spieler nicht gefunden.'
@@ -981,6 +1131,50 @@ export function applyAction(current: GameState, action: Action): ActionResult {
     return succeed(state)
   }
 
+  if (action.type === 'continueShift') {
+    if (state.phase !== 'shift') return fail(current, 'Die Schicht kann jetzt nicht fortgesetzt werden.')
+    state.phase = 'control'
+    beginNextOperatingRound(state)
+    return succeed(state)
+  }
+
+  if (action.type === 'decontaminate') {
+    const blocked = requireControl(state)
+    if (blocked) return fail(current, blocked)
+    const plant = tilesOf(state, 'dekontamination').find((tile) => !isBroken(tile, state.balance))
+    if (!plant) return fail(current, 'Keine betriebsbereite Dekontaminationsanlage.')
+    const tile = tileById(state, action.tileId)
+    if (!tile) return fail(current, 'Bauteil nicht gefunden.')
+    const store = tilesOf(state, 'endlager').find((item) => !isBroken(item, state.balance))
+    if (!store) return fail(current, 'Ohne Endlager können die grünen Marker nicht abgelegt werden.')
+    const room = Math.max(0, usableCapacity(store, state.balance) - store.radioWaste)
+    const amount = Math.min(action.amount, usableCapacity(plant, state.balance), room, tile.hot + tile.hotDirty)
+    if (amount <= 0) return fail(current, 'Dort gibt es nichts zu dekontaminieren oder das Endlager ist voll.')
+    const cost = spend(state, 1)
+    if (cost) return fail(current, cost)
+    const result = stripGreen({ clean: tile.water, dirty: tile.dirty, hot: tile.hot, hotDirty: tile.hotDirty }, amount)
+    tile.water = result.fluid.clean
+    tile.dirty = result.fluid.dirty
+    tile.hot = result.fluid.hot
+    tile.hotDirty = result.fluid.hotDirty
+    store.radioWaste += result.removed
+    state.stats.deconUses += 1
+    noteUse(state, 'dekontamination')
+    log(state, `${result.removed} grüne Marker wandern ins Endlager.`, 'good')
+    return succeed(state)
+  }
+
+  if (action.type === 'returnRiver') {
+    const blocked = requireControl(state)
+    if (blocked) return fail(current, blocked)
+    const tile = tileById(state, action.tileId)
+    if (!tile || waterAmount(tile) < action.amount) return fail(current, 'Dort liegt nicht genug Wasser.')
+    const cost = spend(state, 1)
+    if (cost) return fail(current, cost)
+    discharge(state, takeWater(tile, action.amount), 'Rückführung')
+    return succeed(state)
+  }
+
   if (action.type === 'endShift') {
     const problem = handoff(state, false)
     if (problem) return fail(current, problem)
@@ -1058,10 +1252,15 @@ export function applyAction(current: GameState, action: Action): ActionResult {
     if (put <= 0) return fail(current, 'An der Wasserzufuhr ist kein Platz mehr.')
     const cost = spend(state, 1)
     if (cost) return fail(current, cost)
-    if (state.mechanics.contamination) intake.dirty += put
-    else intake.water += put
+    let drawn = drawRiver(state, put)
+    if (fluidTotal(drawn) <= 0) return fail(current, 'Der Fluss hat kein Wasser mehr.')
+    if (state.mechanics.contamination) {
+      drawn = { clean: 0, dirty: drawn.clean + drawn.dirty, hot: 0, hotDirty: drawn.hot + drawn.hotDirty }
+    }
+    putWater(intake, drawn)
+    if (fluidRadio(drawn) > 0) markRadioactive(state, intake)
     noteUse(state, 'wasserzufuhr')
-    log(state, `${put} Wasserchips kommen an die Zufuhr.`, 'info')
+    log(state, `${fluidTotal(drawn)} Wasserchips kommen aus dem Fluss an die Zufuhr.`, fluidRadio(drawn) > 0 ? 'warn' : 'info')
     return succeed(state)
   }
 
@@ -1069,7 +1268,7 @@ export function applyAction(current: GameState, action: Action): ActionResult {
     const from = tileById(state, action.fromId)
     const to = tileById(state, action.toId)
     if (!from || !to) return fail(current, 'Quelle oder Ziel fehlt.')
-    const allowed: ComponentKind[] = ['wasserzufuhr', 'kuehlwasserbecken', 'dampferzeuger', 'kondensator']
+    const allowed: ComponentKind[] = ['wasserzufuhr', 'kuehlwasserbecken', 'dampferzeuger', 'kondensator', 'rueckhaltebecken', 'waermetauscher']
     if (!allowed.includes(from.kind) || !allowed.includes(to.kind)) {
       return fail(current, 'Wasser kann nur zwischen den Wasserspeichern bewegt werden.')
     }
@@ -1082,22 +1281,20 @@ export function applyAction(current: GameState, action: Action): ActionResult {
     if (amount > pump.max) return fail(current, `Mit dieser Förderung sind höchstens ${pump.max} Wasser möglich.`)
     const cost = spend(state, 1)
     if (cost) return fail(current, cost)
-    const moved = takeWater(from, amount)
-    let clean = moved.clean
-    let dirty = moved.dirty
+    let moved = takeWater(from, amount)
     if (action.viaFilter && state.mechanics.contamination) {
       const filter = tilesOf(state, 'wasserfilter').find((tile) => !isBroken(tile, state.balance))
       if (!filter) return fail(current, 'Kein betriebsbereiter Wasserfilter.')
       const room = Math.max(0, usableCapacity(filter, state.balance) - filter.filterLoad)
-      const cleaned = Math.min(dirty, room)
-      if (cleaned <= 0) return fail(current, 'Der Filter kann nichts mehr aufnehmen.')
-      dirty -= cleaned
-      clean += cleaned
-      filter.filterLoad += cleaned
+      const result = cleanBlack(moved, room)
+      if (result.cleaned <= 0) return fail(current, 'Der Filter kann nichts mehr aufnehmen.')
+      moved = result.fluid
+      filter.filterLoad += result.cleaned
       noteUse(state, 'wasserfilter')
-      log(state, `Der Filter hält ${cleaned} Verunreinigung zurück.`, 'info')
+      log(state, `Der Filter hält ${result.cleaned} Verunreinigung zurück. Radioaktivität bleibt.`, 'info')
     }
-    putWater(to, clean, dirty)
+    putWater(to, moved)
+    if (fluidRadio(moved) > 0) markRadioactive(state, to)
     if (pump.pump) {
       pump.pump.usedThisRound += amount
       noteUse(state, 'wasserpumpe')
@@ -1160,6 +1357,11 @@ export function applyAction(current: GameState, action: Action): ActionResult {
     state.gridConnected = true
     state.generatorPhase = state.gridPhase
     state.expertAlign = false
+    if (state.mechanics.demand && !state.everSynced) {
+      state.demandActive = true
+      log(state, 'Erste Netzsynchronisation. Der Bedarfsmesser ist jetzt aktiv.', 'good')
+    }
+    state.everSynced = true
     noteUse(state, 'generator')
     log(state, 'Netzschalter geschlossen. Der Generator speist ein.', 'good')
     return succeed(state)
@@ -1197,7 +1399,9 @@ export function applyAction(current: GameState, action: Action): ActionResult {
     if (amount <= 0) return fail(current, 'Dort gibt es nichts zu reparieren.')
     if (tilesOf(state, 'abfalllager').length === 0) return fail(current, 'Ohne Abfalllager kann die Werkstatt den Verschleiß nicht ablegen.')
     if (wasteSpace(state) < amount) return fail(current, 'Im Abfalllager ist nicht genug Platz.')
-    const cost = spend(state, state.balance.repairCost)
+    const shielded = tilesOf(state, 'strahlenschutz').some((item) => !isBroken(item, state.balance))
+    const repairCost = state.balance.repairCost + (tile.radioactive && !shielded ? state.balance.radioRepairExtra : 0)
+    const cost = spend(state, repairCost)
     if (cost) return fail(current, cost)
     if (!depositWaste(state, amount, true)) return fail(current, 'Abfall konnte nicht eingelagert werden.')
     if (tile.kind === 'wasserfilter') tile.filterLoad -= amount
@@ -1264,7 +1468,44 @@ export function previewProduction(state: GameState): string[] {
   } else {
     lines.push(`Am Netz bringt jeder regulär verarbeitete Dampf ${state.balance.incomePerSteam} Rubel.`)
   }
+  if (state.mechanics.demand) {
+    const feed = expectedFeed(state)
+    const demand = state.demandActive ? effectiveDemand(state) : 0
+    lines.push(
+      state.demandActive
+        ? `Erwartete Einspeisung ${feed}, Bedarf ${demand}, Prognose ${predictedVoltage(state, feed)}.`
+        : 'Der Bedarfsmesser ist bis zur ersten Synchronisation aus.',
+    )
+  }
   return lines
+}
+
+export function expectedFeed(state: GameState): number {
+  let useful = 0
+  if (state.gridConnected) {
+    const turbine = tilesOf(state, 'turbine')[0]
+    const econ = turbine && !isBroken(turbine, state.balance) ? usableCapacity(turbine, state.balance) : 0
+    let steam = 0
+    if (state.phase === 'distribution') {
+      steam = state.tiles.reduce(
+        (sum, tile) => sum + (tile.kind === 'dampfsammler' || tile.kind === 'druckbehaelter' ? steamAmount(tile) : 0),
+        0,
+      )
+    } else {
+      let heat = 0
+      for (const chamber of chamberOrder(state)) {
+        if (!chamber.running || chamber.power <= 0) continue
+        heat += chamber.heat + Math.round((state.balance.heatAtFull * chamber.power) / 3)
+      }
+      const generator = tilesOf(state, 'dampferzeuger')[0]
+      steam = Math.min(heat, generator ? waterAmount(generator) : 0)
+      const exchanger = tilesOf(state, 'waermetauscher').find((tile) => !isBroken(tile, state.balance))
+      if (state.mechanics.radiation && exchanger) steam = Math.min(steam, usableCapacity(exchanger, state.balance))
+    }
+    useful = Math.min(steam, econ)
+  }
+  const exported = Math.min(state.exportSale, useful)
+  return Math.max(0, useful - exported) + state.feedBonus
 }
 
 export { cloneBalance, storageCapacity }

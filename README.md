@@ -27,3 +27,5 @@ npm test
 - Entwicklermodus, Regelannahmen und Playtest-Bericht sind in der Partie erreichbar.
 
 Die Spiellogik liegt in `web/src/game` und ist von der Oberfläche getrennt.
+
+Netzspannung, Bedarfskarten, Fluss und radioaktive Kreisläufe sind Teil der Partie. Alle neuen Zahlenwerte stehen im Entwicklermodus. Alte Spielstände werden beim Laden ergänzt.

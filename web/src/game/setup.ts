@@ -13,6 +13,8 @@ import {
   makeTile,
   resetTileSeq,
 } from './plant'
+import { buildDemandQueue, drawDemand } from './demand'
+import { drawRiver, putWater } from './fluids'
 import { hashSeed, randInt, shuffle } from './rng'
 import type {
   Balance,
@@ -226,6 +228,144 @@ export const SCENARIOS: ScenarioDef[] = [
       state.actionsLeft = 99
     },
   },
+  {
+    id: 'ueberproduktion',
+    name: 'Chronische Überproduktion',
+    blurb: 'Mehrere Brennkammern, keine Brennstabsteuerung, kein Bypass und geringer Bedarf.',
+    extras: [
+      'brennkammer',
+      'brennkammer',
+      'kuehlwasserbecken',
+      'wasserpumpe',
+      'kondensator',
+      'kuehlturm',
+      'werkstatt',
+      'abfalllager',
+      'wasserfilter',
+      'turbinenventil',
+      'druckbehaelter',
+      'waermetauscher',
+    ],
+    faceDownExtras: false,
+    prepare: (state) => {
+      state.currentDemand = { level: 1, demand: 1, title: 'Landesweiter Feiertag' }
+      state.nextDemand = { level: 1, demand: 1, title: 'Ruhige Nachtschicht im Ministerium' }
+      state.demandActive = true
+      state.everSynced = true
+      state.gridConnected = true
+      state.rpm = state.balance.syncRpm
+    },
+  },
+  {
+    id: 'traktoren',
+    name: 'Die Traktorenfabrik',
+    blurb: 'Geringe Leistung bei stark steigendem Energiebedarf.',
+    extras: [
+      'brennstabsteuerung',
+      'kuehlwasserbecken',
+      'wasserpumpe',
+      'kondensator',
+      'bypassventil',
+      'turbinenventil',
+      'werkstatt',
+      'abfalllager',
+      'wasserfilter',
+      'kuehlturm',
+      'druckbehaelter',
+      'sicherheitsventil',
+    ],
+    faceDownExtras: false,
+    balance: { turbineEconomic: 3 },
+    prepare: (state) => {
+      state.currentDemand = { level: 3, demand: 6, title: 'Eröffnung einer neuen Traktorenfabrik' }
+      state.nextDemand = { level: 3, demand: 7, title: 'Produktionssteigerung im Stahlwerk' }
+      state.demandActive = true
+      state.everSynced = true
+      state.gridConnected = true
+      state.rpm = state.balance.syncRpm
+    },
+  },
+  {
+    id: 'sauber',
+    name: 'Der saubere Musterreaktor',
+    blurb: 'Getrennte Kreisläufe, Wärmetauscher und Dekontamination.',
+    extras: [
+      'brennstabsteuerung',
+      'waermetauscher',
+      'dekontamination',
+      'endlager',
+      'rueckhaltebecken',
+      'strahlenschutz',
+      'kuehlwasserbecken',
+      'wasserpumpe',
+      'kondensator',
+      'bypassventil',
+      'turbinenventil',
+      'wasserfilter',
+    ],
+    faceDownExtras: false,
+  },
+  {
+    id: 'fische',
+    name: 'Die Fische waren schon vorher tot',
+    blurb: 'Offener Kreislauf ohne Trennung von Reaktor und Umwelt.',
+    extras: [
+      'brennkammer',
+      'brennstabsteuerung',
+      'wasserpumpe',
+      'kuehlturm',
+      'bypassventil',
+      'turbinenventil',
+      'werkstatt',
+      'abfalllager',
+      'sicherheitsventil',
+      'kuehlwasserbecken',
+      'druckbehaelter',
+      'turbinenbremse',
+    ],
+    faceDownExtras: false,
+  },
+  {
+    id: 'international',
+    name: 'Internationale Aufmerksamkeit',
+    blurb: 'Kontaminierter Fluss, beschädigte Maschinen, wenig Wasser und hohe Nachfrage.',
+    extras: [
+      'brennkammer',
+      'kuehlwasserbecken',
+      'wasserpumpe',
+      'kondensator',
+      'dekontamination',
+      'endlager',
+      'rueckhaltebecken',
+      'werkstatt',
+      'abfalllager',
+      'wasserfilter',
+      'turbinenventil',
+      'bypassventil',
+    ],
+    faceDownExtras: false,
+    prepare: (state) => {
+      state.river = { clean: 4, dirty: 1, hot: 8, hotDirty: 2 }
+      state.envStage = 2
+      state.currentDemand = { level: 3, demand: 6, title: 'Internationale Delegation im Stahlwerk' }
+      state.nextDemand = { level: 3, demand: 7, title: 'Festbeleuchtung zum Staatsbesuch' }
+      state.demandActive = true
+      state.everSynced = true
+      state.gridConnected = true
+      state.rpm = state.balance.syncRpm
+      for (const tile of state.tiles) {
+        if (tile.kind === 'wasserpumpe' || tile.kind === 'turbine') tile.wear = 2
+        if (tile.kind === 'kondensator') {
+          tile.radioactive = true
+          tile.hot = 2
+        }
+        if (tile.kind === 'wasserzufuhr') {
+          tile.water = 1
+          tile.hot = 1
+        }
+      }
+    },
+  },
 ]
 
 function drawExtras(balance: Balance, count: number, rngState: number): { kinds: ComponentKind[]; state: number } {
@@ -377,14 +517,58 @@ export function createGame(options: NewGameOptions): GameState {
       cardsUsed: {},
       meltdownCause: null,
       eventChain: [],
+      demandTotal: 0,
+      feedTotal: 0,
+      deviationSum: 0,
+      maxOver: 0,
+      maxUnder: 0,
+      collapses: 0,
+      collapseBlame: [],
+      radioactiveWaterSeen: 0,
+      envByShift: {},
+      contaminatedMachines: 0,
+      envFines: 0,
+      envFineTotal: 0,
+      deconUses: 0,
     },
     warnings: [],
     lastDistribution: null,
     winnerIds: [],
     revealIndex: 0,
     deck,
+    gridVoltage: balance.voltageStart,
+    demandActive: mechanics.demand && balance.demandNeedsSync === 0,
+    everSynced: false,
+    currentDemand: null,
+    nextDemand: null,
+    demandQueue: [],
+    demandLevel: 1,
+    roundFeed: 0,
+    roundDemandAdjust: 0,
+    demandFactor: 1,
+    feedBonus: 0,
+    exportSale: 0,
+    wideLimits: false,
+    river: { clean: balance.riverStart, dirty: 0, hot: 0, hotDirty: 0 },
+    envStage: 0,
+    ignoreEnvFine: false,
+    envShieldRounds: 0,
+    inspectShield: 0,
   }
 
+  const intake = state.tiles.find((tile) => tile.kind === 'wasserzufuhr')
+  if (intake && intake.water > 0) {
+    const pulled = drawRiver(state, intake.water)
+    intake.water = 0
+    putWater(intake, pulled)
+  }
+  if (mechanics.demand) {
+    const built = buildDemandQueue(balance, state.rngState)
+    state.rngState = built.state
+    state.demandQueue = built.queue
+    state.currentDemand = drawDemand(state)
+    state.nextDemand = balance.demandPreview > 0 ? drawDemand(state) : null
+  }
   scenario.prepare?.(state)
   state.log.push({
     round: 1,

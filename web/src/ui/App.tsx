@@ -5,11 +5,14 @@ import {
   applyAction,
   canEndShift,
   defaultDistribution,
+  expectedFeed,
   explainAction,
   previewProduction,
   refreshWarnings,
 } from '../game/engine'
-import { cloneState, heatCapacity, isBroken, tileById, usableCapacity, waterAmount } from '../game/plant'
+import { ENV_TEXT, predictedVoltage, voltageLimits } from '../game/demand'
+import { riverHot, riverTotal } from '../game/fluids'
+import { cloneState, heatCapacity, isBroken, steamAmount, tileById, usableCapacity, waterAmount } from '../game/plant'
 import { playtestReport } from '../game/report'
 import { SCENARIOS, createGame } from '../game/setup'
 import {
@@ -26,7 +29,7 @@ import {
 } from '../game/storage'
 import type { Action, Balance, CardId, ComponentKind, DistributionPlan, GameState, Mechanics, Tile } from '../game/types'
 import { EXTRA_KINDS } from '../game/config'
-import { MachineArt, SyncDial } from './art'
+import { DemandMeter, MachineArt, SyncDial } from './art'
 import { Board } from './Board'
 
 type Sheet = null | 'detail' | 'cards' | 'log' | 'settings' | 'dev' | 'rules' | 'report' | 'amount' | 'distribute'
@@ -67,6 +70,39 @@ const BALANCE_FIELDS: { key: keyof Balance; label: string }[] = [
   { key: 'filterCapacity', label: 'Filterkapazität' },
   { key: 'coolingTowerHeat', label: 'Kühlturm Wärme' },
   { key: 'deaeratorClean', label: 'Deaerator Reinigung' },
+  { key: 'voltageMin', label: 'Netzgrenze unten' },
+  { key: 'voltageMax', label: 'Netzgrenze oben' },
+  { key: 'voltageStart', label: 'Startspannung' },
+  { key: 'demandLevels', label: 'Bedarfsstufen' },
+  { key: 'demandPreview', label: 'Sichtbare Folgekarten' },
+  { key: 'demandNeedsSync', label: 'Bedarf erst nach Synchronisation' },
+  { key: 'collapseFine', label: 'Strafe Netzzusammenbruch' },
+  { key: 'collapseWear', label: 'Verschleiß Netzzusammenbruch' },
+  { key: 'wideLimit', label: 'Erweiterte Netzgrenze' },
+  { key: 'exportCap', label: 'Exportmenge' },
+  { key: 'importFeed', label: 'Importmenge' },
+  { key: 'partyDemand', label: 'Parteitag Bedarf' },
+  { key: 'outageDemand', label: 'Stromausfall Bedarf' },
+  { key: 'riverStart', label: 'Flusswasser Start' },
+  { key: 'radiationChance', label: 'Kontaminationswahrscheinlichkeit' },
+  { key: 'radioRepairExtra', label: 'Reparaturaufschlag Kontamination' },
+  { key: 'radioReplaceCost', label: 'Entsorgungskosten Maschine' },
+  { key: 'envLimit1', label: 'Umweltgrenze Messwerte' },
+  { key: 'envLimit2', label: 'Umweltgrenze Fischsterben' },
+  { key: 'envLimit3', label: 'Umweltgrenze Aufmerksamkeit' },
+  { key: 'envLimit4', label: 'Umweltgrenze Evakuierung' },
+  { key: 'envFine1', label: 'Strafe Messwerte' },
+  { key: 'envFine2', label: 'Strafe Fischsterben' },
+  { key: 'envFine3', label: 'Strafe Aufmerksamkeit' },
+  { key: 'envFine4', label: 'Strafe Evakuierung' },
+  { key: 'deconCapacity', label: 'Dekontaminationskapazität' },
+  { key: 'endCapacity', label: 'Endlagerkapazität' },
+  { key: 'exchangerCapacity', label: 'Wärmetauscherkapazität' },
+  { key: 'retentionCapacity', label: 'Rückhaltebecken' },
+  { key: 'sideRiverWater', label: 'Nebenfluss Wasser' },
+  { key: 'envAward', label: 'Gewässerschutz Rubel' },
+  { key: 'endCardBonus', label: 'Endlagerbonus Karte' },
+  { key: 'inspectRounds', label: 'Sperrgebiet Runden' },
 ]
 
 const MECHANIC_FIELDS: { key: keyof Mechanics; label: string }[] = [
@@ -80,6 +116,8 @@ const MECHANIC_FIELDS: { key: keyof Mechanics; label: string }[] = [
   { key: 'randomPlant', label: 'Zufällige Kraftwerkskonfiguration' },
   { key: 'apLimit', label: 'Aktionspunktelimit' },
   { key: 'neighbors', label: 'Nachbarschaftsregeln' },
+  { key: 'demand', label: 'Netzspannung und Energiebedarf' },
+  { key: 'radiation', label: 'Radioaktive Kontamination' },
 ]
 
 export function App() {
@@ -116,6 +154,13 @@ export function App() {
   useEffect(() => {
     if (state) saveCurrent(state)
   }, [state])
+
+  useEffect(() => {
+    document.body.style.overflow = sheet ? 'hidden' : ''
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [sheet])
 
   useEffect(() => {
     if (state?.phase !== 'reveal') return
@@ -176,7 +221,10 @@ export function App() {
   const waterTargets = useMemo(() => {
     if (!state || !waterFrom) return []
     return state.tiles
-      .filter((tile) => ['wasserzufuhr', 'kuehlwasserbecken', 'dampferzeuger', 'kondensator'].includes(tile.kind) && tile.id !== waterFrom)
+      .filter((tile) =>
+        ['wasserzufuhr', 'kuehlwasserbecken', 'dampferzeuger', 'kondensator', 'rueckhaltebecken', 'waermetauscher'].includes(tile.kind) &&
+        tile.id !== waterFrom,
+      )
       .map((tile) => tile.id)
   }, [state, waterFrom])
 
@@ -263,6 +311,17 @@ export function App() {
           <span className="pill">{state.gridConnected ? 'Netz verbunden' : 'Netz getrennt'}</span>
           <span className="pill">Drehzahl {state.rpm}</span>
         </div>
+        {state.mechanics.demand && (
+          <GridStrip state={state} />
+        )}
+        {state.mechanics.radiation && (
+          <div className="riverline">
+            Fluss {riverTotal(state.river)} · belastet {riverHot(state.river)} · {ENV_TEXT[state.envStage] ?? 'Unauffällig'}
+            {state.tiles.some((tile) => tile.kind === 'waermetauscher' && !isBroken(tile, state.balance))
+              ? ' · Kreisläufe getrennt'
+              : ' · direkter Kreislauf'}
+          </div>
+        )}
         {state.warnings[0] && <div className="warnline">{state.warnings[0]}</div>}
         {notice && <div className="warnline">{notice}</div>}
       </header>
@@ -292,7 +351,7 @@ export function App() {
 
       <footer className="dock">
         <div className="context">
-          {state.phase === 'shift' && <button onClick={() => setState({ ...state, phase: 'control' })}>Schicht fortsetzen</button>}
+          {state.phase === 'shift' && <button onClick={() => act({ type: 'continueShift' })}>Schicht fortsetzen</button>}
           {state.phase === 'distribution' && <button onClick={() => setSheet('distribute')}>Dampf verteilen</button>}
           <button onClick={() => setBoardKey((value) => value + 1)}>Feld zentrieren</button>
           <button onClick={() => setShowLines((value) => !value)}>{showLines ? 'Leitungen aus' : 'Leitungen'}</button>
@@ -539,7 +598,7 @@ export function App() {
                   {field.label}
                   <input
                     type="number"
-                    step={field.key === 'contaminationWearChance' ? 0.05 : 1}
+                    step={field.key === 'contaminationWearChance' || field.key === 'radiationChance' ? 0.05 : 1}
                     value={Number(balance[field.key])}
                     onChange={(event) => {
                       const value = Number(event.target.value)
@@ -548,6 +607,29 @@ export function App() {
                       if (state) {
                         const next = cloneState(state)
                         next.balance = { ...next.balance, [field.key]: value }
+                        commit(next, state)
+                      }
+                    }}
+                  />
+                </label>
+              ))}
+              <h3>Bedarfskarten</h3>
+              {balance.demandDeck.map((level, index) => (
+                <label key={index}>
+                  Stufe {index + 1}
+                  <input
+                    value={level.join(', ')}
+                    onChange={(event) => {
+                      const values = event.target.value
+                        .split(',')
+                        .map((item) => Number(item.trim()))
+                        .filter((item) => Number.isFinite(item))
+                      const demandDeck = balance.demandDeck.map((row, rowIndex) => (rowIndex === index ? values : row.slice()))
+                      const nextBalance = { ...balance, demandDeck }
+                      setBalance(nextBalance)
+                      if (state) {
+                        const next = cloneState(state)
+                        next.balance = { ...next.balance, demandDeck }
                         commit(next, state)
                       }
                     }}
@@ -611,11 +693,42 @@ export function App() {
                 />
               </label>
               <label>
+                Netzspannung
+                <input type="number" value={state.gridVoltage} onChange={(event) => act({ type: 'dev', patch: { gridVoltage: Number(event.target.value) } })} />
+              </label>
+              <label>
+                Aktueller Bedarf
+                <input type="number" value={state.currentDemand?.demand ?? 0} onChange={(event) => act({ type: 'dev', patch: { currentDemand: Number(event.target.value) } })} />
+              </label>
+              <label>
+                Nächster Bedarf
+                <input type="number" value={state.nextDemand?.demand ?? 0} onChange={(event) => act({ type: 'dev', patch: { nextDemand: Number(event.target.value) } })} />
+              </label>
+              <label>
+                Einspeisung dieser Runde
+                <input type="number" value={state.roundFeed} onChange={(event) => act({ type: 'dev', patch: { roundFeed: Number(event.target.value) } })} />
+              </label>
+              <label>
+                Fluss sauber
+                <input type="number" value={state.river.clean} onChange={(event) => act({ type: 'dev', patch: { river: { clean: Number(event.target.value) } } })} />
+              </label>
+              <label>
+                Fluss radioaktiv
+                <input type="number" value={state.river.hot} onChange={(event) => act({ type: 'dev', patch: { river: { hot: Number(event.target.value) } } })} />
+              </label>
+              <label>
+                Umweltstufe
+                <input type="number" value={state.envStage} onChange={(event) => act({ type: 'dev', patch: { envStage: Number(event.target.value) } })} />
+              </label>
+              <label>
                 Drehzahl
                 <input type="number" value={state.rpm} onChange={(event) => act({ type: 'dev', patch: { rpm: Number(event.target.value) } })} />
               </label>
               <div className="dev-grid">
                 <button onClick={() => act({ type: 'dev', patch: { gridConnected: !state.gridConnected } })}>Netz umschalten</button>
+                <button onClick={() => act({ type: 'dev', patch: { demandActive: !state.demandActive } })}>
+                  Bedarfsmesser {state.demandActive ? 'aus' : 'an'}
+                </button>
                 <button onClick={() => act({ type: 'dev', patch: { generatorPhase: state.generatorPhase + 1 } })}>Generatorphase</button>
                 <button onClick={() => act({ type: 'dev', patch: { agingDisabled: !state.agingDisabled } })}>
                   Alterung {state.agingDisabled ? 'an' : 'aus'}
@@ -659,6 +772,25 @@ export function App() {
                       onChange={(event) => act({ type: 'dev', patch: { tile: { id: selected.id, water: Number(event.target.value) } } })}
                     />
                   </label>
+                  <label>
+                    Radioaktives Wasser
+                    <input
+                      type="number"
+                      value={selected.hot}
+                      onChange={(event) => act({ type: 'dev', patch: { tile: { id: selected.id, hot: Number(event.target.value) } } })}
+                    />
+                  </label>
+                  <label>
+                    Verunreinigtes Wasser
+                    <input
+                      type="number"
+                      value={selected.dirty}
+                      onChange={(event) => act({ type: 'dev', patch: { tile: { id: selected.id, dirty: Number(event.target.value) } } })}
+                    />
+                  </label>
+                  <button onClick={() => act({ type: 'dev', patch: { tile: { id: selected.id, radioactive: !selected.radioactive } } })}>
+                    Kontamination {selected.radioactive ? 'löschen' : 'setzen'}
+                  </button>
                   <label>
                     Wärme
                     <input
@@ -807,6 +939,36 @@ function CardView({ card, onPlay }: { card: CardId; onPlay: () => void }) {
   )
 }
 
+function GridStrip({ state }: { state: GameState }) {
+  const limits = voltageLimits(state)
+  const feed = expectedFeed(state)
+  const predicted = predictedVoltage(state, feed)
+  const showNext = state.balance.demandPreview > 0
+  return (
+    <div className="gridstrip">
+      <DemandMeter
+        value={state.gridVoltage}
+        predicted={predicted}
+        min={limits.min}
+        max={limits.max}
+        active={state.demandActive}
+      />
+      <div className="gridmeta">
+        <span>Spannung {state.demandActive ? state.gridVoltage : 'aus'}</span>
+        <span>Bedarf {state.currentDemand ? `${state.currentDemand.demand}` : '–'}</span>
+        {showNext && <span>Nächste {state.nextDemand ? state.nextDemand.demand : '–'}</span>}
+        <span>Einspeisung {feed}</span>
+        <span>Prognose {state.demandActive ? predicted : '–'}</span>
+        <span>
+          Abstand {state.gridVoltage - limits.min}/{limits.max - state.gridVoltage}
+        </span>
+      </div>
+      {state.currentDemand && <div className="demandcard">{state.currentDemand.title}</div>}
+      {showNext && state.nextDemand && <div className="demandcard mutedcard">Danach: {state.nextDemand.title}</div>}
+    </div>
+  )
+}
+
 function RulesSheet({ onClose }: { onClose: () => void }) {
   return (
     <div className="sheet">
@@ -862,15 +1024,25 @@ function DetailSheet({
       <MachineArt kind={tile.kind} />
       <h2>{tile.label}</h2>
       <p>
-        Belegung: Wasser {waterAmount(tile)}, Wärme {tile.heat}, Dampf {tile.steam + tile.dirtySteam}, Brennstoff{' '}
+        Belegung: Wasser {waterAmount(tile)} (davon radioaktiv {tile.hot + tile.hotDirty}, verunreinigt {tile.dirty + tile.hotDirty}), Wärme {tile.heat}, Dampf {steamAmount(tile)}, Brennstoff{' '}
         {tile.fuel + tile.poisonedFuel}
       </p>
+      {tile.radioactive && <p>☢ Diese Maschine ist dauerhaft kontaminiert.</p>}
+      {tile.kind === 'endlager' && <p>Endlager {tile.radioWaste} von {usableCapacity(tile, state.balance)}</p>}
       <p>
         Kapazität {cap}. Verschleiß {tile.wear}
         {isBroken(tile, state.balance) ? ' · defekt' : ''}
       </p>
       <p>{KIND_RULE[tile.kind]}</p>
       {waterAmount(tile) > 0 && <button onClick={onWater}>Wasser von hier bewegen</button>}
+      {tile.hot + tile.hotDirty > 0 && (
+        <button onClick={() => onAct({ type: 'decontaminate', tileId: tile.id, amount: state.balance.deconCapacity })}>
+          Dekontaminieren
+        </button>
+      )}
+      {waterAmount(tile) > 0 && (
+        <button onClick={() => onAct({ type: 'returnRiver', tileId: tile.id, amount: 1 })}>Ein Wasser in den Fluss</button>
+      )}
       {tile.kind === 'generator' && <SyncDial grid={state.gridPhase} generator={state.generatorPhase} count={state.balance.phaseCount} />}
       {actions.map((item) => {
         const reason = explainAction(state, item.action)

@@ -28,6 +28,11 @@ export const EXTRA_KINDS: ComponentKind[] = [
   'synchronisationsautomatik',
   'notabschaltung',
   'wasserfilter',
+  'waermetauscher',
+  'dekontamination',
+  'rueckhaltebecken',
+  'endlager',
+  'strahlenschutz',
 ]
 
 export const KIND_LABEL: Record<ComponentKind, string> = {
@@ -54,6 +59,11 @@ export const KIND_LABEL: Record<ComponentKind, string> = {
   synchronisationsautomatik: 'Synchronisationsautomatik',
   notabschaltung: 'Notabschaltung',
   wasserfilter: 'Wasserfilter',
+  waermetauscher: 'Wärmetauscher',
+  dekontamination: 'Dekontaminationsanlage',
+  rueckhaltebecken: 'Rückhaltebecken',
+  endlager: 'Radioaktives Endlager',
+  strahlenschutz: 'Strahlenschutzabteilung',
 }
 
 export const KIND_RULE: Record<ComponentKind, string> = {
@@ -62,7 +72,7 @@ export const KIND_RULE: Record<ComponentKind, string> = {
   dampferzeuger:
     'Nimmt Wasser auf. In der Produktion werden Wasser und Wärme paarweise zu Dampf. Übrige Wärme bleibt in der Brennkammer.',
   wasserzufuhr:
-    'Für einen Aktionspunkt kommen zwei verunreinigte Wasserchips aus der Zuleitung.',
+    'Für einen Aktionspunkt kommen zwei Wasserchips zufällig aus dem Fluss. Die bisherige Verunreinigung der Zuleitung bleibt, wenn diese Mechanik an ist.',
   turbine:
     'Ohne Netz hebt jeder Dampf die Drehzahl. Reibung senkt sie wieder. Am Netz erzeugt verarbeiteter Dampf Strom.',
   generator:
@@ -86,7 +96,14 @@ export const KIND_RULE: Record<ComponentKind, string> = {
   abfalllager: 'Nimmt schwarze Chips auf. Ist es voll, kann nichts mehr eingelagert werden.',
   synchronisationsautomatik: 'Erleichtert das Schließen des Netzschalters.',
   notabschaltung: 'Schaltet alle Brennkammern sofort ab. Vorhandene Wärme bleibt. Es entsteht Verschleiß.',
-  wasserfilter: 'Reinigt Wasser beim Durchleiten, bis der Filter voll ist.',
+  wasserfilter: 'Reinigt Wasser beim Durchleiten, bis der Filter voll ist. Grüne Strahlenmarker bleiben.',
+  waermetauscher:
+    'Überträgt nur Wärme zwischen Primär- und Sekundärkreislauf. Wasser und Belastung bleiben getrennt. Kapazität vier Wärme.',
+  dekontamination:
+    'Kostet eine Aktion und reinigt bis zu zwei radioaktive Wasser. Die grünen Marker müssen ins Endlager.',
+  rueckhaltebecken: 'Speichert acht Wasser, auch belastetes, und hält es von der Umwelt fern.',
+  endlager: 'Nimmt sechs grüne Kontaminationsmarker auf. Danach ist es voll.',
+  strahlenschutz: 'Solange sie arbeitet, kosten Reparaturen kontaminierter Maschinen keinen Extra-Aktionspunkt.',
 }
 
 export const CARD_INFO: Record<CardId, { name: string; text: string; stamp: string }> = {
@@ -155,6 +172,71 @@ export const CARD_INFO: Record<CardId, { name: string; text: string; stamp: stri
     text: 'Die Generatorphase wird einmalig an die Netzphase angeglichen.',
     stamp: 'ANGEGLICHEN',
   },
+  stromausfall: {
+    name: 'Planmäßiger Stromausfall',
+    text: 'Der aktuelle Bedarf sinkt um drei, aber nicht unter null. Die Bevölkerung nennt es Fürsorge.',
+    stamp: 'GEPLANT',
+  },
+  sperrstunde: {
+    name: 'Nächtliche Ausgangssperre',
+    text: 'Der aktuelle Bedarf wird halbiert und aufgerundet. Die Straßenlaternen bleiben trotzdem an.',
+    stamp: 'VERORDNET',
+  },
+  export: {
+    name: 'Export in die DDR',
+    text: 'Bis zu vier eingespeiste Energie verlassen das Netz, ohne die Spannung zu heben. Die Rechnung geht trotzdem raus.',
+    stamp: 'EXPORT',
+  },
+  parteitag: {
+    name: 'Festbeleuchtung zum Parteitag',
+    text: 'Der aktuelle Bedarf steigt um vier. Die Fassade muss heller sein als die Wahrheit.',
+    stamp: 'FESTLICH',
+  },
+  netzgrenzen: {
+    name: 'Anpassung der Netzgrenzwerte',
+    text: 'Für diese Betriebsrunde gelten Grenzwerte von plus und minus acht. Physik bleibt Physik.',
+    stamp: 'ERWEITERT',
+  },
+  importe: {
+    name: 'Ausländische Stromimporte',
+    text: 'Drei Energie zählen zur Einspeisung, ohne zusätzliches Einkommen. Die Herkunft bleibt unscharf.',
+    stamp: 'IMPORT',
+  },
+  fische: {
+    name: 'Die Fische waren schon vorher tot',
+    text: 'Eine Umweltgeldstrafe entfällt. Die Marker im Fluss bleiben, wo sie sind.',
+    stamp: 'ERLEDIGT',
+  },
+  messgeraete: {
+    name: 'Neukalibrierung der Messgeräte',
+    text: 'Umweltstrafen dieser Betriebsrunde entfallen. Die Messwerte selbst ändern sich nicht.',
+    stamp: 'KALIBRIERT',
+  },
+  nebenfluss: {
+    name: 'Umleitung eines Nebenflusses',
+    text: 'Fünf unbelastete Wassersteine kommen in den Fluss. Welcher Fluss, bleibt intern.',
+    stamp: 'UMGELEITET',
+  },
+  sperrgebiet: {
+    name: 'Militärisches Sperrgebiet',
+    text: 'Drei Betriebsrunden lang gibt es keine Umweltinspektion und keine neue Umweltstrafe.',
+    stamp: 'GESPERRT',
+  },
+  gewaesser: {
+    name: 'Auszeichnung für Gewässerschutz',
+    text: 'Drei Rubel, unabhängig vom Fluss. Die Urkunde ist wasserdicht, der Fluss nicht.',
+    stamp: 'GEEHRT',
+  },
+  staatsgeheimnis: {
+    name: 'Staatsgeheimnis',
+    text: 'Die finanziellen Folgen eines Umweltstörfalls entfallen. Der Störfall bleibt.',
+    stamp: 'GEHEIM',
+  },
+  endlagerkarte: {
+    name: 'Sondergenehmigung für Endlagerung',
+    text: 'Ein Endlager fasst vier Marker mehr. Die Genehmigung gilt als vorläufig endgültig.',
+    stamp: 'GENEHMIGT',
+  },
 }
 
 export const ALL_CARDS = Object.keys(CARD_INFO) as CardId[]
@@ -177,6 +259,11 @@ export const DEFAULT_POOL: Record<string, number> = {
   synchronisationsautomatik: 1,
   notabschaltung: 1,
   wasserfilter: 2,
+  waermetauscher: 3,
+  dekontamination: 2,
+  rueckhaltebecken: 2,
+  endlager: 2,
+  strahlenschutz: 1,
 }
 
 export const DEFAULT_BALANCE: Balance = {
@@ -211,7 +298,7 @@ export const DEFAULT_BALANCE: Balance = {
   repairCost: 2,
   wasteCapacity: 6,
   filterCapacity: 4,
-  turbineEconomic: 4,
+  turbineEconomic: 8,
   syncRpm: 6,
   overspeedRpm: 9,
   friction: 1,
@@ -234,6 +321,44 @@ export const DEFAULT_BALANCE: Balance = {
   pressureWear: 1,
   defaultDurability: 4,
   pool: { ...DEFAULT_POOL },
+  voltageMin: -5,
+  voltageMax: 5,
+  voltageStart: 0,
+  demandLevels: 3,
+  demandPreview: 1,
+  demandNeedsSync: 1,
+  collapseFine: 5,
+  collapseWear: 1,
+  riverStart: 20,
+  radiationChance: 1,
+  radioRepairExtra: 1,
+  radioReplaceCost: 3,
+  envLimit1: 3,
+  envLimit2: 6,
+  envLimit3: 10,
+  envLimit4: 15,
+  envFine1: 1,
+  envFine2: 3,
+  envFine3: 5,
+  envFine4: 10,
+  deconCapacity: 2,
+  endCapacity: 6,
+  exchangerCapacity: 4,
+  retentionCapacity: 8,
+  wideLimit: 8,
+  exportCap: 4,
+  importFeed: 3,
+  partyDemand: 4,
+  outageDemand: 3,
+  sideRiverWater: 5,
+  envAward: 3,
+  endCardBonus: 4,
+  inspectRounds: 3,
+  demandDeck: [
+    [1, 1, 2, 2, 2, 2, 2, 3, 3, 3],
+    [2, 2, 3, 3, 3, 4, 4, 4, 5, 5],
+    [3, 4, 4, 5, 5, 5, 6, 6, 7, 7],
+  ],
 }
 
 export const DEFAULT_MECHANICS: Mechanics = {
@@ -247,10 +372,12 @@ export const DEFAULT_MECHANICS: Mechanics = {
   randomPlant: true,
   apLimit: true,
   neighbors: false,
+  demand: true,
+  radiation: true,
 }
 
 export function cloneBalance(balance: Balance): Balance {
-  return { ...balance, pool: { ...balance.pool } }
+  return { ...balance, pool: { ...balance.pool }, demandDeck: balance.demandDeck.map((level) => level.slice()) }
 }
 
 export function mergeBalance(base: Balance, patch?: Partial<Balance>): Balance {
@@ -259,6 +386,8 @@ export function mergeBalance(base: Balance, patch?: Partial<Balance>): Balance {
   for (const [key, value] of Object.entries(patch)) {
     if (key === 'pool' && value && typeof value === 'object') {
       next.pool = { ...next.pool, ...(value as Record<string, number>) }
+    } else if (key === 'demandDeck' && Array.isArray(value)) {
+      next.demandDeck = (value as number[][]).map((level) => level.slice())
     } else if (value !== undefined) {
       ;(next as unknown as Record<string, unknown>)[key] = value
     }

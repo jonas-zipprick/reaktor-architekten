@@ -42,6 +42,13 @@ export function makeTile(kind: ComponentKind, q: number, r: number, label?: stri
     dirty: 0,
     steam: 0,
     dirtySteam: 0,
+    hot: 0,
+    hotDirty: 0,
+    hotSteam: 0,
+    hotDirtySteam: 0,
+    radioactive: false,
+    radioWaste: 0,
+    endBonus: 0,
     filterLoad: 0,
     waste: 0,
     linkedChamberId: null,
@@ -88,6 +95,14 @@ export function baseCapacity(tile: Tile, balance: Balance): number {
       return balance.turbineEconomic
     case 'dampfsammler':
       return balance.collectorBuffer
+    case 'waermetauscher':
+      return balance.exchangerCapacity
+    case 'dekontamination':
+      return balance.deconCapacity
+    case 'rueckhaltebecken':
+      return balance.retentionCapacity
+    case 'endlager':
+      return balance.endCapacity + tile.endBonus
     default:
       return balance.defaultDurability
   }
@@ -106,11 +121,11 @@ export function isBroken(tile: Tile, balance: Balance): boolean {
 }
 
 export function waterAmount(tile: Tile): number {
-  return tile.water + tile.dirty
+  return tile.water + tile.dirty + tile.hot + tile.hotDirty
 }
 
 export function steamAmount(tile: Tile): number {
-  return tile.steam + tile.dirtySteam
+  return tile.steam + tile.dirtySteam + tile.hotSteam + tile.hotDirtySteam
 }
 
 export function fuelAmount(tile: Tile): number {
@@ -124,7 +139,9 @@ export function storageCapacity(tile: Tile, balance: Balance): number {
   if (
     tile.kind === 'wasserzufuhr' ||
     tile.kind === 'kuehlwasserbecken' ||
-    tile.kind === 'dampferzeuger'
+    tile.kind === 'dampferzeuger' ||
+    tile.kind === 'rueckhaltebecken' ||
+    tile.kind === 'waermetauscher'
   ) {
     return usableCapacity(tile, balance)
   }

@@ -1,4 +1,5 @@
 import { cloneBalance, DEFAULT_BALANCE, DEFAULT_MECHANICS } from './config'
+import { migrateState } from './migrate'
 import type { Balance, GameState, Mechanics } from './types'
 
 const SAVE_KEY = 'reaktor-architekten-partie'
@@ -18,7 +19,8 @@ export interface SaveSlot {
 }
 
 export function loadCurrent(): GameState | null {
-  return readJson<GameState>(SAVE_KEY)
+  const saved = readJson<GameState>(SAVE_KEY)
+  return saved ? migrateState(saved) : null
 }
 
 export function saveCurrent(state: GameState): void {
@@ -43,7 +45,7 @@ export function saveSettings(settings: SavedSettings): void {
 }
 
 export function loadSlots(): SaveSlot[] {
-  return readJson<SaveSlot[]>(SLOTS_KEY) ?? []
+  return (readJson<SaveSlot[]>(SLOTS_KEY) ?? []).map((slot) => ({ ...slot, state: migrateState(slot.state) }))
 }
 
 export function saveSlots(slots: SaveSlot[]): void {
@@ -59,7 +61,7 @@ export function importState(raw: string): GameState {
   if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.tiles) || !Array.isArray(parsed.players)) {
     throw new Error('Die Datei ist kein Spielstand von Reaktor-Architekten.')
   }
-  return parsed
+  return migrateState(parsed)
 }
 
 function readJson<T>(key: string): T | null {
