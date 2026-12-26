@@ -19,6 +19,7 @@ const PAPIER = {
 const RING: Record<Platz['ring'], string> = {
   wasser: '#3f7f9f',
   uran: '#6f9434',
+  absorption: '#6c6f6a',
   waerme: '#c2523c',
   dampf: '#8d6d86',
   maschine: '#8c8472',
@@ -45,6 +46,22 @@ function hebeAb(plaetze: Platz[], fam: string, k: number): Platz[] {
     }
   }
   return out
+}
+
+function Balken({ wert, plaetze }: { wert: number; plaetze: number }) {
+  const max = Math.max(plaetze, wert, 1)
+  const breite = 148
+  const fuell = Math.min(1, wert / max)
+  const heiss = wert >= plaetze
+  return (
+    <g transform="translate(0 58)">
+      <rect x={-breite / 2} y="-7" width={breite} height="14" rx="3" fill="#fbf4e2" stroke="#2b2420" strokeWidth="1.6" />
+      <rect x={-breite / 2 + 1.5} y="-5.5" width={Math.max(0, (breite - 3) * fuell)} height="11" rx="2" fill={heiss ? '#c5402d' : wert > 0 ? '#e2a72e' : '#7ba23f'} />
+      <text y="4" className="f-zahl" fontSize="12" textAnchor="middle" fill="#2b2420">
+        {wert}
+      </text>
+    </g>
+  )
 }
 
 function Drehzahl({ wert, max, soll, sicher }: { wert: number; max: number; soll: number; sicher: number }) {
@@ -128,7 +145,7 @@ function Netz({ s }: { s: GameState }) {
 export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProps) {
   const zone = PAPIER[TILE_INFO[t.kind].zone]
   let liste = aufbau(s, t, klein)
-  if (gehoben) liste = hebeAb(liste, gehoben.fam, t.kind === 'fluss' && gehoben.fam === 'wasser' ? 0 : t.kind === 'lager' ? 0 : gehoben.n)
+  if (gehoben) liste = hebeAb(liste, gehoben.fam, t.kind === 'fluss' && gehoben.fam === 'wasser' ? 0 : gehoben.n)
   const kaputt = liste.length > 0 && t.kind !== 'endlager' && t.kind !== 'filter' && n(t, 'schwarz') > 0 && n(t, 'schwarz') >= (s.balance.plaetze[t.kind as 'kammer'] ?? 99)
   const breite = klein ? 184 : 172
   const schrift = Math.min(klein ? 24 : 18.5, breite / (t.name.length * 0.62))
@@ -150,9 +167,9 @@ export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProp
       <path d={HEX} fill="none" stroke="#2b2420" strokeOpacity=".45" strokeWidth="1.6" transform="scale(.955)" />
       {t.kind === 'turbine' && <Drehzahl wert={gehoben?.fam === 'dreh' ? n(t, 'dreh') - gehoben.n : n(t, 'dreh')} max={s.balance.maxDrehzahl} soll={s.balance.syncDrehzahl} sicher={s.balance.sicherBisDrehzahl + 0.5} />}
       {t.kind === 'netz' && <Netz s={s} />}
-      {(t.kind === 'fluss' || t.kind === 'lager') && (
-        <text x={t.kind === 'fluss' ? -52 : 0} y="66" className="f-klein" fontSize="15" textAnchor="middle">
-          {t.kind === 'fluss' ? 'Wasser' : 'unbegrenzt'}
+      {t.kind === 'fluss' && (
+        <text x={-52} y="66" className="f-klein" fontSize="15" textAnchor="middle">
+          Wasser
         </text>
       )}
       {t.kind === 'fluss' && (
@@ -170,6 +187,7 @@ export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProp
           )}
         </g>
       ))}
+      {t.kind === 'kammer' && <Balken wert={s.kritikalitaet} plaetze={s.balance.plaetze.kammer} />}
       {kaputt && (
         <g transform={t.kind === 'kammer' ? `translate(0 ${liste[liste.length - 1].y}) rotate(-4)` : 'rotate(-11)'}>
           <rect x="-62" y={t.kind === 'kammer' ? -14 : -20} width="124" height={t.kind === 'kammer' ? 27 : 38} rx="4" fill="#fbf4e2" stroke="#b02a1a" strokeWidth={t.kind === 'kammer' ? 3 : 4} />

@@ -8,7 +8,7 @@ export interface Platz {
   r: number
   chip: Chip | null
   fam: Fam | null
-  ring: 'wasser' | 'uran' | 'waerme' | 'dampf' | 'maschine' | 'keiner'
+  ring: 'wasser' | 'uran' | 'absorption' | 'waerme' | 'dampf' | 'maschine' | 'keiner'
 }
 
 function reihe(anzahl: number, y: number, breite: number, rMax: number): { x: number; y: number; r: number }[] {
@@ -40,7 +40,7 @@ function block(anzahl: number, klein: boolean): { x: number; y: number; r: numbe
 
 const FAM: Record<Chip, Fam | null> = {
   wasser: 'wasser', schmutz: 'wasser', strahl: 'wasser', dampf: 'dampf', strahldampf: 'dampf', abdampf: 'dampf', strahlabdampf: 'dampf', uran: 'uran', xenon: 'uran',
-  waerme: 'waerme', schwarz: 'schwarz', gruen: null, dreh: 'dreh', stecker: 'stecker',
+  absorption: 'absorption', waerme: 'waerme', schwarz: 'schwarz', gruen: null, dreh: 'dreh', stecker: 'stecker',
 }
 
 function fuelle(orte: { x: number; y: number; r: number }[], inhalt: Chip[], schwarz: number, ring: Platz['ring']): Platz[] {
@@ -60,17 +60,19 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
   switch (t.kind) {
     case 'kammer': {
       const uran = Math.max(s.balance.kammerUran, n(t, 'uran') + n(t, 'xenon'))
+      const abs = n(t, 'absorption')
       const heiss = n(t, 'waerme')
       const r = klein ? 15 : 14
       const breit = klein ? 188 : 180
       return [
-        ...fuelle(reihe(uran, klein ? -23 : -24, breit, r), [...mal(t, 'uran'), ...mal(t, 'xenon')], 0, 'uran'),
-        ...fuelle(reihe(s.balance.kammerWasser, 9, breit, r), [...wasserChips(t), ...mal(t, 'strahldampf'), ...mal(t, 'dampf')], 0, 'wasser'),
-        ...fuelle(reihe(Math.max(p, heiss + schwarz), 43, 180, klein ? 17 : 16), mal(t, 'waerme'), schwarz, 'waerme'),
+        ...fuelle(reihe(uran, klein ? -30 : -31, breit, r), [...mal(t, 'uran'), ...mal(t, 'xenon')], 0, 'uran'),
+        ...fuelle(reihe(Math.max(abs, abs > 0 ? abs : 0), klein ? -8 : -9, breit, klein ? 12 : 11), mal(t, 'absorption'), 0, 'absorption'),
+        ...fuelle(reihe(s.balance.kammerWasser, 12, breit, klein ? 14 : 13), [...wasserChips(t), ...mal(t, 'strahldampf'), ...mal(t, 'dampf')], 0, 'wasser'),
+        ...fuelle(reihe(Math.max(p, heiss + schwarz), 36, 180, klein ? 14 : 13), mal(t, 'waerme'), schwarz, 'waerme'),
       ]
     }
     case 'stab':
-      return fuelle(block(p, klein), [...mal(t, 'uran'), ...mal(t, 'xenon')], schwarz, 'uran')
+      return fuelle(block(p, klein), mal(t, 'absorption'), schwarz, 'absorption')
     case 'kondensator':
     case 'becken':
       return fuelle(block(p, klein), wasserChips(t), schwarz, 'wasser')
@@ -105,8 +107,11 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
         ...zeigen.map((chip, i): Platz => ({ x: 6 + (i % 4) * 25 - (i > 3 ? 6 : 0), y: i < 4 ? 2 : 32, r: 12.5, chip, fam: chip === 'schwarz' ? 'schwarz' : null, ring: 'keiner' })),
       ]
     }
-    case 'lager':
-      return [{ x: 0, y: 20, r: 27, chip: 'uran', fam: 'uran', ring: 'keiner' }]
+    case 'lager': {
+      const da = n(t, 'uran')
+      if (da <= 0) return [{ x: 0, y: 20, r: 22, chip: null, fam: null, ring: 'uran' }]
+      return fuelle(block(da, klein), mal(t, 'uran'), 0, 'uran')
+    }
     default:
       return fuelle(block(p, klein), t.kind === 'bremse' ? mal(t, 'dreh') : [], schwarz, 'maschine')
   }

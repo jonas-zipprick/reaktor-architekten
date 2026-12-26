@@ -29,15 +29,16 @@ function zug(s: GameState, fam: Fam, from: string, to: string, k: number): GameS
 const auf = (s: GameState, id: string) => feld(s, id)!
 
 describe('Grundkreislauf', () => {
-  it('schiebt 1 Uran auf 1 Wasser und lässt den Abdampf auf der Turbine', () => {
+  it('macht aus der Hitze des Balkens Dampf und lässt den Abdampf auf der Turbine', () => {
     let s = werk(['stab', 'kondensator'])
     s = zug(s, 'wasser', 'fluss-1', 'kammer-1', 2)
-    s = zug(s, 'uran', 'stab-1', 'kammer-1', 2)
+    s = zug(s, 'uran', 'lager-1', 'kammer-1', 2)
     s = rundeBeenden(s).state
-    expect(n(auf(s, 'kammer-1'), 'strahldampf')).toBe(1)
-    expect(n(auf(s, 'kammer-1'), 'xenon')).toBe(1)
-    expect(n(auf(s, 'kammer-1'), 'uran')).toBe(1)
-    expect(wasser(auf(s, 'kammer-1'))).toBe(1)
+    expect(s.kritikalitaet).toBe(2)
+    expect(n(auf(s, 'kammer-1'), 'strahldampf')).toBe(2)
+    expect(n(auf(s, 'kammer-1'), 'uran')).toBe(2)
+    expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(0)
+    expect(wasser(auf(s, 'kammer-1'))).toBe(0)
     s = zug(s, 'dampf', 'kammer-1', 'turbine-1', 1)
     s = rundeBeenden(s).state
     expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(1)
@@ -78,31 +79,89 @@ describe('Grundkreislauf', () => {
   })
 })
 
-describe('Uran', () => {
-  it('kommt aus dem Lager nur als volle Ladung in die Kammer', () => {
-    const s = werk(['stab'])
-    const t = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
-    expect(n(auf(t, 'kammer-1'), 'uran')).toBe(DEFAULT_BALANCE.volleLadung)
-    expect(t.handgriffe).toBe(s.handgriffe - 1)
+describe('Kritikalität', () => {
+  it('startet die Lehranlage mit 3 Uran, 2 Absorption, leerer Kammer und Balken 0', () => {
+    const s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'start' })
+    expect(n(auf(s, 'lager-1'), 'uran')).toBe(3)
+    expect(n(auf(s, 'stab-1'), 'absorption')).toBe(2)
+    expect(n(auf(s, 'stab-1'), 'uran')).toBe(0)
+    expect(n(auf(s, 'kammer-1'), 'uran')).toBe(0)
+    expect(s.kritikalitaet).toBe(0)
   })
 
-  it('kommt ohne Kontrollstab nicht mehr heraus', () => {
-    const s = zug(werk([]), 'uran', 'lager-1', 'kammer-1', 4)
-    for (const t of s.tiles) expect(pruefe(s, 'uran', 'kammer-1', t.id).max).toBe(0)
-    expect(pruefe(s, 'uran', 'kammer-1', 'lager-1').grund).toContain('Ohne Kontrollstab')
-  })
-
-  it('lässt Nachwärme zurück, wenn das letzte Stück geht', () => {
+  it('hebt den Balken um jedes Uran und lässt ihn ohne Absorption auf 3, 6 und 9 steigen', () => {
     let s = werk(['stab'])
-    s = zug(s, 'uran', 'stab-1', 'kammer-1', 2)
-    s = zug(s, 'uran', 'kammer-1', 'stab-1', 2)
-    expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(1)
+    auf(s, 'kammer-1').chips = { uran: 3 }
+    s = anlageLaeuft(s).state
+    expect(s.kritikalitaet).toBe(3)
+    expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(3)
+    s = anlageLaeuft(s).state
+    expect(s.kritikalitaet).toBe(6)
+    s = anlageLaeuft(s).state
+    expect(s.kritikalitaet).toBe(9)
+  })
+
+  it('senkt den Balken um jeden Absorptions-Chip auf dem Reaktor und nie unter 0', () => {
+    let s = werk(['stab'])
+    s.kritikalitaet = 4
+    auf(s, 'kammer-1').chips = { uran: 1, absorption: 3 }
+    s = anlageLaeuft(s).state
+    expect(s.kritikalitaet).toBe(2)
+    auf(s, 'kammer-1').chips.absorption = 3
+    s = anlageLaeuft(s).state
+    expect(s.kritikalitaet).toBe(0)
+  })
+
+  it('lässt ohne Uran keine Wärme und den Balken auf 0', () => {
+    let s = werk(['stab'])
+    s.kritikalitaet = 5
+    auf(s, 'kammer-1').chips = { waerme: 4 }
+    for (let i = 0; i < 12; i++) s = rundeBeenden(s, true).state
+    expect(s.phase).toBe('spiel')
+    expect(s.kritikalitaet).toBe(0)
+    expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(0)
+  })
+
+  it('schmilzt, wenn zu viel Uran ohne Absorption den Balken über die Wärmeplätze treibt', () => {
+    let s = werk(['stab'])
+    auf(s, 'kammer-1').chips = { uran: 3 }
+    s = rundeBeenden(s, true).state
+    expect(s.phase).toBe('spiel')
+    expect(s.kritikalitaet).toBe(3)
+    s = rundeBeenden(s, true).state
+    expect(s.phase).toBe('spiel')
+    expect(s.kritikalitaet).toBe(6)
+    s = rundeBeenden(s, true).state
+    expect(s.phase).toBe('ende')
+    expect(s.ende?.art).toBe('schmelze')
+  })
+
+  it('nimmt auf dem Kontrollstab kein Uran und schiebt Absorption hin und zurück', () => {
+    let s = werk(['stab'])
+    expect(pruefe(s, 'uran', 'lager-1', 'stab-1').max).toBe(0)
+    expect(pruefe(s, 'uran', 'stab-1', 'kammer-1').max).toBe(0)
+    s = zug(s, 'absorption', 'stab-1', 'kammer-1', 2)
+    expect(n(auf(s, 'kammer-1'), 'absorption')).toBe(2)
+    expect(n(auf(s, 'stab-1'), 'absorption')).toBe(0)
+    s = zug(s, 'absorption', 'kammer-1', 'stab-1', 1)
+    expect(n(auf(s, 'kammer-1'), 'absorption')).toBe(1)
+    expect(n(auf(s, 'stab-1'), 'absorption')).toBe(1)
+  })
+
+  it('trägt Uran aus dem Zwischenlager in die Kammer und wieder zurück', () => {
+    let s = werk(['stab'])
+    s = zug(s, 'uran', 'lager-1', 'kammer-1', 2)
+    expect(n(auf(s, 'lager-1'), 'uran')).toBe(1)
+    expect(n(auf(s, 'kammer-1'), 'uran')).toBe(2)
+    s = zug(s, 'uran', 'kammer-1', 'lager-1', 1)
+    expect(n(auf(s, 'lager-1'), 'uran')).toBe(2)
+    expect(n(auf(s, 'kammer-1'), 'uran')).toBe(1)
   })
 
   it('leert mit der Notabschaltung alle Kammern', () => {
     let s = werk(['notaus', 'kammer'])
-    s = zug(s, 'uran', 'lager-1', 'kammer-1', 4)
-    s = zug(s, 'uran', 'lager-1', 'kammer-2', 4)
+    s = zug(s, 'uran', 'lager-1', 'kammer-1', 3)
+    auf(s, 'kammer-2').chips.uran = 1
     s = zug(s, 'uran', 'kammer-1', 'notaus-1', 1)
     expect(alle(s, 'kammer').map((k) => n(k, 'uran'))).toEqual([0, 0])
     expect(n(auf(s, 'notaus-1'), 'schwarz')).toBe(1)
@@ -200,13 +259,14 @@ describe('Dampf', () => {
     auf(s, 'trommel-1').chips = { schwarz: 8 }
     const t = rundeBeenden(s).state
     expect(n(auf(t, 'kammer-1'), 'strahldampf')).toBe(1)
+    expect(t.kritikalitaet).toBe(1)
     expect(pruefe(t, 'dampf', 'kammer-1', 'turbine-1').max).toBeGreaterThan(0)
   })
 
   it('bleibt nach dem Kochen in der Kammer, bis ihn jemand trägt', () => {
     let s = werk(['stab'])
     s = zug(s, 'wasser', 'fluss-1', 'kammer-1', 2)
-    s = zug(s, 'uran', 'stab-1', 'kammer-1', 2)
+    s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
     s = rundeBeenden(s).state
     expect(n(auf(s, 'kammer-1'), 'strahldampf')).toBe(1)
     expect(pruefe(s, 'dampf', 'kammer-1', 'turbine-1').max).toBe(6)
@@ -236,7 +296,8 @@ describe('Dampf', () => {
 describe('Ende', () => {
   it('schmilzt, wenn die Wärme nicht mehr auf die freien Plätze passt', () => {
     const s = werk([])
-    auf(s, 'kammer-1').chips = { uran: 4, waerme: 6 }
+    auf(s, 'kammer-1').chips = { uran: 3 }
+    s.kritikalitaet = 6
     s.schichtkasse = 9
     s.players[0].rubel = 21
     const v = vorschau(s)
@@ -250,7 +311,8 @@ describe('Ende', () => {
 
   it('kündigt das Risiko an, bevor eine Verschleißkarte zuschlägt', () => {
     const s = werk([], { mechanics: { ...DEFAULT_MECHANICS, kontakte: false } })
-    auf(s, 'kammer-1').chips = { uran: 1, waerme: 4 }
+    auf(s, 'kammer-1').chips = { uran: 1 }
+    s.kritikalitaet = 5
     s.verschleissStapel = ['kammer-1', 'ruhe', 'turbine-1', 'generator-1']
     expect(risiko(s)).toBeCloseTo(0.25)
   })
@@ -361,16 +423,14 @@ describe('Zufallsanlagen', () => {
           const kond = s.tiles.find((t) => t.kind === 'kondensator' && pruefe(s, 'dampf', 'turbine-1', t.id).max > 0)
           s = zug(s, 'dampf', 'turbine-1', kond?.id ?? 'fluss-1', Math.min(3, abd))
         }
-        if (n(auf(s, 'kammer-1'), 'uran') === 0 && n(auf(s, 'kammer-1'), 'xenon') > 0 && s.tiles.some((t) => t.kind === 'stab') && s.handgriffe > 0) {
-          const stab = s.tiles.find((t) => t.kind === 'stab')!
-          if (pruefe(s, 'uran', 'kammer-1', stab.id).max > 0) s = zug(s, 'uran', 'kammer-1', stab.id, 1)
+        if (s.kritikalitaet >= 4 && s.handgriffe > 0) {
+          const stab = s.tiles.find((t) => t.kind === 'stab' && n(t, 'absorption') > 0)
+          if (stab && pruefe(s, 'absorption', stab.id, 'kammer-1').max > 0) s = zug(s, 'absorption', stab.id, 'kammer-1', 1)
         }
-        if (n(auf(s, 'kammer-1'), 'uran') === 0 && s.handgriffe > 0) {
-          const stab = s.tiles.find((t) => t.kind === 'stab' && n(t, 'uran') > 0)
-          if (stab) s = zug(s, 'uran', stab.id, 'kammer-1', 1)
-          else if (pruefe(s, 'uran', 'lager-1', 'kammer-1').max > 0) s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
+        if (n(auf(s, 'kammer-1'), 'uran') === 0 && s.handgriffe > 0 && pruefe(s, 'uran', 'lager-1', 'kammer-1').max > 0) {
+          s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
         }
-        const soll = n(auf(s, 'kammer-1'), 'waerme') > 0 ? 2 : 1
+        const soll = n(auf(s, 'kammer-1'), 'waerme') > 0 || s.kritikalitaet > 0 ? 2 : 1
         if (wasser(auf(s, 'kammer-1')) < soll && s.handgriffe > 1) {
           const quelle = s.tiles.find((t) => (t.kind === 'becken' || t.kind === 'kondensator') && wasser(t) > 0)?.id ?? 'fluss-1'
           if (pruefe(s, 'wasser', quelle, 'kammer-1').max > 0) s = zug(s, 'wasser', quelle, 'kammer-1', Math.min(soll - wasser(auf(s, 'kammer-1')), pruefe(s, 'wasser', quelle, 'kammer-1').max))
@@ -414,7 +474,8 @@ describe('Robustheit', () => {
 
   it('meldet eine sichere Schmelze, wenn jede Karte sie auslöst', () => {
     const s = werk([], { mechanics: { ...DEFAULT_MECHANICS, kontakte: false } })
-    auf(s, 'kammer-1').chips = { uran: 1, waerme: 6 }
+    auf(s, 'kammer-1').chips = { uran: 1 }
+    s.kritikalitaet = 6
     s.verschleissStapel = ['ruhe', 'ruhe', 'ruhe', 'ruhe']
     expect(risiko(s)).toBe(1)
   })
@@ -435,7 +496,8 @@ describe('Robustheit', () => {
       }
       const wege = anlagenWege(s)
       expect(wege.some((w) => w.fam === 'wasser' && ((w.von === 'fluss-1' && w.nach.startsWith('becken')) || (w.nach === 'fluss-1' && w.von.startsWith('becken')))) || !s.tiles.some((t) => t.kind === 'becken')).toBe(true)
-      expect(wege.some((w) => w.fam === 'uran' && w.von.startsWith('stab') && w.nach.startsWith('kammer')) || !s.tiles.some((t) => t.kind === 'stab')).toBe(true)
+      expect(wege.some((w) => w.fam === 'uran' && w.von === 'lager-1' && w.nach.startsWith('kammer'))).toBe(true)
+      expect(wege.some((w) => w.fam === 'absorption' && w.von.startsWith('stab') && w.nach.startsWith('kammer')) || !s.tiles.some((t) => t.kind === 'stab')).toBe(true)
       const lage = besteLage(s.tiles, 1280, 720)
       expect(lage.punkte).toHaveLength(s.tiles.length)
       const graph = nachbarn(lage.punkte, lage.w)
@@ -461,7 +523,7 @@ describe('Robustheit', () => {
     }
   })
 
-  it('lässt Wärme, Drehzahl und verbrauchtes Uran wieder fort', () => {
+  it('lässt Wärme, Drehzahl und Absorption wieder fort', () => {
     const s = werk(['stab', 'kuehlturm', 'bremse', 'entgaser', 'kondensator'])
     auf(s, 'kuehlturm-1').chips.waerme = 2
     expect(pruefe(s, 'waerme', 'kuehlturm-1', 'fluss-1').max).toBeGreaterThan(0)
@@ -475,11 +537,11 @@ describe('Robustheit', () => {
     expect(bremse.ok).toBe(true)
     if (!bremse.ok) return
     expect(n(auf(bremse.state, 'bremse-1'), 'dreh')).toBe(0)
-    auf(s, 'stab-1').chips = { xenon: 1 }
-    const zurueck = ziehe(s, { fam: 'uran', from: 'stab-1', to: 'lager-1', n: 1 })
+    auf(s, 'kammer-1').chips = { absorption: 1 }
+    const zurueck = ziehe(s, { fam: 'absorption', from: 'kammer-1', to: 'stab-1', n: 1 })
     expect(zurueck.ok).toBe(true)
     if (!zurueck.ok) return
-    expect(n(auf(zurueck.state, 'stab-1'), 'xenon')).toBe(0)
+    expect(n(auf(zurueck.state, 'kammer-1'), 'absorption')).toBe(0)
     expect(pruefe(s, 'uran', 'stab-1', 'kammer-1').max).toBe(0)
     auf(s, 'entgaser-1').chips.dampf = 1
     s.verschleissStapel = ['ruhe', 'ruhe', 'ruhe', 'ruhe']
@@ -523,6 +585,9 @@ describe('Robustheit', () => {
     const s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'schlank' })
     expect(s.tiles).toHaveLength(8)
     expect(s.tiles.some((t) => t.kind === 'trommel' || t.kind === 'becken')).toBe(false)
+    expect(n(auf(s, 'lager-1'), 'uran')).toBe(3)
+    expect(n(auf(s, 'stab-1'), 'absorption')).toBe(2)
+    expect(s.kritikalitaet).toBe(0)
     expect(pruefe(s, 'wasser', 'fluss-1', 'kammer-1').max).toBeGreaterThan(0)
     expect(anlagenWege(s).some((w) => w.fam === 'dampf' && w.von === 'kammer-1' && w.nach === 'turbine-1')).toBe(true)
   })
@@ -563,8 +628,9 @@ describe('Tippen', () => {
   it('nimmt den Chip, auf den man tippt, und sonst den Hinweis', () => {
     const s = werk(['stab', 'kondensator', 'tauscher', 'trommel', 'becken', 'kuehlturm', 'bremse'])
     const faelle: [string, Record<string, number>][] = [
-      ['kammer-1', { uran: 1, strahldampf: 1, wasser: 1, waerme: 1, schwarz: 1 }],
-      ['stab-1', { uran: 1, schwarz: 1 }],
+      ['kammer-1', { uran: 1, absorption: 1, strahldampf: 1, wasser: 1, waerme: 1, schwarz: 1 }],
+      ['stab-1', { absorption: 1, schwarz: 1 }],
+      ['lager-1', { uran: 2 }],
       ['kondensator-1', { wasser: 1, schwarz: 1 }],
       ['becken-1', { wasser: 1, schwarz: 1 }],
       ['tauscher-1', { wasser: 1, dampf: 1, waerme: 1, schwarz: 1 }],

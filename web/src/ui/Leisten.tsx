@@ -85,6 +85,7 @@ const WORT: Record<Fam, [string, string]> = {
   wasser: ['Wasser', 'Wasser'],
   dampf: ['Dampf', 'Dampf'],
   uran: ['Uran', 'Uran'],
+  absorption: ['Absorption', 'Absorption'],
   waerme: ['Wärme', 'Wärme'],
   schwarz: ['schwarzer Chip', 'schwarze Chips'],
   dreh: ['Drehzahl', 'Drehzahl'],
@@ -154,15 +155,13 @@ export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: 
         <Faecher chips={handChips(t, hand.fam, hand.n)} groesse={30} />
         <span className="satz">
           <b>
-            {t.kind === 'lager' ? 'Uran' : `${hand.n} ${WORT[hand.fam][hand.n === 1 ? 0 : 1]}`}
+            {`${hand.n} ${WORT[hand.fam][hand.n === 1 ? 0 : 1]}`}
           </b>{' '}
           {spiel.ziele.size === 0
             ? `in der Hand. ${keinZiel(s, hand.fam, hand.from)}`
-            : t.kind === 'lager'
-              ? `am Kran. Geht auf ${listeNamen(s, spiel.ziele)}.`
-              : `in der Hand. Geht auf ${listeNamen(s, spiel.ziele)}.`}
+            : `in der Hand. Geht auf ${listeNamen(s, spiel.ziele)}.`}
         </span>
-        {hand.max > 1 && (t.kind !== 'lager' || s.tiles.some((x) => x.kind === 'stab')) && (
+        {hand.max > 1 && (
           <span className="menge">
             <button onClick={() => spiel.menge(-1)} disabled={hand.n <= 1} aria-label="Einen weniger">
               −

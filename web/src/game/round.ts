@@ -1,5 +1,5 @@
 import {
-  abdampf, add, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, feld, frisch, heil, karteZahl, kaputt, n, plaetze, uranAuf, wasser,
+  abdampf, add, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, feld, frisch, heil, karteZahl, kaputt, n, naechsteKritikalitaet, plaetze, uranAuf, uranInKammern, wasser,
 } from './anlage.ts'
 import { giesse, trenne } from './moves.ts'
 import { nextInt, shuffled } from './rng.ts'
@@ -21,6 +21,8 @@ interface Lauf {
   bedarf: number
   verlust: number
   stillgelegt: boolean
+  /** Abbrand hebt den Balken zusätzlich. */
+  abbrand: number
 }
 
 const plural = (k: number, ein: string, viele: string) => `${k} ${k === 1 ? ein : viele}`
@@ -78,8 +80,8 @@ function schaden(l: Lauf, t: Tile, k: number): number {
     const zuviel = wasser(t) - platz
     if (zuviel > 0) giesse(s, t, eins(s, 'fluss'), zuviel)
   } else if (t.kind === 'stab') {
-    const zuviel = n(t, 'uran') - platz
-    if (zuviel > 0) add(t, 'uran', -zuviel)
+    const zuviel = n(t, 'absorption') - platz
+    if (zuviel > 0) add(t, 'absorption', -zuviel)
   } else if (t.kind === 'trommel' || t.kind === 'turbine') {
     let zuviel = dampf(t) - platz
     while (zuviel-- > 0) {
@@ -160,39 +162,33 @@ function dampfPhase(l: Lauf): void {
   schritt(l, 'Dampf')
 }
 
-function kern(l: Lauf): string | null {
+function legeHitze(s: GameState, hitze: number): void {
+  const kammern = alle(s, 'kammer')
+  if (kammern.length === 0) return
+  const basis = Math.floor(hitze / kammern.length)
+  let rest = hitze - basis * kammern.length
+  for (const k of kammern) {
+    k.chips.waerme = basis + (rest > 0 ? 1 : 0)
+    if (rest > 0) rest--
+  }
+}
+
+function kern(l: Lauf, extra = 0): string | null {
   const s = l.s
   const trommel = alle(s, 'trommel')[0]
   const kammern = alle(s, 'kammer')
-  const schiebe = (k: Tile, warum: string) => {
-    if (n(k, 'uran') <= 0) return
-    add(k, 'uran', -1)
-    add(k, 'xenon', 1)
-    l.treffer.add(k.id)
-    if (wasser(k) > 0) {
-      const sorte: Chip = n(k, 'wasser') > 0 ? 'wasser' : n(k, 'strahl') > 0 ? 'strahl' : 'schmutz'
-      add(k, sorte, -1)
-      if (sorte === 'schmutz') schaden(l, k, 1)
-      add(k, s.mechanics.strahlung ? 'strahldampf' : 'dampf', 1)
-      sag(l, `${k.name}: ${warum}1 Uran rutscht nach unten. 1 Wasser wird zu Dampf, das Uran ist verbraucht.`)
-    } else {
-      let w = 1
-      if (s.mechanics.trockenlauf) {
-        w += s.balance.trockenWaerme
-        sag(l, `${k.name} läuft trocken.`, 'schlimm')
-        merke(l, `${k.name} läuft trocken.`)
-      }
-      add(k, 'waerme', w)
-      sag(l, `${k.name}: ${warum}1 Uran rutscht nach unten und lässt ${w} Wärme zurück. Kein Wasser da.`, 'warn')
-    }
+  const vorher = s.kritikalitaet
+  s.kritikalitaet = naechsteKritikalitaet(s, extra)
+  legeHitze(s, s.kritikalitaet)
+  if (uranInKammern(s) <= 0) {
+    if (vorher > 0) sag(l, 'Kein Uran in der Kammer. Der Balken fällt auf 0.')
+    else sag(l, 'Ohne Uran bleibt der Balken auf 0.')
+  } else {
+    const uran = uranInKammern(s)
+    const abs = kammern.reduce((a, k) => a + n(k, 'absorption'), 0)
+    sag(l, `Balken ${vorher} → ${s.kritikalitaet}: ${uran} Uran, ${abs} Absorption. Hitze ${s.kritikalitaet}.`, s.kritikalitaet > vorher ? 'warn' : 'info')
+    for (const k of kammern) l.treffer.add(k.id)
   }
-  for (const k of kammern) {
-    if (n(k, 'uran') > 0 || n(k, 'xenon') === 0) continue
-    add(k, 'waerme', 1)
-    l.treffer.add(k.id)
-    sag(l, `${k.name}: kein frisches Uran mehr. Das verbrauchte Uran gibt 1 Wärme ab.`, 'warn')
-  }
-  for (const k of kammern) schiebe(k, '')
   let imTauscher = 0
   for (const t of alle(s, 'tauscher')) {
     if (kaputt(s, t)) continue
@@ -389,20 +385,13 @@ function verschleiss(l: Lauf): void {
     if (karte === 'abbrand') {
       let weg = 0
       if (s.mechanics.abbrand) {
-        for (const k of alle(s, 'kammer')) {
-          if (n(k, 'uran') <= 0) continue
-          add(k, 'uran', -1)
-          add(k, 'xenon', 1)
-          weg++
-          l.treffer.add(k.id)
-          if (wasser(k) > 0) {
-            const sorte = n(k, 'wasser') > 0 ? 'wasser' : n(k, 'strahl') > 0 ? 'strahl' : 'schmutz'
-            add(k, sorte, -1)
-            add(k, s.mechanics.strahlung ? 'strahldampf' : 'dampf', 1)
-          } else add(k, 'waerme', 1)
+        if (uranInKammern(s) > 0) {
+          weg = 1
+          l.abbrand += 1
+          for (const k of alle(s, 'kammer')) if (n(k, 'uran') > 0) l.treffer.add(k.id)
         }
       }
-      sag(l, weg > 0 ? 'Abbrand: Jede Kammer mit frischem Uran schiebt ein weiteres Stück nach unten.' : 'Abbrand, aber es brennt nichts.')
+      sag(l, weg > 0 ? 'Abbrand: Der Balken steigt um 1 zusätzlich.' : 'Abbrand, aber es brennt nichts.')
       continue
     }
     const t = feld(s, karte)
@@ -439,11 +428,12 @@ export function anlageLaeuft(start: GameState, art: 'echt' | 'vorschau' | 'leise
     bedarf: 0,
     verlust: 0,
     stillgelegt: false,
+    abbrand: 0,
   }
   const s = l.s
   if (mitVerschleiss) verschleiss(l)
   dampfPhase(l)
-  const geschmolzen = kern(l)
+  const geschmolzen = kern(l, l.abbrand)
   if (!geschmolzen) netzPhase(l)
   s.verschleissFrei = false
   s.exportRunde = false

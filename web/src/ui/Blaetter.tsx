@@ -37,10 +37,10 @@ export function Blatt({ titel, onZu, children, breit }: { titel: string; onZu: (
 }
 
 const LEGENDE: { chip: Chip | 'strom'; name: string; text: string }[] = [
-  { chip: 'wasser', name: 'Wasser', text: 'Ein Uran rutscht darauf und macht daraus Dampf.' },
-  { chip: 'waerme', name: 'Wärme', text: 'Muss aus der Kammer, sonst schmilzt sie.' },
-  { chip: 'uran', name: 'Uran', text: 'Rutscht in der Kammer einmal nach unten und ist dann verbraucht.' },
-  { chip: 'xenon', name: 'Verbrauchtes Uran', text: 'Liegt umgedreht. Solange kein frisches Uran mehr da ist, gibt es jede Runde 1 Wärme ab.' },
+  { chip: 'wasser', name: 'Wasser', text: 'Nimmt die Hitze der Runde auf und wird zu Dampf.' },
+  { chip: 'waerme', name: 'Wärme', text: 'So hoch steht der Balken. Zu viel davon schmilzt die Kammer.' },
+  { chip: 'uran', name: 'Uran', text: 'Im Zwischenlager tut es nichts. In der Kammer hebt es den Balken.' },
+  { chip: 'absorption', name: 'Absorption', text: 'Liegt auf dem Kontrollstab oder dem Reaktor. Auf dem Reaktor senkt jeder Chip den Balken.' },
   { chip: 'schwarz', name: 'Verschleiß', text: 'Nimmt auf jedem Feld einen Platz weg.' },
   { chip: 'dampf', name: 'Dampf', text: 'Wasser mit Wärme. Dreht die Turbine.' },
   { chip: 'strahl', name: 'Strahlendes Wasser', text: 'War in der Kammer. Im Fluss kostet es Strafe.' },
@@ -71,13 +71,13 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
       <h3>Das passiert am Rundenende</h3>
       <ol className="ablauf">
         <li>
-          <b>Verschleiß.</b> Karten ziehen, das genannte Feld bekommt einen schwarzen Chip. Abbrand schiebt in jeder Kammer ein weiteres Uran nach unten. Ist der Stapel durch, wird neu gemischt und ab dann mehr gezogen. Liegt Dampf im Entgaser, wird 1 Karte weniger gezogen und der Dampf ist verbraucht.
+          <b>Verschleiß.</b> Karten ziehen, das genannte Feld bekommt einen schwarzen Chip. Abbrand hebt den Balken um 1 zusätzlich. Ist der Stapel durch, wird neu gemischt und ab dann mehr gezogen. Liegt Dampf im Entgaser, wird 1 Karte weniger gezogen und der Dampf ist verbraucht.
         </li>
         <li>
           <b>Turbine.</b> Frischer Dampf, den du hingelegt hast, wird am Netz zu Strom, sonst zu Drehzahl, und bleibt als Abdampf liegen. Den trägst du selbst zum Kondensator oder in den Fluss.
         </li>
         <li>
-          <b>Kern.</b> In jeder Kammer rutscht 1 Uran nach unten. Ein Wasser wird zu Dampf, das Uran ist verbraucht. Ohne Wasser bleibt Wärme. Liegt nur noch verbrauchtes Uran, gibt die Kammer jede Runde 1 Wärme ab. Wärme und Wasser, die du auf den Wärmetauscher gelegt hast, werden dort zu sauberem Dampf.
+          <b>Kern.</b> Der Balken steigt um jedes Uran in der Kammer und sinkt um jeden Absorptions-Chip auf dem Reaktor, nie unter 0. Ohne Uran fällt er auf 0. Die Hitze ist der neue Balkenstand. Wasser in der Kammer wird daraus Dampf. Wärme und Wasser auf dem Wärmetauscher werden dort zu sauberem Dampf.
         </li>
         <li>
           <b>Netz.</b> Strom minus Bedarf verschiebt die Spannung. Über +5 fliegt das Werk aus dem Netz und der Generator nimmt 2 schwarze Chips. Unter −5 ist Blackout: 5 Rubel Strafe. Die Kammer lädst du selbst. Genau 0 bringt 2 Rubel extra.

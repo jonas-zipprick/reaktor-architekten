@@ -21,14 +21,14 @@ interface Props {
 }
 
 const VERTRETER: Record<Fam, Chip> = {
-  wasser: 'wasser', dampf: 'dampf', uran: 'uran', waerme: 'waerme', schwarz: 'schwarz', dreh: 'dreh', stecker: 'stecker',
+  wasser: 'wasser', dampf: 'dampf', uran: 'uran', absorption: 'absorption', waerme: 'waerme', schwarz: 'schwarz', dreh: 'dreh', stecker: 'stecker',
 }
 
 /** Welche Chips man konkret in der Hand hält, damit strahlendes Wasser auch in der Hand strahlt. */
 export function handChips(t: Tile, fam: Fam, k: number): Chip[] {
-  if (t.kind === 'fluss' || t.kind === 'lager') return Array.from({ length: k }, () => VERTRETER[fam])
+  if (t.kind === 'fluss') return Array.from({ length: k }, () => VERTRETER[fam])
   const sorten: Chip[] =
-    fam === 'wasser' ? ['strahl', 'wasser', 'schmutz'] : fam === 'dampf' ? ['strahlabdampf', 'abdampf', 'strahldampf', 'dampf'] : fam === 'uran' ? (t.kind === 'stab' ? ['uran', 'xenon'] : ['xenon', 'uran']) : [VERTRETER[fam]]
+    fam === 'wasser' ? ['strahl', 'wasser', 'schmutz'] : fam === 'dampf' ? ['strahlabdampf', 'abdampf', 'strahldampf', 'dampf'] : fam === 'uran' ? ['uran', 'xenon'] : [VERTRETER[fam]]
   const out: Chip[] = []
   for (const c of sorten) for (let i = 0; i < (t.chips[c] ?? 0) && out.length < k; i++) out.push(c)
   return out
@@ -309,6 +309,7 @@ const FARBE: Record<Fam, string> = {
   wasser: '#3d9ad4',
   dampf: '#f3eef1',
   uran: '#86c43a',
+  absorption: '#c5c7c0',
   waerme: '#e45d42',
   schwarz: '#d9cbb0',
   dreh: '#e4e6df',
@@ -336,7 +337,7 @@ export function famZwischen(s: GameState, von: string, nach: string): Fam | null
   return null
 }
 
-const FAM_FOLGE: Fam[] = ['wasser', 'dampf', 'uran', 'waerme', 'schwarz', 'dreh', 'stecker']
+const FAM_FOLGE: Fam[] = ['wasser', 'dampf', 'uran', 'absorption', 'waerme', 'schwarz', 'dreh', 'stecker']
 
 /** Jeder erlaubte Chipweg bleibt sichtbar, auch wenn Start und Ziel nicht benachbart sind. */
 function Grundnetz({ s, lage }: { s: GameState; lage: Lage }) {

@@ -33,6 +33,7 @@ export type Chip =
   | 'strahlabdampf'
   | 'uran'
   | 'xenon'
+  | 'absorption'
   | 'waerme'
   | 'schwarz'
   | 'gruen'
@@ -40,7 +41,7 @@ export type Chip =
   | 'stecker'
 
 /** Was man mit einer Hand aufnimmt. Wasserarten zählen zusammen, Dampfarten auch. */
-export type Fam = 'wasser' | 'dampf' | 'uran' | 'waerme' | 'schwarz' | 'dreh' | 'stecker'
+export type Fam = 'wasser' | 'dampf' | 'uran' | 'absorption' | 'waerme' | 'schwarz' | 'dreh' | 'stecker'
 
 export type Chips = Partial<Record<Chip, number>>
 
@@ -87,8 +88,10 @@ export interface Balance {
   minHandgriffe: number
   mindestRunden: number
   kammerUran: number
-  /** So viel Uran kippt der Kran in eine Kammer. Mehr geht nur von Hand über den Kontrollstab. */
-  volleLadung: number
+  /** Uran im Zwischenlager zu Beginn. Dort tut es nichts. */
+  lagerUran: number
+  /** Absorptions-Chips auf jedem Kontrollstab zu Beginn. */
+  stabStart: number
   kammerWasser: number
   plaetze: Record<SlotKind, number>
   syncDrehzahl: number
@@ -216,6 +219,8 @@ export interface GameState {
   verschleissFrei: boolean
   verschleissStapel: string[]
   verschleissStufe: number
+  /** Kritikalitätsbalken. Steigt um jedes Uran in der Kammer, sinkt um jeden Absorptions-Chip auf dem Reaktor. */
+  kritikalitaet: number
   kartenStapel: CardId[]
   balance: Balance
   mechanics: Mechanics

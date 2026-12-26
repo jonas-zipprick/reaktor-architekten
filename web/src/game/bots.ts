@@ -58,11 +58,11 @@ export function bewerte(s: GameState, g: Gewicht): number {
       const dreh = n(eins(lauf, 'turbine'), 'dreh')
       bestDreh = Math.max(bestDreh, 6 - Math.abs(dreh - s.balance.syncDrehzahl) * 1.2 - r * 0.8)
     }
+    v -= g.waerme * lauf.kritikalitaet * lauf.kritikalitaet * 0.2 * nutz
     for (const k of alle(lauf, 'kammer')) {
       const h = n(k, 'waerme')
       v -= g.waerme * h * h * 0.35 * nutz
       if (n(k, 'uran') > 0 && wasser(k) === 0) v -= g.waerme * 3.2 * nutz
-      v -= n(k, 'xenon') * 0.35 * nutz
     }
     v -= g.spannung * Math.abs(lauf.spannung) * nutz * 0.6
     nutz *= 0.8
@@ -96,7 +96,7 @@ function trageDampf(s: GameState, wege?: Move[]): void {
     fuehreAus(s, m)
     wege?.push(m)
   }
-  const knapp = () => alle(s, 'kammer').some((k) => n(k, 'uran') > 0 && wasser(k) < n(k, 'uran'))
+  const knapp = () => alle(s, 'kammer').some((k) => n(k, 'uran') > 0 && wasser(k) < Math.max(1, s.kritikalitaet))
   const quellen = () => [...alle(s, 'kammer'), ...alle(s, 'tauscher'), ...(trommel ? [trommel] : [])]
   if (trommel) {
     for (const quelle of [...alle(s, 'kammer'), ...alle(s, 'tauscher')]) {
@@ -151,76 +151,71 @@ function fuelleWasser(s: GameState, ziel: Tile, braucht: number, wege: Move[]): 
 }
 
 function fuelleKammer(s: GameState, kammer: Tile, wege: Move[]): void {
-  const braucht = n(kammer, 'uran') > 0 || n(kammer, 'xenon') > 0
-  fuelleWasser(s, kammer, braucht ? Math.max(1, n(kammer, 'waerme') + 1) : n(kammer, 'waerme'), wege)
+  const braucht = n(kammer, 'uran') > 0
+  fuelleWasser(s, kammer, braucht ? Math.max(1, Math.min(3, s.kritikalitaet + n(kammer, 'uran'))) : n(kammer, 'waerme'), wege)
 }
 
-function raeumeVerbrauchtes(s: GameState, wege: Move[]): void {
-  for (const k of alle(s, 'kammer')) {
-    while (s.handgriffe > 0 && n(k, 'xenon') > 0 && (n(k, 'uran') === 0 || n(k, 'uran') + n(k, 'xenon') >= s.balance.kammerUran)) {
-      let stab = alle(s, 'stab').find((t) => !kaputt(s, t) && heil(s, t) - n(t, 'uran') - n(t, 'xenon') > 0)
-      if (!stab) {
-        const voll = alle(s, 'stab').find((t) => n(t, 'xenon') > 0)
-        const lager = eins(s, 'lager')
-        if (voll && s.handgriffe > 0) {
-          const weg = legalMoves(s)
-            .filter((x) => x.fam === 'uran' && x.from === voll.id && x.to === lager.id)
-            .sort((a, b) => b.n - a.n)[0]
-          if (weg) {
-            fuehreAus(s, weg)
-            wege.push(weg)
-            stab = alle(s, 'stab').find((t) => !kaputt(s, t) && heil(s, t) - n(t, 'uran') - n(t, 'xenon') > 0)
-          }
-        }
-      }
-      if (!stab) {
-        const voll = alle(s, 'stab').find((t) => n(t, 'uran') > 0)
-        if (!voll || s.handgriffe < 2) return
-        const platz = legalMoves(s).find((x) => x.fam === 'uran' && x.from === voll.id && x.to === k.id)
-        if (!platz) return
-        fuehreAus(s, platz)
-        wege.push(platz)
+function uranZahl(s: GameState): number {
+  return alle(s, 'kammer').reduce((a, k) => a + n(k, 'uran'), 0)
+}
+
+function absZahl(s: GameState): number {
+  return alle(s, 'kammer').reduce((a, k) => a + n(k, 'absorption'), 0)
+}
+
+/** Hält den Balken in einem Bereich, aus dem noch Dampf wird und die Kammer nicht schmilzt. */
+function steuereKern(s: GameState, wege: Move[]): void {
+  const kammer = alle(s, 'kammer')[0]
+  if (!kammer) return
+  const plaetze = Math.max(1, heil(s, kammer))
+  const ziel = Math.max(1, Math.min(3, plaetze - 2))
+  while (s.handgriffe > 0 && s.kritikalitaet + uranZahl(s) - absZahl(s) > ziel + 1) {
+    const stab = alle(s, 'stab').find((t) => n(t, 'absorption') > 0 && !kaputt(s, t))
+    if (stab) {
+      const m = legalMoves(s).find((x) => x.fam === 'absorption' && x.from === stab.id && x.to === kammer.id)
+      if (m) {
+        fuehreAus(s, m)
+        wege.push(m)
         continue
       }
-      const m = legalMoves(s)
-        .filter((x) => x.fam === 'uran' && x.from === k.id && x.to === stab.id)
-        .sort((a, b) => b.n - a.n)[0]
-      if (!m) break
-      fuehreAus(s, m)
-      wege.push(m)
     }
+    const m = legalMoves(s)
+      .filter((x) => x.fam === 'uran' && x.from === kammer.id && x.to === 'lager-1')
+      .sort((a, b) => b.n - a.n)[0]
+    if (!m) break
+    fuehreAus(s, m)
+    wege.push(m)
+  }
+  while (s.handgriffe > 0 && uranZahl(s) > 0 && s.kritikalitaet + uranZahl(s) - absZahl(s) < ziel && absZahl(s) > 0) {
+    const stab = alle(s, 'stab').find((t) => !kaputt(s, t) && heil(s, t) - n(t, 'absorption') > 0)
+    if (!stab) break
+    const m = legalMoves(s).find((x) => x.fam === 'absorption' && x.from === kammer.id && x.to === stab.id)
+    if (!m) break
+    fuehreAus(s, m)
+    wege.push(m)
   }
 }
 
 function sichereKammern(s: GameState, wege: Move[]): void {
+  steuereKern(s, wege)
   for (const k of alle(s, 'kammer')) {
-    if ((n(k, 'uran') <= 0 && n(k, 'xenon') <= 0 && n(k, 'waerme') <= 0) || wasser(k) > 0) continue
+    if ((n(k, 'uran') <= 0 && n(k, 'waerme') <= 0) || wasser(k) > 0) continue
     fuelleKammer(s, k, wege)
-    if (wasser(k) > 0 || n(k, 'uran') <= 0) continue
-    const stab = alle(s, 'stab').find((t) => !kaputt(s, t))
-    if (!stab || s.handgriffe <= 0) continue
-    const m = legalMoves(s)
-      .filter((x) => x.fam === 'uran' && x.from === k.id && x.to === stab.id)
-      .sort((a, b) => b.n - a.n)[0]
-    if (!m) continue
-    fuehreAus(s, m)
-    wege.push(m)
   }
 }
 
 function ladeFrisch(s: GameState, wege: Move[]): void {
   const kammern = alle(s, 'kammer')
+  const lager = eins(s, 'lager')
   for (const k of kammern) {
     if (k !== kammern[0] && n(k, 'uran') === 0) continue
     if (n(k, 'uran') > 0 || s.handgriffe <= 0) continue
-    const stab = alle(s, 'stab').find((t) => n(t, 'uran') > 0 && !kaputt(s, t))
-    const von = stab ?? eins(s, 'lager')
     const m = legalMoves(s)
-      .filter((x) => x.fam === 'uran' && x.from === von.id && x.to === k.id)
-      .sort((a, b) => (stab ? b.n - a.n : a.n - b.n))[0]
+      .filter((x) => x.fam === 'uran' && x.from === lager.id && x.to === k.id)
+      .sort((a, b) => a.n - b.n)[0]
     if (!m) continue
-    fuehreAus(s, m)
-    wege.push(m)
+    fuehreAus(s, { ...m, n: 1 })
+    wege.push({ ...m, n: 1 })
   }
 }
 
@@ -292,6 +287,7 @@ function fahreAn(s: GameState): Move[] | null {
       fuehreAus(z, start)
       weg.push(start)
     }
+    steuereKern(z, weg)
     for (const k of alle(z, 'kammer')) if (n(k, 'uran') > 0) fuelleKammer(z, k, weg)
     fuelleTauscher(z, weg)
     if (risiko(z, 16) > 0.1) continue
@@ -308,6 +304,7 @@ function fahreAn(s: GameState): Move[] | null {
       }
       lauf.handgriffe = s.balance.handgriffe
       trageDampf(lauf)
+      steuereKern(lauf, [])
       for (const k of alle(lauf, 'kammer')) if (n(k, 'uran') > 0) fuelleKammer(lauf, k, [])
       fuelleTauscher(lauf, [])
     }
@@ -431,15 +428,15 @@ export function botZug(s: GameState, art: BotArt): GameState {
   z = versucheKarte(z, art)
   if (z.phase !== 'spiel') return z
   trageDampf(z)
-  raeumeVerbrauchtes(z, [])
   ladeFrisch(z, [])
-  for (const k of alle(z, 'kammer')) if (n(k, 'uran') > 0 || n(k, 'xenon') > 0 || n(k, 'waerme') > 0) fuelleKammer(z, k, [])
+  steuereKern(z, [])
+  for (const k of alle(z, 'kammer')) if (n(k, 'uran') > 0 || n(k, 'waerme') > 0) fuelleKammer(z, k, [])
   sichereKammern(z, [])
   for (const m of plane(z, art)) z = wendeAn(z, m)
   trageDampf(z)
-  raeumeVerbrauchtes(z, [])
   ladeFrisch(z, [])
-  for (const k of alle(z, 'kammer')) if (n(k, 'uran') > 0 || n(k, 'xenon') > 0 || n(k, 'waerme') > 0) fuelleKammer(z, k, [])
+  steuereKern(z, [])
+  for (const k of alle(z, 'kammer')) if (n(k, 'uran') > 0 || n(k, 'waerme') > 0) fuelleKammer(z, k, [])
   fuelleTauscher(z, [])
   raeumeNebenfelder(z)
   trageDampf(z)

@@ -94,7 +94,7 @@ export const CARD_INFO: Record<CardId, CardInfo> = {
   },
   trockeneis: {
     name: 'Trockeneis aus Murmansk',
-    text: 'Eine Kammer verliert alle Wärme. Der Lieferschein lautet auf Speiseeis.',
+    text: 'Der Balken fällt auf 0, die Wärme ist weg. Der Lieferschein lautet auf Speiseeis.',
     amt: 'Fischereiflotte Nord',
     stempel: 'EILIG',
     ziel: ['kammer'],

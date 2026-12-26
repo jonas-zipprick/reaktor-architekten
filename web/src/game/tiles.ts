@@ -19,14 +19,14 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
     zone: 'wasser',
   },
   lager: {
-    name: 'Uranlager',
-    regel: 'Gibt immer Uran. In eine Kammer kippt der Kran nur die volle Ladung, auf den Kontrollstab legt er einzelne Stücke.',
+    name: 'Zwischenlager',
+    regel: 'Hier liegt das Uran und tut nichts. Trag es in die Kammer, und trag es zurück, wenn der Balken zu hoch steht.',
     schwarz: 'Rostet nicht. Fragen Sie nicht, warum.',
     zone: 'kern',
   },
   kammer: {
     name: 'Kammer',
-    regel: 'Je Runde rutscht 1 frisches Uran nach unten auf 1 Wasser. Das Wasser wird strahlender Dampf, das Uran liegt umgedreht. Liegt nur noch verbrauchtes Uran, gibt die Kammer jede Runde 1 Wärme ab. Dampf und verbrauchtes Uran trägst du selbst fort.',
+    regel: 'Jedes Uran hebt am Rundenende den Balken um 1, jeder Absorptions-Chip auf dem Reaktor senkt ihn um 1. Die Hitze ist der neue Balkenstand. Wasser macht daraus Dampf. Ohne Uran fällt der Balken auf 0.',
     schwarz: 'Schwarze Chips bleiben liegen. Niemand geht in die Kammer. Ist kein Wärmeplatz mehr frei, schmilzt der Kern.',
     zone: 'kern',
   },
@@ -56,9 +56,9 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   stab: {
     name: 'Kontrollstab',
-    regel: 'Frisches Uran liegt hier still. Verbrauchtes Uran kommt aus der Kammer hierher, geht nicht wieder hinein und wandert von hier zurück ins Lager.',
-    schwarz: 'Je schwarzer Chip passt 1 Uran weniger zurück. Ist alles schwarz, klemmen die Stäbe.',
-    ohne: 'Uran kommt nur als volle Ladung und nicht wieder heraus. Verbrauchtes Uran bleibt in der Kammer.',
+    regel: 'Nimmt kein Uran. Liefert Absorptions-Chips. Die darfst du jederzeit auf den Reaktor legen und wieder zurücknehmen.',
+    schwarz: 'Je schwarzer Chip passt 1 Absorptions-Chip weniger zurück. Ist alles schwarz, klemmen die Stäbe.',
+    ohne: 'Ohne Kontrollstab gibt es keine Absorption. Zu viel Uran lässt den Balken steigen, bis die Kammer schmilzt.',
     zone: 'kern',
   },
   kondensator: {

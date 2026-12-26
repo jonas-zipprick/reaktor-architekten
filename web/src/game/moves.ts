@@ -51,16 +51,17 @@ export function griffe(s: GameState, t: Tile): Griff[] {
       push('schwarz', n(t, 'schwarz'))
       break
     case 'lager':
-      push('uran', 99)
+      push('uran', n(t, 'uran'))
       break
     case 'kammer':
       push('dampf', dampf(t))
       push('waerme', n(t, 'waerme'))
       push('uran', uranAuf(t))
+      push('absorption', n(t, 'absorption'))
       push('wasser', wasser(t))
       break
     case 'stab':
-      push('uran', uranAuf(t))
+      push('absorption', n(t, 'absorption'))
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
     case 'kondensator':
@@ -149,36 +150,43 @@ export function flussDreck(s: GameState): number {
 }
 
 function uranNach(s: GameState, from: Tile, to: Tile): Pruefung {
+  if (from.kind !== 'lager' && from.kind !== 'kammer') return nein('Uran liegt im Zwischenlager oder in der Kammer.')
   if (to.kind === 'kammer') {
-    if (from.kind === 'kammer') return nein('Von Kammer zu Kammer führt kein Weg, nur über den Kontrollstab.')
+    if (from.kind !== 'lager') return nein('Von Kammer zu Kammer führt kein Weg.')
     const frei = s.balance.kammerUran - uranAuf(to)
     if (frei <= 0) return nein(`${to.name} fasst nur ${s.balance.kammerUran} Uran.`)
-    if (from.kind === 'stab' && n(from, 'uran') <= 0) return nein('Verbrauchtes Uran geht nicht zurück in die Kammer.')
-    if (from.kind === 'lager') {
-      const ladung = s.balance.volleLadung - uranAuf(to)
-      if (ladung <= 0) return nein(`Der Kran füllt nur bis ${s.balance.volleLadung}. Mehr geht über den Kontrollstab.`)
-      return { max: ladung, grund: '', hinweis: ladung > 1 ? `Der Kran kippt die volle Ladung: ${ladung} Uran auf einmal.` : undefined }
-    }
-    if (kaputt(s, from)) return nein('Der Kontrollstab klemmt. Erst einen schwarzen Chip entfernen.')
-    return { max: Math.min(frei, n(from, 'uran')), grund: '' }
-  }
-  if (to.kind === 'stab') {
-    if (kaputt(s, to)) return nein(`${to.name} klemmt. Erst einen schwarzen Chip entfernen.`)
-    const frei = heil(s, to) - uranAuf(to)
-    if (frei <= 0) return nein(`${to.name} ist voll.`)
+    if (n(from, 'uran') <= 0) return nein('Im Zwischenlager liegt kein Uran.')
     return { max: frei, grund: '' }
   }
   if (to.kind === 'lager') {
-    if (from.kind === 'stab') return { max: 99, grund: '' }
-    return nein(alle(s, 'stab').length > 0 ? 'Heißes Uran nimmt das Lager nicht. Es kommt nur auf den Kontrollstab heraus.' : 'Ohne Kontrollstab kommt Uran nicht mehr heraus.')
+    if (from.kind !== 'kammer') return nein('Uran kommt nur aus der Kammer zurück ins Zwischenlager.')
+    return { max: 99, grund: '' }
   }
   if (to.kind === 'notaus') {
     if (from.kind !== 'kammer') return nein('Die Notabschaltung will Uran aus einer laufenden Kammer.')
     if (kaputt(s, to)) return nein('Die Notabschaltung ist kaputt.')
     return { max: 1, grund: '', hinweis: 'Alle Kammern werden leer. Das Feld nimmt 1 schwarzen Chip.' }
   }
+  if (to.kind === 'stab') return nein('Der Kontrollstab nimmt kein Uran. Er liefert Absorptions-Chips.')
   if (to.kind === 'fluss') return nein('Nein. Nicht einmal hier.')
-  return nein(from.kind === 'kammer' ? 'Uran kommt nur auf den Kontrollstab heraus.' : 'Uran gehört in eine Kammer oder auf den Kontrollstab.')
+  return nein('Uran gehört in die Kammer oder zurück ins Zwischenlager.')
+}
+
+function absorptionNach(s: GameState, from: Tile, to: Tile): Pruefung {
+  if (from.kind !== 'stab' && from.kind !== 'kammer') return nein('Absorption liegt auf dem Kontrollstab oder auf dem Reaktor.')
+  if (to.kind === 'kammer') {
+    if (from.kind !== 'stab') return nein('Von Kammer zu Kammer führt kein Weg.')
+    if (kaputt(s, from)) return nein('Der Kontrollstab klemmt. Erst einen schwarzen Chip entfernen.')
+    return { max: 99, grund: '' }
+  }
+  if (to.kind === 'stab') {
+    if (from.kind !== 'kammer') return nein('Absorption geht nur zwischen Kontrollstab und Reaktor.')
+    if (kaputt(s, to)) return nein(`${to.name} klemmt. Erst einen schwarzen Chip entfernen.`)
+    const frei = heil(s, to) - n(to, 'absorption')
+    if (frei <= 0) return nein(`${to.name} ist voll.`)
+    return { max: frei, grund: '' }
+  }
+  return nein('Absorptions-Chips gehören auf den Kontrollstab oder auf den Reaktor.')
 }
 
 function strahlt(from: Tile): boolean {
@@ -246,6 +254,8 @@ export function pruefe(s: GameState, fam: Fam, fromId: string, toId: string): Pr
       return wasserNach(s, from, to)
     case 'uran':
       return uranNach(s, from, to)
+    case 'absorption':
+      return absorptionNach(s, from, to)
     case 'dampf':
       return dampfNach(s, from, to)
     case 'schwarz':
@@ -369,10 +379,6 @@ export function giesse(s: GameState, from: Tile, to: Tile, k: number): { stein: 
   return { stein, gruen }
 }
 
-function nachwaerme(s: GameState, kammer: Tile): void {
-  if (s.mechanics.nachwaerme && uranAuf(kammer) === 0) add(kammer, 'waerme', s.balance.nachwaerme)
-}
-
 /** Führt den Zug direkt auf s aus. Vorher prüfen. */
 export function fuehreAus(s: GameState, m: Move): string {
   const from = feld(s, m.from) as Tile
@@ -393,32 +399,20 @@ export function fuehreAus(s: GameState, m: Move): string {
     case 'uran': {
       if (to.kind === 'notaus') {
         for (const k of alle(s, 'kammer')) {
-          if (uranAuf(k) > 0) {
-            k.chips.uran = 0
-            k.chips.xenon = 0
-            nachwaerme(s, k)
-          }
+          k.chips.uran = 0
+          k.chips.xenon = 0
         }
         add(to, 'schwarz', 1)
         return 'Notabschaltung. Alle Kammern sind leer.'
       }
-      for (let i = 0; i < m.n; i++) {
-        const sorte = from.kind !== 'lager' && n(from, 'xenon') > 0 && (to.kind === 'lager' || n(from, 'uran') === 0 || from.kind === 'kammer') ? 'xenon' : 'uran'
-        if (from.kind === 'lager') {
-          if (to.kind !== 'lager') add(to, 'uran', 1)
-        } else {
-          const nimm = from.kind === 'stab' && to.kind === 'kammer' ? 'uran' : sorte
-          if (n(from, nimm) <= 0) break
-          add(from, nimm, -1)
-          if (to.kind !== 'lager') add(to, nimm, 1)
-        }
-      }
-      if (to.kind === 'kammer' && n(to, 'uran') > s.balance.volleLadung) {
-        s.kette.push(`Runde ${s.runde}: ${spieler.name} schiebt das ${n(to, 'uran')}. Uran in ${to.name === 'Kammer' ? 'die Kammer' : to.name}.`)
-      }
-      if (from.kind === 'kammer') nachwaerme(s, from)
+      add(from, 'uran', -m.n)
+      add(to, 'uran', m.n)
       return `${m.n} Uran: ${from.name} → ${to.name}.`
     }
+    case 'absorption':
+      add(from, 'absorption', -m.n)
+      add(to, 'absorption', m.n)
+      return `${m.n} Absorption: ${from.name} → ${to.name}.`
     case 'dampf': {
       let gruen = 0
       for (let i = 0; i < m.n; i++) {
@@ -508,7 +502,6 @@ export function begrenze(s: GameState, m: Move): number {
   if (!griff) return 0
   const p = pruefe(s, m.fam, m.from, m.to)
   if (p.max <= 0) return 0
-  if (m.fam === 'uran' && from.kind === 'lager' && feld(s, m.to)?.kind === 'kammer') return p.max
   return Math.min(m.n, griff.max, p.max)
 }
 
@@ -536,10 +529,6 @@ export function legalMoves(s: GameState): Move[] {
         if (to === from) continue
         const p = pruefe(s, g.fam, from.id, to.id)
         if (p.max <= 0) continue
-        if (from.kind === 'lager' && to.kind === 'kammer') {
-          out.push({ fam: g.fam, from: from.id, to: to.id, n: p.max })
-          continue
-        }
         const top = Math.min(g.max, p.max)
         for (let k = 1; k <= top; k++) out.push({ fam: g.fam, from: from.id, to: to.id, n: k })
       }

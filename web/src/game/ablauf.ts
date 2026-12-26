@@ -7,7 +7,7 @@ import { anlageLaeuft, mischeVerschleiss, zieheBedarf } from './round.ts'
 import { EXTRAS, TILE_INFO } from './tiles.ts'
 import type { Balance, CardId, GameState, Mechanics, Player, Result, Step, Tile, TileKind } from './types.ts'
 
-export const VERSION = 6
+export const VERSION = 7
 
 export type Szenario = 'lehre' | 'zufall'
 
@@ -40,7 +40,8 @@ function neuesFeld(s: { balance: Balance }, kind: TileKind, id: string): Tile {
   const t: Tile = { id, kind, chips: {}, name: TILE_INFO[kind].name }
   if (kind === 'becken') t.chips.wasser = s.balance.plaetze.becken
   if (kind === 'kondensator') t.chips.wasser = Math.min(s.balance.plaetze.kondensator, 4)
-  if (kind === 'stab') t.chips.uran = s.balance.plaetze.stab
+  if (kind === 'stab') t.chips.absorption = Math.min(s.balance.stabStart, s.balance.plaetze.stab)
+  if (kind === 'lager') t.chips.uran = s.balance.lagerUran
   if (kind === 'fluss') t.chips.schwarz = s.balance.flussStart
   if (kind === 'generator') t.chips.stecker = 1
   return t
@@ -105,6 +106,7 @@ export function neuePartie(start: Start): GameState {
     verschleissFrei: false,
     verschleissStapel: [],
     verschleissStufe: 1,
+    kritikalitaet: 0,
     kartenStapel: [],
     balance,
     mechanics,
@@ -346,7 +348,10 @@ export function spieleKarte(s: GameState, index: number, zielId?: string, leise 
       next.ueberstunden = true
       break
     case 'trockeneis':
-      if (ziel) ziel.chips.waerme = 0
+      if (ziel) {
+        ziel.chips.waerme = 0
+        next.kritikalitaet = 0
+      }
       break
     case 'moskau':
       text = synchronisiere(next, 0)

@@ -87,6 +87,7 @@ export function alsPartie(x: unknown): GameState | null {
   if (!s.players.every((p) => p && typeof p.name === 'string' && typeof p.rubel === 'number' && Array.isArray(p.hand))) return null
   if (!s.players[s.aktiv] || !['spiel', 'uebergabe', 'ende'].includes(s.phase)) return null
   if (!s.stats || !Array.isArray(s.stats.schichtBuch) || !Array.isArray(s.bedarf) || !Array.isArray(s.verschleissStapel)) return null
+  if (typeof s.kritikalitaet !== 'number' || !Number.isFinite(s.kritikalitaet)) return null
   if (s.phase === 'ende' && !s.ende) return null
   return {
     ...s,

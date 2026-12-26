@@ -7,7 +7,8 @@ export const DEFAULT_BALANCE: Balance = {
   minHandgriffe: 5,
   mindestRunden: 1,
   kammerUran: 6,
-  volleLadung: 4,
+  lagerUran: 3,
+  stabStart: 2,
   kammerWasser: 6,
   plaetze: {
     kammer: 6,

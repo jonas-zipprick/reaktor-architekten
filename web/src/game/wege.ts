@@ -19,9 +19,9 @@ export function familienVon(kind: TileKind): Fam[] {
     case 'lager':
       return ['uran']
     case 'kammer':
-      return ['wasser', 'dampf', 'uran', 'waerme']
+      return ['wasser', 'dampf', 'uran', 'absorption', 'waerme']
     case 'stab':
-      return ['uran', 'schwarz']
+      return ['absorption', 'schwarz']
     case 'kondensator':
     case 'becken':
       return ['wasser', 'schwarz']
@@ -56,13 +56,15 @@ export function familienVon(kind: TileKind): Fam[] {
  * Füllstand, leere Quelle und ein klemmendes Feld ändern daran nichts:
  * die Leitung gehört zur Anlage, nicht zum gerade möglichen Zug.
  */
-export function darfWeg(s: GameState, fam: Fam, from: Tile, to: Tile): boolean {
+export function darfWeg(_s: GameState, fam: Fam, from: Tile, to: Tile): boolean {
   if (from.id === to.id) return false
   switch (fam) {
     case 'wasser':
       return WASSER.includes(from.kind) && WASSER.includes(to.kind)
     case 'uran':
-      return uranWeg(s, from, to)
+      return uranWeg(from, to)
+    case 'absorption':
+      return absorptionWeg(from, to)
     case 'dampf':
       return DAMPF_QUELLE.includes(from.kind) && DAMPF_ZIEL.includes(to.kind)
     case 'waerme':
@@ -82,16 +84,14 @@ export function darfWeg(s: GameState, fam: Fam, from: Tile, to: Tile): boolean {
   }
 }
 
-function uranWeg(s: GameState, from: Tile, to: Tile): boolean {
-  if (from.kind !== 'lager' && from.kind !== 'stab' && from.kind !== 'kammer') return false
-  if (to.kind === 'kammer') return from.kind !== 'kammer'
-  if (to.kind === 'stab') return from.kind === 'lager' || from.kind === 'kammer' || from.kind === 'stab'
-  if (to.kind === 'lager') {
-    if (from.kind === 'stab') return true
-    if (from.kind === 'kammer') return !s.tiles.some((t) => t.kind === 'stab')
-    return false
-  }
-  return to.kind === 'notaus' && from.kind === 'kammer'
+function uranWeg(from: Tile, to: Tile): boolean {
+  if (from.kind === 'lager' && to.kind === 'kammer') return true
+  if (from.kind === 'kammer' && (to.kind === 'lager' || to.kind === 'notaus')) return true
+  return false
+}
+
+function absorptionWeg(from: Tile, to: Tile): boolean {
+  return (from.kind === 'stab' && to.kind === 'kammer') || (from.kind === 'kammer' && to.kind === 'stab')
 }
 
 /** Jeder Weg, den ein Klick heute als Leitung zeigen würde, unabhängig vom Füllstand. */

@@ -33,6 +33,22 @@ export const abdampf = (t: Tile): number => n(t, 'abdampf') + n(t, 'strahlabdamp
 export const dampf = (t: Tile): number => frisch(t) + abdampf(t)
 export const uranAuf = (t: Tile): number => n(t, 'uran') + n(t, 'xenon')
 
+export const absorptionAuf = (t: Tile): number => n(t, 'absorption')
+
+export function uranInKammern(s: GameState): number {
+  return alle(s, 'kammer').reduce((a, k) => a + uranAuf(k), 0)
+}
+
+export function absorptionImReaktor(s: GameState): number {
+  return alle(s, 'kammer').reduce((a, k) => a + absorptionAuf(k), 0)
+}
+
+/** Nächster Balkenstand, bevor die Hitze daraus wird. */
+export function naechsteKritikalitaet(s: GameState, extra = 0): number {
+  if (uranInKammern(s) <= 0) return 0
+  return Math.max(0, s.kritikalitaet + uranInKammern(s) - absorptionImReaktor(s) + extra)
+}
+
 export function plaetze(s: GameState, t: Tile): number {
   return istSlot(t.kind) ? Math.max(0, s.balance.plaetze[t.kind]) : 0
 }
