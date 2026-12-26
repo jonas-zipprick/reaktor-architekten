@@ -352,10 +352,12 @@ function verschleiss(l: Lauf): void {
   for (const e of alle(s, 'entgaser')) {
     const d = dampf(e)
     if (d > 0) {
+      const sorte: 'dampf' | 'strahldampf' | 'abdampf' | 'strahlabdampf' = n(e, 'dampf') > 0 ? 'dampf' : n(e, 'strahldampf') > 0 ? 'strahldampf' : n(e, 'abdampf') > 0 ? 'abdampf' : 'strahlabdampf'
+      add(e, sorte, -1)
       if (zahl > 0) {
         zahl -= 1
-        sag(l, `${e.name}: eine Verschleißkarte gespart.`, 'gut')
-      }
+        sag(l, `${e.name}: eine Verschleißkarte gespart. Der Dampf ist verbraucht.`, 'gut')
+      } else sag(l, `${e.name}: Der Dampf ist verbraucht.`)
     }
   }
   if (s.verschleissFrei) {

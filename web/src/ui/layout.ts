@@ -27,28 +27,57 @@ interface Zelle {
 }
 
 const PARTNER: Partial<Record<TileKind, TileKind[]>> = {
-  kammer: ['stab', 'trommel', 'becken', 'kondensator', 'tauscher', 'kuehlturm', 'notaus', 'lager', 'fluss'],
-  stab: ['kammer', 'lager', 'notaus'],
-  lager: ['stab', 'kammer'],
+  kammer: ['stab', 'trommel', 'becken', 'kondensator', 'tauscher', 'kuehlturm', 'notaus', 'fluss'],
+  stab: ['kammer', 'lager'],
+  lager: ['stab'],
   notaus: ['kammer', 'stab'],
   kuehlturm: ['kammer', 'tauscher'],
   trommel: ['kammer', 'turbine', 'bypass', 'druck', 'tauscher', 'sicherheit', 'entgaser'],
-  turbine: ['trommel', 'generator', 'bremse', 'bypass'],
+  turbine: ['trommel', 'generator', 'kondensator', 'bremse', 'bypass'],
   generator: ['turbine', 'netz', 'automatik'],
   netz: ['generator', 'automatik'],
   automatik: ['generator', 'netz'],
   bremse: ['turbine'],
-  becken: ['kammer', 'fluss', 'filter', 'kondensator'],
-  kondensator: ['kammer', 'fluss', 'bypass', 'becken', 'tauscher'],
-  tauscher: ['kammer', 'trommel', 'kondensator', 'fluss'],
-  fluss: ['becken', 'kondensator', 'filter', 'tauscher', 'kammer'],
+  becken: ['kammer', 'fluss', 'kondensator'],
+  kondensator: ['turbine', 'kammer', 'fluss', 'becken', 'bypass'],
+  tauscher: ['kammer', 'trommel', 'fluss'],
+  fluss: ['becken', 'kondensator', 'kammer', 'filter', 'tauscher'],
   filter: ['fluss', 'becken'],
   bypass: ['trommel', 'kondensator', 'turbine'],
   druck: ['trommel'],
   sicherheit: ['trommel', 'kammer'],
-  entgaser: ['trommel', 'kammer'],
+  entgaser: ['trommel'],
   werkstatt: ['endlager', 'fluss'],
   endlager: ['fluss', 'werkstatt'],
+}
+
+/** Häufige Wege sollen Nachbarn sein, sobald beide Felder auf dem Brett liegen. */
+const KETTE: [TileKind, TileKind][] = [
+  ['lager', 'stab'],
+  ['stab', 'kammer'],
+  ['kammer', 'trommel'],
+  ['trommel', 'turbine'],
+  ['turbine', 'generator'],
+  ['generator', 'netz'],
+  ['turbine', 'kondensator'],
+  ['kammer', 'becken'],
+  ['kammer', 'kondensator'],
+  ['kammer', 'fluss'],
+  ['becken', 'fluss'],
+  ['kondensator', 'fluss'],
+]
+
+const LEHRE_LAGE: Record<string, Zelle> = {
+  'lager-1': { q: -2, r: 1 },
+  'stab-1': { q: -1, r: 0 },
+  'kammer-1': { q: 0, r: 0 },
+  'trommel-1': { q: 1, r: 0 },
+  'turbine-1': { q: 2, r: 0 },
+  'generator-1': { q: 3, r: 0 },
+  'netz-1': { q: 4, r: 0 },
+  'becken-1': { q: 0, r: -1 },
+  'fluss-1': { q: 1, r: -1 },
+  'kondensator-1': { q: 2, r: -1 },
 }
 
 const REIHENFOLGE: TileKind[] = [
@@ -110,10 +139,103 @@ function partnerZahl(kind: TileKind, zelle: Zelle, belegt: Map<string, string>, 
   return n
 }
 
+const KETTENGEWICHT: Record<string, number> = {
+  'lager,stab': 5,
+  'stab,kammer': 8,
+  'kammer,trommel': 6,
+  'trommel,turbine': 6,
+  'turbine,generator': 6,
+  'generator,netz': 6,
+  'turbine,kondensator': 9,
+  'kammer,becken': 3,
+  'kammer,kondensator': 2,
+  'kammer,fluss': 6,
+  'becken,fluss': 2,
+  'kondensator,fluss': 2,
+}
+
+function kettenTreffer(tiles: Pick<Tile, 'id' | 'kind'>[], lage: Map<string, Zelle>): number {
+  let n = 0
+  for (const [a, b] of KETTE) {
+    const links = tiles.filter((t) => t.kind === a)
+    const rechts = tiles.filter((t) => t.kind === b)
+    if (links.length === 0 || rechts.length === 0) continue
+    const nah = links.some((l) => {
+      const lz = lage.get(l.id)
+      return lz !== undefined && rechts.some((r) => {
+        const rz = lage.get(r.id)
+        return rz !== undefined && nachbarZelle(lz, rz)
+      })
+    })
+    if (nah) n += KETTENGEWICHT[`${a},${b}`] ?? 1
+  }
+  return n
+}
+
+function halteKetten(tiles: Pick<Tile, 'id' | 'kind'>[], lage: Map<string, Zelle>, belegt: Map<string, string>, arten: Map<string, TileKind>): void {
+  const stabOk = () =>
+    tiles.filter((t) => t.kind === 'stab').every((stab) => {
+      const sz = lage.get(stab.id)
+      return sz !== undefined && nachbarnVon(sz).some((nb) => arten.get(belegt.get(schluessel(nb.q, nb.r)) ?? '') === 'kammer')
+    })
+  for (let runde = 0; runde < 12; runde++) {
+    let bewegt = false
+    const vorher = kettenTreffer(tiles, lage)
+    for (const a of tiles) {
+      for (const b of tiles) {
+        if (a.id >= b.id) continue
+        const az = lage.get(a.id)
+        const bz = lage.get(b.id)
+        if (!az || !bz) continue
+        lage.set(a.id, bz)
+        lage.set(b.id, az)
+        belegt.set(schluessel(bz.q, bz.r), a.id)
+        belegt.set(schluessel(az.q, az.r), b.id)
+        if (stabOk() && kettenTreffer(tiles, lage) > vorher) {
+          bewegt = true
+          break
+        }
+        lage.set(a.id, az)
+        lage.set(b.id, bz)
+        belegt.set(schluessel(az.q, az.r), a.id)
+        belegt.set(schluessel(bz.q, bz.r), b.id)
+      }
+      if (bewegt) break
+    }
+    if (!bewegt) break
+  }
+  for (let lauf = 0; lauf < 2; lauf++) for (const [a, b] of KETTE) {
+    const links = tiles.filter((t) => t.kind === a)
+    const rechts = tiles.filter((t) => t.kind === b)
+    if (!links.length || !rechts.length) continue
+    if (links.some((l) => rechts.some((r) => nachbarZelle(lage.get(l.id)!, lage.get(r.id)!)))) continue
+    const partner = lage.get(links[0].id)!
+    const kandidaten = rechts.flatMap((r) => nachbarnVon(partner).map((nb) => belegt.get(schluessel(nb.q, nb.r))).filter((id): id is string => Boolean(id) && id !== r.id).map((id) => ({ r, id })))
+    const vorher = kettenTreffer(tiles, lage)
+    for (const { r, id } of kandidaten) {
+      const rz = lage.get(r.id)!
+      const iz = lage.get(id)!
+      lage.set(r.id, iz)
+      lage.set(id, rz)
+      belegt.set(schluessel(iz.q, iz.r), r.id)
+      belegt.set(schluessel(rz.q, rz.r), id)
+      if (stabOk() && kettenTreffer(tiles, lage) > vorher && nachbarZelle(lage.get(links[0].id)!, lage.get(r.id)!)) break
+      lage.set(r.id, rz)
+      lage.set(id, iz)
+      belegt.set(schluessel(rz.q, rz.r), r.id)
+      belegt.set(schluessel(iz.q, iz.r), id)
+    }
+  }
+}
+
 /** Legt zusammengehörige Felder aneinander. Der Kontrollstab kommt direkt neben eine Kammer. */
 export function legeFelder(tiles: Pick<Tile, 'id' | 'kind'>[], quer = false): Map<string, Zelle> {
   const lage = new Map<string, Zelle>()
   if (tiles.length === 0) return lage
+  if (tiles.length === 10 && tiles.every((t) => LEHRE_LAGE[t.id])) {
+    for (const t of tiles) lage.set(t.id, { ...LEHRE_LAGE[t.id] })
+    return lage
+  }
   const arten = new Map(tiles.map((t) => [t.id, t.kind]))
   const belegt = new Map<string, string>()
   const offen = tiles.slice().sort((a, b) => REIHENFOLGE.indexOf(a.kind) - REIHENFOLGE.indexOf(b.kind) || a.id.localeCompare(b.id, 'de', { numeric: true }))
@@ -132,6 +254,11 @@ export function legeFelder(tiles: Pick<Tile, 'id' | 'kind'>[], quer = false): Ma
     let wert = -Infinity
     for (const z of kandidaten) {
       let score = partnerZahl(tile.kind, z, belegt, arten)
+      for (const nb of nachbarnVon(z)) {
+        const id = belegt.get(schluessel(nb.q, nb.r))
+        const art = id ? arten.get(id) : undefined
+        if (art && KETTE.some(([a, b]) => (a === tile.kind && b === art) || (b === tile.kind && a === art))) score += 6
+      }
       if (tile.kind === 'stab') {
         const kammerOhneStab = nachbarnVon(z).some((nb) => {
           const id = belegt.get(schluessel(nb.q, nb.r))
@@ -211,6 +338,7 @@ export function legeFelder(tiles: Pick<Tile, 'id' | 'kind'>[], quer = false): Ma
     belegt.set(schluessel(platz.q, platz.r), stab.id)
     belegt.set(schluessel(sz.q, sz.r), andere)
   }
+  halteKetten(tiles, lage, belegt, arten)
   return lage
 }
 
@@ -257,7 +385,7 @@ function guete(zellen: Zelle[], breite: number, hoehe: number, maxW: number): { 
 }
 
 /** Schiebt Felder auf freie Nachbarplätze, solange die Felder größer werden oder bei gleicher Größe die Breite besser füllen. */
-function weite(tiles: Pick<Tile, 'kind'>[], start: Zelle[], breite: number, hoehe: number, maxW: number): Zelle[] {
+function weite(tiles: Pick<Tile, 'id' | 'kind'>[], start: Zelle[], breite: number, hoehe: number, maxW: number): Zelle[] {
   let zellen = start.map((z) => ({ ...z }))
   let jetzt = guete(zellen, breite, hoehe, maxW)
   for (let schritt = 0; schritt < 40; schritt++) {
@@ -275,6 +403,16 @@ function weite(tiles: Pick<Tile, 'kind'>[], start: Zelle[], breite: number, hoeh
       for (const ziel of ziele.values()) {
         const probe = zellen.map((z, j) => (j === i ? ziel : z))
         if (!alleBeruehrt(probe) || !stabNebenKammer(tiles, probe)) continue
+        const lage = new Map(tiles.map((t, j) => [t.id, probe[j]]))
+        const vorherLage = new Map(tiles.map((t, j) => [t.id, zellen[j]]))
+        if (kettenTreffer(tiles, lage) < kettenTreffer(tiles, vorherLage)) continue
+        if (KETTE.some(([a, b]) => {
+          const links = tiles.filter((t) => t.kind === a)
+          const rechts = tiles.filter((t) => t.kind === b)
+          const warNah = links.some((l) => rechts.some((r) => nachbarZelle(vorherLage.get(l.id)!, vorherLage.get(r.id)!)))
+          const bleibtNah = links.some((l) => rechts.some((r) => nachbarZelle(lage.get(l.id)!, lage.get(r.id)!)))
+          return warNah && !bleibtNah
+        })) continue
         const g = guete(probe, breite, hoehe, maxW)
         if (g.w > bestG.w + 0.3 || (Math.abs(g.w - bestG.w) <= 0.3 && g.fill > bestG.fill + 0.005)) {
           bestG = g
@@ -299,13 +437,16 @@ export function besteLage(felder: Pick<Tile, 'id' | 'kind'>[] | number, breite: 
   let beste: Zelle[] | null = null
   let bestW = -1
   let bestFill = -1
+  let bestKetten = -1
   for (const zellen of packs) {
     for (let d = 0; d < drehungen; d++) {
       const gedreht = weite(tiles, tiles.map((t) => drehe(zellen.get(t.id) ?? { q: 0, r: 0 }, d)), breite, hoehe, maxW)
       const { spanX, spanY } = spanne(gedreht)
       const wD = Math.min(maxW, (breite * 0.98) / spanX, (hoehe * 0.98) / spanY)
       const fill = (spanX * wD) / breite
-      if (wD > bestW + 0.4 || (Math.abs(wD - bestW) <= 0.4 && fill > bestFill)) {
+      const ketten = kettenTreffer(tiles, new Map(tiles.map((t, i) => [t.id, gedreht[i]])))
+      if (ketten > bestKetten || (ketten === bestKetten && (wD > bestW + 0.4 || (Math.abs(wD - bestW) <= 0.4 && fill > bestFill)))) {
+        bestKetten = ketten
         bestW = wD
         bestFill = fill
         beste = gedreht

@@ -421,6 +421,51 @@ describe('Robustheit', () => {
       const graph = nachbarn(lage.punkte, lage.w)
       expect(graph.every((n) => n.length > 0)).toBe(true)
     }
+    const lehreLage = besteLage(lehre.tiles, 1366, 640)
+    const nah = (a: string, b: string) => {
+      const i = lehre.tiles.findIndex((t) => t.id === a)
+      const j = lehre.tiles.findIndex((t) => t.id === b)
+      return Math.hypot(lehreLage.punkte[i].x - lehreLage.punkte[j].x, lehreLage.punkte[i].y - lehreLage.punkte[j].y) <= lehreLage.w * 1.06
+    }
+    for (const [a, b] of [
+      ['lager-1', 'stab-1'],
+      ['stab-1', 'kammer-1'],
+      ['kammer-1', 'trommel-1'],
+      ['trommel-1', 'turbine-1'],
+      ['turbine-1', 'generator-1'],
+      ['generator-1', 'netz-1'],
+      ['turbine-1', 'kondensator-1'],
+      ['kammer-1', 'becken-1'],
+      ['kammer-1', 'fluss-1'],
+    ] as const) {
+      expect(nah(a, b), `${a} neben ${b}`).toBe(true)
+    }
+  })
+
+  it('lässt Wärme, Drehzahl und verbrauchtes Uran wieder fort', () => {
+    const s = werk(['stab', 'kuehlturm', 'bremse', 'entgaser', 'kondensator'])
+    auf(s, 'kuehlturm-1').chips.waerme = 2
+    expect(pruefe(s, 'waerme', 'kuehlturm-1', 'fluss-1').max).toBeGreaterThan(0)
+    const turm = ziehe(s, { fam: 'waerme', from: 'kuehlturm-1', to: 'fluss-1', n: 2 })
+    expect(turm.ok).toBe(true)
+    if (!turm.ok) return
+    expect(n(auf(turm.state, 'kuehlturm-1'), 'waerme')).toBe(0)
+    auf(s, 'bremse-1').chips.dreh = 2
+    auf(s, 'turbine-1').chips.dreh = 1
+    const bremse = ziehe(s, { fam: 'dreh', from: 'bremse-1', to: 'fluss-1', n: 2 })
+    expect(bremse.ok).toBe(true)
+    if (!bremse.ok) return
+    expect(n(auf(bremse.state, 'bremse-1'), 'dreh')).toBe(0)
+    auf(s, 'stab-1').chips = { xenon: 1 }
+    const zurueck = ziehe(s, { fam: 'uran', from: 'stab-1', to: 'lager-1', n: 1 })
+    expect(zurueck.ok).toBe(true)
+    if (!zurueck.ok) return
+    expect(n(auf(zurueck.state, 'stab-1'), 'xenon')).toBe(0)
+    expect(pruefe(s, 'uran', 'stab-1', 'kammer-1').max).toBe(0)
+    auf(s, 'entgaser-1').chips.dampf = 1
+    s.verschleissStapel = ['ruhe', 'ruhe', 'ruhe', 'ruhe']
+    const nach = rundeBeenden(s, true).state
+    expect(n(auf(nach, 'entgaser-1'), 'dampf')).toBe(0)
   })
 
   it('führt Leitungen durch die Fugen und nicht quer über die Felder', () => {

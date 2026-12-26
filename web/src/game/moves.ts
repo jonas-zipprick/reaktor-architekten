@@ -99,6 +99,14 @@ export function griffe(s: GameState, t: Tile): Griff[] {
     case 'endlager':
       push('schwarz', n(t, 'schwarz'))
       break
+    case 'kuehlturm':
+      push('waerme', n(t, 'waerme'))
+      push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
+      break
+    case 'bremse':
+      push('dreh', n(t, 'dreh'))
+      push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
+      break
     default:
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
   }
@@ -244,7 +252,12 @@ export function pruefe(s: GameState, fam: Fam, fromId: string, toId: string): Pr
     case 'schwarz':
       return schwarzNach(s, from, to)
     case 'waerme': {
+      if (from.kind !== 'kammer' && from.kind !== 'tauscher' && from.kind !== 'kuehlturm') return nein('Wärme liegt in der Kammer, im Kühlturm oder im Wärmetauscher.')
+      if (from.kind === 'kuehlturm' && to.kind === 'fluss') {
+        return { max: 99, grund: '', hinweis: 'Die Wärme ist weg. Der Turm ist wieder frei.' }
+      }
       if (to.kind === 'kuehlturm') {
+        if (from.kind === 'kuehlturm') return nein('Von Turm zu Turm führt kein Weg.')
         const frei = heil(s, to) - n(to, 'waerme')
         return frei > 0 ? { max: frei, grund: '' } : nein(kaputt(s, to) ? 'Der Kühlturm ist kaputt.' : 'Der Kühlturm ist voll.')
       }
@@ -253,10 +266,20 @@ export function pruefe(s: GameState, fam: Fam, fromId: string, toId: string): Pr
         const frei = freiWasser(s, to)
         return frei > 0 ? { max: frei, grund: '', hinweis: 'Am Rundenende wird daraus Dampf, wenn Wasser im Tauscher liegt.' } : nein(`${to.name} ist voll.`)
       }
+      if (from.kind === 'kuehlturm') return nein(alle(s, 'tauscher').length > 0 ? 'Wärme vom Kühlturm nimmt der Wärmetauscher oder der Fluss.' : 'Wärme vom Kühlturm gibst du in den Fluss ab.')
       const ziele = [alle(s, 'kuehlturm').length > 0 ? 'den Kühlturm' : '', alle(s, 'tauscher').length > 0 ? 'den Wärmetauscher' : ''].filter(Boolean)
       return nein(ziele.length > 0 ? `Wärme nimmt ${ziele.join(' oder ')}. Oder Wasser in die Kammer.` : 'Hier hilft nur Wasser in die Kammer.')
     }
     case 'dreh': {
+      if (from.kind === 'bremse' && to.kind === 'fluss') {
+        return { max: 99, grund: '', hinweis: 'Die Drehzahl ist weg. Die Bremse ist wieder frei.' }
+      }
+      if (from.kind === 'bremse' && to.kind === 'turbine') {
+        if (amNetz(s)) return nein('Am Netz gibt das Netz die Drehzahl vor. Lass die Drehzahl von der Bremse ab.')
+        const frei = s.balance.maxDrehzahl - n(to, 'dreh')
+        return frei > 0 ? { max: frei, grund: '', hinweis: 'Die Turbine dreht wieder hoch.' } : nein('Die Turbine ist schon am Anschlag.')
+      }
+      if (from.kind !== 'turbine') return nein('Drehzahl liegt auf der Turbine oder auf der Bremse.')
       if (to.kind === 'bremse') {
         if (amNetz(s)) return nein('Am Netz gibt das Netz die Drehzahl vor.')
         const frei = heil(s, to) - n(to, 'dreh')
@@ -419,6 +442,7 @@ export function fuehreAus(s: GameState, m: Move): string {
     }
     case 'waerme':
       add(from, 'waerme', -m.n)
+      if (to.kind === 'fluss') return `${m.n} Wärme vom Kühlturm abgegeben. Der Turm ist frei.`
       add(to, 'waerme', m.n)
       return `${m.n} Wärme: ${from.name} → ${to.name}.`
     case 'schwarz':
@@ -431,7 +455,9 @@ export function fuehreAus(s: GameState, m: Move): string {
       return `${m.n} schwarze${m.n === 1 ? 'r Chip' : ' Chips'}: ${from.name} → ${to.name}.`
     case 'dreh':
       add(from, 'dreh', -m.n)
+      if (to.kind === 'fluss') return `Drehzahl von der Bremse abgelassen. Die Bremse ist frei.`
       add(to, 'dreh', m.n)
+      if (from.kind === 'bremse') return `Drehzahl zurück auf ${n(to, 'dreh')}.`
       return `Drehzahl gebremst auf ${n(from, 'dreh')}.`
     case 'stecker':
       if (to.kind === 'netz') return synchronisiere(s, syncSchaden(s))

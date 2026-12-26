@@ -17,7 +17,7 @@ const MASCHINEN: TileKind[] = [
 export const CARD_INFO: Record<CardId, CardInfo> = {
   schwager: {
     name: 'Mein Schwager im Wasserministerium',
-    text: 'Ein Feld wird randvoll mit sauberem Wasser. Der See wird nicht mehr gebraucht.',
+    text: 'Ein Feld wird randvoll mit sauberem Wasser. Woher, fragt niemand.',
     amt: 'Ministerium für Wasserwirtschaft',
     stempel: 'GENEHMIGT',
     ziel: ['kammer', 'becken', 'kondensator', 'tauscher'],

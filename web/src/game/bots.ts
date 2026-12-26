@@ -218,6 +218,31 @@ function ladeFrisch(s: GameState, wege: Move[]): void {
   }
 }
 
+function raeumeNebenfelder(s: GameState): void {
+  for (const turm of alle(s, 'kuehlturm')) {
+    if (s.handgriffe <= 0 || n(turm, 'waerme') <= 0) continue
+    const tauscher = alle(s, 'tauscher').find((t) => !kaputt(s, t))
+    const ziel = tauscher ?? eins(s, 'fluss')
+    const m = legalMoves(s)
+      .filter((x) => x.fam === 'waerme' && x.from === turm.id && x.to === ziel.id)
+      .sort((a, b) => b.n - a.n)[0]
+    if (m) fuehreAus(s, m)
+  }
+  for (const bremse of alle(s, 'bremse')) {
+    if (s.handgriffe <= 0 || n(bremse, 'dreh') <= 0) continue
+    const m = legalMoves(s).find((x) => x.fam === 'dreh' && x.from === bremse.id && x.to === 'fluss-1')
+    if (m) fuehreAus(s, m)
+  }
+  if (s.handgriffe > 0) {
+    const entgaser = alle(s, 'entgaser').find((t) => !kaputt(s, t) && (t.chips.dampf ?? 0) + (t.chips.strahldampf ?? 0) === 0)
+    const quelle = alle(s, 'trommel').find((t) => (t.chips.dampf ?? 0) + (t.chips.strahldampf ?? 0) > 1)
+    if (entgaser && quelle) {
+      const m = legalMoves(s).find((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === entgaser.id && x.n === 1)
+      if (m) fuehreAus(s, m)
+    }
+  }
+}
+
 function fuelleTauscher(s: GameState, wege: Move[]): void {
   for (const t of alle(s, 'tauscher')) {
     if (kaputt(s, t)) continue
@@ -392,6 +417,7 @@ export function botZug(s: GameState, art: BotArt): GameState {
   ladeFrisch(z, [])
   for (const k of alle(z, 'kammer')) if (n(k, 'uran') > 0 || n(k, 'xenon') > 0 || n(k, 'waerme') > 0) fuelleKammer(z, k, [])
   fuelleTauscher(z, [])
+  raeumeNebenfelder(z)
   trageDampf(z)
   sichereKammern(z, [])
   for (const t of z.tiles) {

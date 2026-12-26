@@ -56,7 +56,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   stab: {
     name: 'Kontrollstab',
-    regel: 'Frisches Uran liegt hier still. Verbrauchtes Uran kommt aus der Kammer hierher und geht nicht wieder hinein.',
+    regel: 'Frisches Uran liegt hier still. Verbrauchtes Uran kommt aus der Kammer hierher, geht nicht wieder hinein und wandert von hier zurück ins Lager.',
     schwarz: 'Je schwarzer Chip passt 1 Uran weniger zurück. Ist alles schwarz, klemmen die Stäbe.',
     ohne: 'Uran kommt nur als volle Ladung und nicht wieder heraus. Verbrauchtes Uran bleibt in der Kammer.',
     zone: 'kern',
@@ -91,7 +91,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   kuehlturm: {
     name: 'Kühlturm',
-    regel: 'Leg Wärme aus einer Kammer hierher. Sie bleibt liegen und belegt den Turm.',
+    regel: 'Leg Wärme aus einer Kammer hierher. Von hier trägst du sie zum Wärmetauscher oder gibst sie in den Fluss ab. Dann ist sie weg.',
     schwarz: 'Je schwarzer Chip passt 1 Wärme weniger hinein.',
     ohne: 'Wärme verlässt die Kammer nur als Dampf.',
     zone: 'kern',
@@ -105,7 +105,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   entgaser: {
     name: 'Entgaser',
-    regel: 'Leg 1 Dampf hinein: Am Rundenende wird 1 Verschleißkarte weniger gezogen. Der Dampf bleibt liegen, bis du ihn fortträgst.',
+    regel: 'Leg 1 Dampf hinein: Am Rundenende wird 1 Verschleißkarte weniger gezogen. Der Dampf ist dann verbraucht.',
     schwarz: 'Fällt aus, wenn beide Plätze schwarz sind.',
     ohne: 'Der Rost arbeitet jede Runde voll.',
     zone: 'dampf',
@@ -133,7 +133,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   bremse: {
     name: 'Turbinenbremse',
-    regel: 'Nimmt bis zu 3 Drehzahl von der Turbine, solange sie nicht am Netz hängt. Die Drehzahl bleibt liegen.',
+    regel: 'Nimmt bis zu 3 Drehzahl von der Turbine, solange sie nicht am Netz hängt. Danach trägst du die Drehzahl zurück auf die Turbine oder lässt sie ab.',
     schwarz: 'Je schwarzer Chip bremst sie 1 weniger.',
     ohne: 'Ohne Dampf läuft die Turbine nur um 2 je Runde aus.',
     zone: 'strom',

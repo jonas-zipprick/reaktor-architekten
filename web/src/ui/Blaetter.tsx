@@ -71,7 +71,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
       <h3>Das passiert am Rundenende</h3>
       <ol className="ablauf">
         <li>
-          <b>Verschleiß.</b> Karten ziehen, das genannte Feld bekommt einen schwarzen Chip. Abbrand schiebt in jeder Kammer ein weiteres Uran nach unten. Ist der Stapel durch, wird neu gemischt und ab dann mehr gezogen.
+          <b>Verschleiß.</b> Karten ziehen, das genannte Feld bekommt einen schwarzen Chip. Abbrand schiebt in jeder Kammer ein weiteres Uran nach unten. Ist der Stapel durch, wird neu gemischt und ab dann mehr gezogen. Liegt Dampf im Entgaser, wird 1 Karte weniger gezogen und der Dampf ist verbraucht.
         </li>
         <li>
           <b>Turbine.</b> Frischer Dampf, den du hingelegt hast, wird am Netz zu Strom, sonst zu Drehzahl, und bleibt als Abdampf liegen. Den trägst du selbst zum Kondensator oder in den Fluss.

@@ -9,7 +9,7 @@ export interface Weg {
 const WASSER: TileKind[] = ['fluss', 'kammer', 'kondensator', 'becken', 'tauscher']
 const DAMPF_ZIEL: TileKind[] = ['turbine', 'trommel', 'bypass', 'druck', 'sicherheit', 'entgaser', 'kondensator', 'fluss']
 const DAMPF_QUELLE: TileKind[] = ['kammer', 'trommel', 'druck', 'bypass', 'tauscher', 'turbine', 'entgaser', 'sicherheit']
-const WAERME_QUELLE: TileKind[] = ['kammer', 'tauscher']
+const WAERME_QUELLE: TileKind[] = ['kammer', 'tauscher', 'kuehlturm']
 
 /** Chiparten, die von diesem Feld überhaupt fortgetragen werden dürfen. */
 export function familienVon(kind: TileKind): Fam[] {
@@ -42,6 +42,10 @@ export function familienVon(kind: TileKind): Fam[] {
     case 'filter':
     case 'endlager':
       return ['schwarz']
+    case 'kuehlturm':
+      return ['waerme', 'schwarz']
+    case 'bremse':
+      return ['dreh', 'schwarz']
     default:
       return ['schwarz']
   }
@@ -62,13 +66,17 @@ export function darfWeg(s: GameState, fam: Fam, from: Tile, to: Tile): boolean {
     case 'dampf':
       return DAMPF_QUELLE.includes(from.kind) && DAMPF_ZIEL.includes(to.kind)
     case 'waerme':
-      return WAERME_QUELLE.includes(from.kind) && (to.kind === 'kuehlturm' || to.kind === 'tauscher')
+      if (!WAERME_QUELLE.includes(from.kind)) return false
+      if (to.kind === 'kuehlturm') return from.kind !== 'kuehlturm'
+      if (to.kind === 'tauscher') return true
+      return from.kind === 'kuehlturm' && to.kind === 'fluss'
     case 'schwarz':
       if (from.kind === 'lager' || from.kind === 'netz') return false
       if (to.kind === 'fluss') return true
       return to.kind === 'endlager' && from.kind !== 'endlager'
     case 'dreh':
-      return from.kind === 'turbine' && to.kind === 'bremse'
+      if (from.kind === 'turbine' && to.kind === 'bremse') return true
+      return from.kind === 'bremse' && (to.kind === 'turbine' || to.kind === 'fluss')
     case 'stecker':
       return (from.kind === 'generator' && to.kind === 'netz') || (from.kind === 'netz' && to.kind === 'generator')
   }
