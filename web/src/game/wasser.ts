@@ -139,11 +139,11 @@ export function hebeMitHitze(s: GameState, t: Tile): HitzeErgebnis {
   return out
 }
 
-/** Frischer Dampf auf der Turbine wird Abdampf und behält seine Augenzahl. */
+/** Frischer Dampf auf der Turbine wird Abdampf und zeigt danach 1 weniger, mindestens 1. */
 export function frischZuAbdampf(t: Tile): void {
   gleicheWuerfe(t)
   const frisch = n(t, 'strahldampf') + n(t, 'dampf')
-  const zahlen = (t.dampfWurf ?? []).slice(0, frisch)
+  const zahlen = (t.dampfWurf ?? []).slice(0, frisch).map((wurf) => Math.max(1, wurf - 1))
   const rest = (t.dampfWurf ?? []).slice(frisch)
   const sauber = n(t, 'dampf')
   const strahlend = n(t, 'strahldampf')

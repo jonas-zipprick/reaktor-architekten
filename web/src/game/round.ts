@@ -128,12 +128,12 @@ function dampfPhase(l: Lauf): void {
     if (amNetz(s)) {
       l.strom = Math.min(d, heil(s, generator))
       fliesse(l, turbine.id, netz.id, 'strom', l.strom)
-      sag(l, `${d} Dampf, ${l.strom} Strom. Der Abdampf bleibt auf der Turbine.`, 'gut')
+      sag(l, `${d} Dampf, ${l.strom} Strom. Der Abdampf zeigt 1 weniger und bleibt auf der Turbine.`, 'gut')
       if (l.strom < d) sag(l, `Der Generator schafft nur ${l.strom}. ${d - l.strom} Dampf umsonst.`, 'warn')
     } else {
       const neu = n(turbine, 'dreh') + d
       turbine.chips.dreh = Math.min(s.balance.maxDrehzahl, neu)
-      sag(l, `Turbine dreht hoch auf ${turbine.chips.dreh}. Der Abdampf bleibt liegen.`)
+      sag(l, `Turbine dreht hoch auf ${turbine.chips.dreh}. Der Abdampf zeigt 1 weniger und bleibt liegen.`)
       const drueber = turbine.chips.dreh - s.balance.sicherBisDrehzahl
       if (s.mechanics.ueberdrehzahl && drueber > 0) {
         const k = schaden(l, turbine, drueber)

@@ -51,7 +51,7 @@ export interface Tile {
   chips: Chips
   /** Augenzahl jedes Wasserwürfels, Reihenfolge Wasser, strahlend, schmutzig. Frisches Wasser zeigt 1. */
   wurf?: number[]
-  /** Augenzahl jedes Dampfwürfels, Reihenfolge strahlend, sauber, strahlender Abdampf, Abdampf. */
+  /** Augenzahl jedes Dampfwürfels, Reihenfolge strahlend, sauber, strahlender Abdampf, Abdampf. Nach der Turbine zeigt er 1 weniger. */
   dampfWurf?: number[]
   /** Augenzahl jedes Uranwürfels, Reihenfolge Uran, verbrauchtes Uran. 0 heißt noch nicht gewürfelt. */
   uranWurf?: number[]

@@ -100,7 +100,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   if (abd > 0 && s.handgriffe > 0) {
     const kond = feld(s, 'kondensator-1')
     if (kond && pruefe(s, 'dampf', turbine.id, kond.id).max > 0) {
-      return { text: 'Der Dampf hat die Turbine gedreht und liegt jetzt als Abdampf darauf. Trag ihn in den Kondensator, dort wird er wieder Wasser.', von: turbine.id, nach: kond.id, n: Math.min(3, abd) }
+      return { text: 'Der Dampf hat die Turbine gedreht und zeigt jetzt 1 weniger. Trag ihn in den Kondensator, dort wird er wieder Wasser.', von: turbine.id, nach: kond.id, n: Math.min(3, abd) }
     }
     if (kond && n(kond, 'schwarz') > 0 && pruefe(s, 'schwarz', kond.id, 'fluss-1').max > 0) {
       return { text: 'Im Kondensator nehmen schwarze Chips den Platz weg. Trag einen in den Fluss, dann passt der Abdampf wieder hinein.', von: kond.id, nach: 'fluss-1' }

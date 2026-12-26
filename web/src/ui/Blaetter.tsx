@@ -74,7 +74,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Verschleiß.</b> Karten ziehen, das genannte Feld bekommt einen schwarzen Chip. Abbrand hebt den Balken um 1 zusätzlich. Ist der Stapel durch, wird neu gemischt und ab dann mehr gezogen. Liegt Dampf im Entgaser, wird 1 Karte weniger gezogen und der Dampf ist verbraucht.
         </li>
         <li>
-          <b>Turbine.</b> Frischer Dampf, den du hingelegt hast, wird am Netz zu Strom, sonst zu Drehzahl, und bleibt als Abdampf liegen. Den trägst du selbst zum Kondensator oder in den Fluss.
+          <b>Turbine.</b> Frischer Dampf, den du hingelegt hast, wird am Netz zu Strom, sonst zu Drehzahl, und bleibt als Abdampf liegen. Der Würfel zeigt dann 1 weniger, aus 2 wird 1. Den Abdampf trägst du selbst zum Kondensator oder in den Fluss.
         </li>
         <li>
           <b>Kern.</b> Uran in der Kammer wird gewürfelt. Der Balken steigt um die Augenzahl und sinkt um jeden Absorptions-Chip auf dem Reaktor, nie unter 0. Ohne Uran fällt er auf 0. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Jede Hitze hebt einen Wasserwürfel um 1. Ab 2 wird daraus Dampf, der Würfel bleibt. Übrige Wärme bleibt liegen. Wärme und Wasser auf dem Wärmetauscher werden dort zu sauberem Dampf.

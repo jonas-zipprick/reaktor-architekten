@@ -52,6 +52,8 @@ describe('Grundkreislauf', () => {
     s = rundeBeenden(s).state
     expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(1)
     expect(n(auf(s, 'turbine-1'), 'strahlabdampf')).toBe(1)
+    expect(auf(s, 'turbine-1').dampfWurf).toEqual([1])
+    expect(auf(s, 'kammer-1').dampfWurf).toEqual([2])
     expect(n(auf(s, 'kondensator-1'), 'strahl')).toBe(0)
     s = zug(s, 'dampf', 'turbine-1', 'kondensator-1', 1)
     expect(n(auf(s, 'kondensator-1'), 'strahl')).toBe(1)
