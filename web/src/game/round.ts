@@ -1,5 +1,5 @@
 import {
-  abdampf, add, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, feld, frisch, heil, karteZahl, kaputt, n, naechsteKritikalitaet, plaetze, uranAuf, uranAugenInKammern, uranInKammern, wasser,
+  abdampf, add, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, frisch, heil, kaputt, n, naechsteKritikalitaet, plaetze, uranAuf, uranAugenInKammern, uranInKammern, wasser,
 } from './anlage.ts'
 import { giesse, trenne } from './moves.ts'
 import { nextInt, shuffled } from './rng.ts'
@@ -301,94 +301,6 @@ function netzPhase(l: Lauf): void {
   schritt(l, 'Netz')
 }
 
-export function mischeVerschleiss(s: GameState): void {
-  const karten = s.tiles.filter((t) => t.kind !== 'fluss' && t.kind !== 'lager' && t.kind !== 'netz').map((t) => t.id)
-  for (let i = 0; i < s.balance.abbrandKarten; i++) karten.push('abbrand')
-  for (let i = 0; i < s.balance.ruheKarten; i++) karten.push('ruhe')
-  for (let i = 0; i < s.balance.zwischenfallKarten; i++) karten.push('zwischenfall')
-  s.verschleissStapel = shuffled(s, karten)
-}
-
-const ROST: Partial<Record<Tile['kind'], string>> = {
-  kammer: 'Ein Riss, haarfein. Der Prüfer hatte die Brille nicht dabei.',
-  trommel: 'Eine Schweißnaht gibt nach.',
-  turbine: 'Eine Schaufel fehlt. Sie wird nicht gesucht.',
-  generator: 'Riecht nach Bakelit.',
-  stab: 'Ein Stab klemmt auf halber Höhe.',
-  kondensator: 'Ein Rohr tropft in die falsche Richtung.',
-  becken: 'Das Becken hat einen Riss und jemand hat ihn überstrichen.',
-  bypass: 'Das Ventil lässt sich nur noch raten.',
-  druck: 'Das Manometer zeigt seit Dienstag denselben Wert.',
-  kuehlturm: 'Ein Stück Turm liegt auf dem Parkplatz.',
-  sicherheit: 'Festgerostet. Zur Sicherheit.',
-  entgaser: 'Entgast jetzt den Flur.',
-  filter: 'Im Filter lebt etwas.',
-  werkstatt: 'Jemand hat den großen Schlüssel verliehen.',
-  endlager: 'Ein Fass ist umgefallen. Es war das volle.',
-  bremse: 'Der Bremsbelag war aus Pappe.',
-  automatik: 'Die Automatik wurde von Hand überredet.',
-  notaus: 'Der Knopf ist rot, das Kabel war kürzer.',
-  tauscher: 'Primär und sekundär lernen sich kennen.',
-}
-
-function verschleiss(l: Lauf): void {
-  const s = l.s
-  let zahl = karteZahl(s)
-  for (const e of alle(s, 'entgaser')) {
-    const d = dampf(e)
-    if (d > 0) {
-      const sorte: 'dampf' | 'strahldampf' | 'abdampf' | 'strahlabdampf' = n(e, 'dampf') > 0 ? 'dampf' : n(e, 'strahldampf') > 0 ? 'strahldampf' : n(e, 'abdampf') > 0 ? 'abdampf' : 'strahlabdampf'
-      nimmDampfChip(e, sorte)
-      if (zahl > 0) {
-        zahl -= 1
-        sag(l, `${e.name}: eine Verschleißkarte gespart. Der Dampf ist verbraucht.`, 'gut')
-      } else sag(l, `${e.name}: Der Dampf ist verbraucht.`)
-    }
-  }
-  if (s.verschleissFrei) {
-    if (zahl > 0) sag(l, 'Unbedenklich bescheinigt: kein Verschleiß.', 'gut')
-    zahl = 0
-  }
-  for (let i = 0; i < zahl; i++) {
-    if (s.verschleissStapel.length === 0) {
-      mischeVerschleiss(s)
-      s.verschleissStufe += 1
-      sag(l, `Verschleißstapel neu gemischt. Ab jetzt ${karteZahl(s)} Karten je Runde.`, 'warn')
-      merke(l, `Die Anlage altert, Stufe ${s.verschleissStufe}.`)
-    }
-    const karte = s.verschleissStapel.pop() as string
-    if (karte === 'ruhe') {
-      sag(l, 'Eine ruhige Nacht. Nichts ist abgefallen.', 'gut')
-      continue
-    }
-    if (karte === 'zwischenfall') {
-      zahl = Math.min(zahl + 2, i + 1 + 4)
-      sag(l, 'Zwischenfall. Zwei weitere Karten.', 'schlimm')
-      continue
-    }
-    if (karte === 'abbrand') {
-      let weg = 0
-      if (s.mechanics.abbrand) {
-        if (uranInKammern(s) > 0) {
-          weg = 1
-          l.abbrand += 1
-          for (const k of alle(s, 'kammer')) if (n(k, 'uran') > 0) l.treffer.add(k.id)
-        }
-      }
-      sag(l, weg > 0 ? 'Abbrand: Der Balken steigt um 1 zusätzlich.' : 'Abbrand, aber es brennt nichts.')
-      continue
-    }
-    const t = feld(s, karte)
-    if (!t) continue
-    const k = schaden(l, t, 1)
-    if (k > 0) {
-      const hin = kaputt(s, t) && t.kind !== 'endlager' && t.kind !== 'filter'
-      sag(l, `${t.name}: ${hin ? (t.kind === 'kammer' ? 'kein heiler Platz mehr. ' : 'kaputt. ') : ''}${ROST[t.kind] ?? 'Rost.'}`, hin ? 'schlimm' : 'warn')
-    } else sag(l, `${t.name}: noch kaputter geht nicht.`)
-  }
-  schritt(l, 'Verschleiß')
-}
-
 export interface RundenErgebnis {
   state: GameState
   steps: Step[]
@@ -399,7 +311,7 @@ export interface RundenErgebnis {
 }
 
 /** Rechnet die Anlage einmal durch. Legt danach den nächsten Bedarf auf, aber keine Handgriffe. */
-export function anlageLaeuft(start: GameState, art: 'echt' | 'vorschau' | 'leise' = 'echt', mitVerschleiss = art === 'echt'): RundenErgebnis {
+export function anlageLaeuft(start: GameState, art: 'echt' | 'vorschau' | 'leise' = 'echt', _mitVerschleiss = art === 'echt'): RundenErgebnis {
   const l: Lauf = {
     s: cloneState(start),
     leise: art === 'leise',
@@ -415,7 +327,6 @@ export function anlageLaeuft(start: GameState, art: 'echt' | 'vorschau' | 'leise
     abbrand: 0,
   }
   const s = l.s
-  if (mitVerschleiss) verschleiss(l)
   dampfPhase(l)
   const geschmolzen = kern(l, l.abbrand)
   if (!geschmolzen) netzPhase(l)

@@ -71,7 +71,7 @@ export const DEFAULT_BALANCE: Balance = {
     druck: 2,
     kuehlturm: 2,
     sicherheit: 2,
-    entgaser: 2,
+    entgaser: 0,
     filter: 2,
     werkstatt: 2,
     endlager: 2,
@@ -83,14 +83,14 @@ export const DEFAULT_BALANCE: Balance = {
 }
 
 export const DEFAULT_MECHANICS: Mechanics = {
-  alterung: true,
+  alterung: false,
   bedarf: true,
-  kontakte: true,
+  kontakte: false,
   befehl: true,
   muedigkeit: true,
   strahlung: true,
   schmutz: true,
-  abbrand: true,
+  abbrand: false,
   trockenlauf: true,
   nachwaerme: true,
   ueberdrehzahl: true,

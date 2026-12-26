@@ -228,7 +228,7 @@ function dampfNach(s: GameState, from: Tile, to: Tile): Pruefung {
       return { max: frei, grund: '' }
     }
     default:
-      return nein('Dampf gehört in die Turbine, die Trommel, den Bypass, den Druckbehälter, den Entgaser, den Kondensator oder den Fluss.')
+      return nein('Dampf gehört in die Turbine, die Trommel, den Bypass, den Druckbehälter, den Kondensator oder den Fluss.')
   }
 }
 

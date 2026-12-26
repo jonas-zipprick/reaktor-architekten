@@ -111,12 +111,6 @@ export function handgriffeFuer(s: GameState, rundenInSchicht: number): number {
   return Math.max(b.minHandgriffe, b.handgriffe - muede)
 }
 
-export function karteZahl(s: GameState): number {
-  if (!s.mechanics.alterung) return 0
-  const reihe = s.balance.verschleissJeStufe
-  return Math.max(0, reihe[Math.min(reihe.length, s.verschleissStufe) - 1] ?? 1)
-}
-
 /** „Kammer 1“, „Kammer 2“ nur, wenn es mehrere gibt. */
 export function benennen(tiles: Tile[]): void {
   const zahl: Partial<Record<TileKind, number>> = {}

@@ -17,7 +17,6 @@ export interface Tipp {
 /** Was der Spieler schon einmal getan hat. Folgt aus der Partie und übersteht damit Neuladen und Rückgängig. */
 const kannSchon = (s: GameState) => ({
   netz: s.stats.bedarf > 0,
-  rost: s.stats.reparaturen > 0,
   kasse: s.stats.schichtBuch.length > 0,
 })
 
@@ -89,7 +88,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
     }
   }
 
-  if (!kann.kasse && kann.netz && kann.rost && s.rundenInSchicht >= 3 && !s.angefasst && gefahr < 0.1) {
+  if (!kann.kasse && kann.netz && s.rundenInSchicht >= 3 && !s.angefasst && gefahr < 0.1) {
     return {
       text: `Die Schichtkasse hat ${s.schichtkasse} Rubel, sicher sind sie erst nach der Übergabe. ${s.solo ? 'Übergib, ich passe eine Runde auf.' : 'Übergib.'}`,
       knopf: 'uebergabe',
@@ -200,7 +199,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   if (kond && n(kond, 'schwarz') > 0 && s.handgriffe > 0 && pruefe(s, 'schwarz', kond.id, 'fluss-1').max > 0 && wasser(kond) + n(kond, 'schwarz') >= s.balance.plaetze.kondensator) {
     return { text: 'Im Kondensator nehmen schwarze Chips den Platz weg. Trag einen in den Fluss, sonst wird der Abdampf nicht mehr zu Wasser.', von: kond.id, nach: 'fluss-1' }
   }
-  if (!kann.rost) {
+  {
     const t = kaputtestes(s)
     if (t && s.handgriffe > 0) return { text: `${t.name} hat einen schwarzen Chip. Er nimmt einen Platz weg. Trag ihn in den Fluss, der beschwert sich leise.`, von: t.id, nach: 'fluss-1' }
   }

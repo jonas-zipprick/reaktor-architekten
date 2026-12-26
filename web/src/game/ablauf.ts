@@ -1,14 +1,14 @@
 import { alle, amNetz, benennen, cloneState, eins, feld, freiWasser, handgriffeFuer, n } from './anlage.ts'
 import { DEFAULT_BALANCE, DEFAULT_MECHANICS, cloneBalance } from './config.ts'
-import { ALLE_KARTEN, CARD_INFO } from './karten.ts'
+import { CARD_INFO } from './karten.ts'
 import { synchronisiere } from './moves.ts'
 import { gleicheWuerfe, legeWasserChip } from './wasser.ts'
 import { hashSeed, nextInt, shuffled } from './rng.ts'
-import { anlageLaeuft, mischeVerschleiss, zieheBedarf } from './round.ts'
+import { anlageLaeuft, zieheBedarf } from './round.ts'
 import { EXTRAS, TILE_INFO } from './tiles.ts'
 import type { Balance, CardId, GameState, Mechanics, Player, Result, Step, Tile, TileKind } from './types.ts'
 
-export const VERSION = 9
+export const VERSION = 10
 
 export type Szenario = 'lehre' | 'zufall'
 
@@ -52,6 +52,7 @@ function neuesFeld(s: { balance: Balance }, kind: TileKind, id: string): Tile {
 export function zieheFelder(holder: { rng: number }, b: Balance): TileKind[] {
   const beutel: TileKind[] = []
   for (const kind of EXTRAS) {
+    if (kind === 'entgaser') continue
     // Eine Kammer liegt schon, der Vorrat zählt sie mit.
     const vorrat = (b.vorrat[kind] ?? 0) - (kind === 'kammer' ? 1 : 0)
     for (let i = 0; i < vorrat; i++) beutel.push(kind)
@@ -61,7 +62,7 @@ export function zieheFelder(holder: { rng: number }, b: Balance): TileKind[] {
 
 export function neuePartie(start: Start): GameState {
   const balance = cloneBalance(start.balance ?? DEFAULT_BALANCE)
-  const mechanics = { ...(start.mechanics ?? DEFAULT_MECHANICS) }
+  const mechanics = { ...(start.mechanics ?? DEFAULT_MECHANICS), alterung: false, kontakte: false, abbrand: false }
   const holder = { rng: hashSeed(`${start.szenario}|${start.seed}`) }
   const zusatz = start.felder ?? (start.szenario === 'lehre' ? LEHRE : zieheFelder(holder, balance))
   const kinds = [...GRUND, ...zusatz]
@@ -124,22 +125,7 @@ export function neuePartie(start: Start): GameState {
   // Niemand fährt mit einem Bedarf von 4 an: Der erste Stapel wird gemischt, zählt aber erst am Netz.
   zieheBedarf(s)
   zieheBedarf(s)
-  mischeVerschleiss(s)
-  if (mechanics.kontakte) for (const p of s.players) for (let i = 0; i < balance.kartenStart; i++) zieheKarte(s, p)
   return s
-}
-
-function zieheKarte(s: GameState, p: Player): CardId | null {
-  if (p.hand.length >= s.balance.kartenMax) return null
-  if (s.kartenStapel.length === 0) {
-    const aufDerHand = s.players.flatMap((x) => x.hand)
-    const rest = ALLE_KARTEN.filter((c) => !aufDerHand.includes(c) && !(s.solo && c === 'ueberstunden'))
-    s.kartenStapel = shuffled(s, rest)
-  }
-  const karte = s.kartenStapel.pop()
-  if (!karte) return null
-  p.hand.push(karte)
-  return karte
 }
 
 /** Kein Handgriff mehr übrig und nichts angefasst: Die Schicht ist vorbei. */
@@ -220,11 +206,7 @@ function neueSchicht(s: GameState): void {
 
 function uebergibt(s: GameState, leise: boolean): Ablauf {
   const next = cloneState(s)
-  const lang = next.rundenInSchicht >= 3
   abrechnen(next)
-  if (next.mechanics.kontakte && lang) {
-    for (let i = 0; i < next.balance.kartenProSchicht; i++) zieheKarte(next, next.players[next.aktiv])
-  }
   if (!next.solo) {
     next.aktiv = (next.aktiv + 1) % next.players.length
     neueSchicht(next)
@@ -383,7 +365,7 @@ export function spieleKarte(s: GameState, index: number, zielId?: string, leise 
 
 function zufallsFeld(s: GameState): TileKind {
   // Eine Kammer liefert das Ministerium nicht einzeln, sie passt nicht auf den Lastwagen.
-  const arten = EXTRAS.filter((k) => k !== 'kammer' && alle(s, k).length < (s.balance.vorrat[k] ?? 0))
+  const arten = EXTRAS.filter((k) => k !== 'kammer' && k !== 'entgaser' && alle(s, k).length < (s.balance.vorrat[k] ?? 0))
   return arten.length > 0 ? arten[nextInt(s, arten.length)] : 'becken'
 }
 

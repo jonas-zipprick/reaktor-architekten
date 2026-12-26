@@ -1,6 +1,6 @@
 # Reaktor-Architekten – Bei mir lief er noch!
 
-Ein Spiel für 1 bis 4 Schichtleiter. Diese Regeln reichen, um mit Hexplättchen, Chips und Karten am Tisch zu spielen. Die App rechnet genau so. Alle Zahlen lassen sich im Konstruktionsbüro ändern.
+Ein Spiel für 1 bis 4 Schichtleiter. Diese Regeln reichen, um mit Hexplättchen und Chips am Tisch zu spielen. Die App rechnet genau so. Alle Zahlen lassen sich im Konstruktionsbüro ändern.
 
 ## Worum es geht
 
@@ -20,32 +20,29 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel. Wer übergibt
 | Rot | Wärme |
 | Grün | Uran als Würfel, im Fluss Strahlung |
 | Grau | Absorption, sonst Drehzahl der Turbine |
-| Schwarz | Verschleiß und Dreck |
+| Schwarz | Schaden und Dreck |
 | Blau auf Rot | Dampf |
 | Blau auf Grün | strahlendes Wasser |
 | Blau auf Schwarz | schmutziges Wasser |
 | Stecker | liegt auf dem Generator oder im Netz |
 
-Dazu Münzen, eine Spannungsleiste von −5 bis +5, Bedarfskarten (1, 1, 1, 1, 1, 2, 2, 2), Verschleißkarten und Regierungskontakte. Der Kritikalitätsbalken steht auf dem Brett und zeigt, wie nah die Kammer am Schmelzen ist.
+Dazu Münzen, eine Spannungsleiste von −5 bis +5 und Bedarfskarten (1, 1, 1, 1, 1, 2, 2, 2). Der Kritikalitätsbalken steht auf dem Brett und zeigt, wie nah die Kammer am Schmelzen ist.
 
 ## Aufbau
 
 **Lehranlage, 8 Felder:** Fluss, Zwischenlager, Kammer, Turbine, Generator, Netz, dazu Kontrollstab und Kondensator. Wasser kommt aus Fluss oder Kondensator direkt in die Kammer. Dampf geht direkt von der Kammer auf die Turbine.
 
-**Fünfjahresplan, 16 Felder:** die sechs Grundfelder, dazu 10 blind gezogene. Die Felder liegen so, dass die Leitungen kurz bleiben. Die Lage auf dem Brett ändert an den Wegen nichts. Im Beutel liegen je 3 Kontrollstäbe, Kondensatoren, Kühlbecken und Bypässe, je 2 Kammern, Dampftrommeln, Druckbehälter, Kühltürme, Sicherheitsventile, Entgaser, Wasserfilter, Werkstätten, Endlager, Turbinenbremsen und Wärmetauscher, je 1 Synchronautomatik und Notabschaltung. Was fehlt, fehlt. Ohne Trommel geht der Dampf direkt auf die Turbine. Ohne Becken kommt das Wasser aus Fluss oder Kondensator.
+**Fünfjahresplan, 16 Felder:** die sechs Grundfelder, dazu 10 blind gezogene. Die Felder liegen so, dass die Leitungen kurz bleiben. Die Lage auf dem Brett ändert an den Wegen nichts. Im Beutel liegen je 3 Kontrollstäbe, Kondensatoren, Kühlbecken und Bypässe, je 2 Kammern, Dampftrommeln, Druckbehälter, Kühltürme, Sicherheitsventile, Wasserfilter, Werkstätten, Endlager, Turbinenbremsen und Wärmetauscher, je 1 Synchronautomatik und Notabschaltung. Was fehlt, fehlt. Ohne Trommel geht der Dampf direkt auf die Turbine. Ohne Becken kommt das Wasser aus Fluss oder Kondensator.
 
-Startbestand: Zwischenlager 3 Uran, jeder Kontrollstab 2 Absorptions-Chips, Kammer leer, Balken 0. Kühlbecken 6 Wasser, falls eines gezogen wurde. Kondensator 4 Wasser, Fluss 2 schwarze Chips, Generator der Stecker. Jeder bekommt 10 Rubel und 2 Regierungskontakte.
-
-**Verschleißstapel:** eine Karte je Feld außer Fluss, Zwischenlager und Netz, dazu 2 Abbrand, 4 ruhige Nacht, 1 Zwischenfall. Die ruhigen Nächte halten die kleinere Lehranlage etwa so lange wie zuvor.
+Startbestand: Zwischenlager 3 Uran, jeder Kontrollstab 2 Absorptions-Chips, Kammer leer, Balken 0. Kühlbecken 6 Wasser, falls eines gezogen wurde. Kondensator 4 Wasser, Fluss 2 schwarze Chips, Generator der Stecker. Jeder bekommt 10 Rubel.
 
 ## Eine Runde
 
-Du hast 6 Handgriffe und darfst eine Karte spielen, in beliebiger Reihenfolge. Die Karte kostet keinen Handgriff. Wasser, Dampf, Wärme, Uran und Absorption trägst du selbst. Absorptions-Chips darfst du jederzeit zwischen Kontrollstab und Reaktor verschieben. Dampf von der Turbine trägst du in den Kondensator, oder du bläst ihn in den Fluss und nimmst neues Wasser. Dann beendest du die Runde. Von selbst passiert nur, was du nicht mehr entscheiden kannst:
+Du hast 6 Handgriffe. Wasser, Dampf, Wärme, Uran und Absorption trägst du selbst. Absorptions-Chips darfst du jederzeit zwischen Kontrollstab und Reaktor verschieben. Dampf von der Turbine trägst du in den Kondensator, oder du bläst ihn in den Fluss und nimmst neues Wasser. Dann beendest du die Runde. Von selbst passiert nur, was du nicht mehr entscheiden kannst:
 
-1. **Verschleiß.** Verschleißkarten ziehen. Das genannte Feld bekommt 1 schwarzen Chip aus dem Vorrat. *Abbrand:* Der Balken steigt um 1 zusätzlich, wenn Uran in der Kammer liegt. *Zwischenfall:* zwei weitere Karten. Liegt Dampf im Entgaser, wird 1 Karte weniger gezogen; der Dampf ist dann verbraucht. Ist der Stapel leer, wird neu gemischt, und ab dann werden je Runde mehr Karten gezogen: 1, 2, 3, 5, 8.
-2. **Turbine.** Frischer Dampf, den du auf die Turbine gelegt hast, arbeitet einmal. Ohne Netz dreht jeder die Turbine um 1 hoch. Am Netz wird jeder 1 Strom. Danach liegt er als Abdampf auf derselben Turbine und zeigt 1 weniger, aus 2 wird also 1. Du trägst den Abdampf selbst zum Kondensator oder in den Fluss. Ohne frischen Dampf und ohne Netz läuft die Turbine um 2 aus.
-3. **Kern.** Uran in der Kammer wird gewürfelt: 1, 2 oder 3. Der Balken steigt um die Augenzahl jedes Urans und sinkt um jeden Absorptions-Chip auf dem Reaktor. Er geht nicht unter 0. Liegt kein Uran in der Kammer, fällt der Balken auf 0. Die Augenzahl des Urans bleibt, bis es die Kammer verlässt. Die Hitze dieser Runde ist der neue Balkenstand. Wasser liegt immer als Würfel und zeigt 1. Jede Hitze hebt einen Wasserwürfel in der Kammer um 1. Ab 2 wird daraus Dampf, und der Würfel bleibt liegen. Übrige Wärme bleibt liegen. Liegen Wärme und Wasser schon auf dem Wärmetauscher, hebt jede Wärme dort einen Wasserwürfel um 1, und ab 2 wird daraus sauberer Dampf. Diesen Dampf trägst du selbst weiter. Im Kondensator wird der Dampf wieder zu Wasser und zeigt wieder 1. Wärme auf dem Kühlturm und Drehzahl auf der Bremse bleiben liegen, bis du sie fortträgst. Passt die Wärme nicht mehr auf die freien Plätze, schmilzt der Kern. Dasselbe gilt, sobald kein Wärmeplatz mehr frei ist. Es gibt keine Wärmewürfel, und Turbine und Kondensator ziehen keine Hitze ab. Wasser wird nicht zufällig gewürfelt.
-4. **Netz.** Je Strom 1 Rubel in die Schichtkasse. Strom minus Bedarf verschiebt die Spannung. Liegt sie danach genau auf 0, gibt es 2 Rubel extra. Je 3 Chips im Fluss kosten 1 Rubel. Die Chips bleiben im Fluss, bis jemand Wasser nimmt oder aufräumt. Nach einem Blackout lädt niemand die Kammer; das tust du selbst.
+1. **Turbine.** Frischer Dampf, den du auf die Turbine gelegt hast, arbeitet einmal. Ohne Netz dreht jeder die Turbine um 1 hoch. Am Netz wird jeder 1 Strom. Danach liegt er als Abdampf auf derselben Turbine und zeigt 1 weniger, aus 2 wird also 1. Du trägst den Abdampf selbst zum Kondensator oder in den Fluss. Ohne frischen Dampf und ohne Netz läuft die Turbine um 2 aus.
+2. **Kern.** Uran in der Kammer wird gewürfelt: 1, 2 oder 3. Der Balken steigt um die Augenzahl jedes Urans und sinkt um jeden Absorptions-Chip auf dem Reaktor. Er geht nicht unter 0. Liegt kein Uran in der Kammer, fällt der Balken auf 0. Die Augenzahl des Urans bleibt, bis es die Kammer verlässt. Die Hitze dieser Runde ist der neue Balkenstand. Wasser liegt immer als Würfel und zeigt 1. Jede Hitze hebt einen Wasserwürfel in der Kammer um 1. Ab 2 wird daraus Dampf, und der Würfel bleibt liegen. Übrige Wärme bleibt liegen. Liegen Wärme und Wasser schon auf dem Wärmetauscher, hebt jede Wärme dort einen Wasserwürfel um 1, und ab 2 wird daraus sauberer Dampf. Diesen Dampf trägst du selbst weiter. Im Kondensator wird der Dampf wieder zu Wasser und zeigt wieder 1. Wärme auf dem Kühlturm und Drehzahl auf der Bremse bleiben liegen, bis du sie fortträgst. Passt die Wärme nicht mehr auf die freien Plätze, schmilzt der Kern. Dasselbe gilt, sobald kein Wärmeplatz mehr frei ist. Es gibt keine Wärmewürfel, und Turbine und Kondensator ziehen keine Hitze ab. Wasser wird nicht zufällig gewürfelt.
+3. **Netz.** Je Strom 1 Rubel in die Schichtkasse. Strom minus Bedarf verschiebt die Spannung. Liegt sie danach genau auf 0, gibt es 2 Rubel extra. Je 3 Chips im Fluss kosten 1 Rubel. Die Chips bleiben im Fluss, bis jemand Wasser nimmt oder aufräumt. Nach einem Blackout lädt niemand die Kammer; das tust du selbst.
 
 Beispiel: 3 Uran zeigen je 1, keine Absorption. Der Balken steht auf 3, dann 6, dann 9. Die Kammer hat 6 Wärmeplätze. Zeigt ein Uran 3, steigt der Balken um 3.
 
@@ -64,7 +61,6 @@ Der Bedarf zählt, sobald das Werk einmal am Netz war. Die Bedarfskarten sind 1,
 
 - Übergeben darfst du nach mindestens einer Runde und nur, bevor du in einer Runde etwas anfasst. Die Schichtkasse wandert in dein Vermögen.
 - Ab der vierten Runde einer Schicht wirst du müde: 6, 6, 6, danach 5 Handgriffe. Unter 5 geht es nicht, sonst reichen die Hände nicht mehr für Dampf, Turbine und Wasser. Übergeben darfst du trotzdem, sobald eine Runde vorbei ist.
-- Wer mindestens 3 Runden durchhält, zieht bei der Übergabe einen Regierungskontakt. Mehr als 4 hält niemand auf der Hand.
 - **Allein:** Nach jeder Übergabe spielt Genosse Wassili eine Runde, ohne etwas anzufassen. Was er einnimmt, behält er. Schmilzt es bei ihm, endet die Partie, und dein Geld ist sicher.
 
 ## Reparieren und Abfall
@@ -93,7 +89,6 @@ Die Zahl nennt die Plätze.
 | Druckbehälter (4) | Hält bis zu 4 Dampf zurück, so lange du willst. Bekommt er randvoll einen schwarzen Chip, platzt er. Die Trommel nimmt 2 schwarze Chips, ohne Trommel die Turbine. | Dampf lässt sich nicht aufheben. |
 | Kühlturm (3) | Leg Wärme aus einer Kammer hierher. Von hier trägst du sie zum Wärmetauscher oder gibst sie in den Fluss ab. Dann ist sie weg. | Wärme verlässt die Kammer nur als Dampf. |
 | Sicherheitsventil (4) | Dampf, den du hineinlegst, ist sofort weg und landet im Fluss. Strahlender Dampf lässt 1 grünen Chip zurück. | Überschüssigen Dampf bläst du direkt in den Fluss oder trägst ihn fort. |
-| Entgaser (2) | Leg 1 Dampf hinein: Am Rundenende wird 1 Verschleißkarte weniger gezogen. Der Dampf ist dann verbraucht. | Der Rost arbeitet jede Runde voll. |
 | Wasserfilter (4) | Fischt schwarze Chips aus dem Flusswasser, bis er voll ist. Leeren musst du ihn selbst. | Dreck wird zu Kesselstein. |
 | Werkstatt (3) | Einmal je Runde kostet Reparieren keinen Handgriff, und du trägst bis zu 3 schwarze Chips auf einmal weg. | 1 schwarzer Chip je Handgriff. |
 | Endlager (8) | Nimmt 8 schwarze Chips auf. Endgültig, wie man so sagt. | Es bleibt der Fluss. |
@@ -101,28 +96,6 @@ Die Zahl nennt die Plätze.
 | Synchronautomatik (2) | Der Stecker passt ab Drehzahl 2 ohne Schaden. | Wer nicht genau 4 trifft, beschädigt den Generator. |
 | Notabschaltung (2) | Leg 1 Uran aus einer Kammer hierher: Alle Kammern sind sofort leer, das Feld nimmt 1 schwarzen Chip. | Es gibt keinen roten Knopf. |
 | Wärmetauscher (4) | Trag Wärme und Wasser selbst hierher. Wasser zeigt 1. Am Rundenende hebt jede Wärme einen Wasserwürfel um 1. Ab 2 wird daraus sauberer Dampf, der liegen bleibt. Diesen Dampf trägst du selbst zur Turbine. | Der Kammerdampf strahlt. |
-
-## Regierungskontakte
-
-In der App heißen sie Beziehungen. Eine je Runde, sie kostet keinen Handgriff.
-
-| Karte | Wirkung |
-|---|---|
-| Mein Schwager im Wasserministerium | Ein Feld wird randvoll mit sauberem Wasser. |
-| Held der Arbeit | Jeder Strom dieser Runde bringt doppelt Rubel. |
-| Stoßbrigade | 3 zusätzliche Handgriffe. |
-| Nächtliche Müllabfuhr | Fluss, Wasserfilter und Endlager werden leer. |
-| Pioniertruppen | Ein Feld verliert alle schwarzen Chips. |
-| Statistische Bereinigung | Die Spannung ist 0. |
-| Planmäßiger Stromausfall | Der Bedarf dieser Runde ist 0. |
-| Festbeleuchtung zum Parteitag | Der Bedarf dieser Runde steigt um 4. |
-| Export in die DDR | Überschuss dieser Runde hebt die Spannung nicht, wird aber bezahlt. |
-| Dringende Parteisitzung | Du übergibst sofort, auch mitten in der Runde. |
-| Angeordnete Überstunden | Die nächste Schicht dauert mindestens 3 Runden. Nur zu mehreren. |
-| Trockeneis aus Murmansk | Der Balken fällt auf 0, die Wärme ist weg. |
-| Experte aus Moskau | Der Stecker sitzt sofort im Netz, bei jeder Drehzahl und ohne Schaden. |
-| Unbedenklichkeitsbescheinigung | Diese Runde wird keine Verschleißkarte gezogen. |
-| Das Ministerium schickt ein Bauteil | Ein zufälliges Feld wird angebaut. |
 
 ## Woraus die Situationen entstehen
 
@@ -135,12 +108,9 @@ Keine davon ist geskriptet.
 | Erst Bypass, dann hochfahren | Dampf ohne Netz ist Drehzahl. Der Bypass hält Dampf von der Turbine fern. |
 | Genau eine Gelegenheit zum Synchronisieren | Die Drehzahl steigt mit dem Dampf, den du auf die Turbine legst. Nur 4 ist sauber. |
 | Zu viel Strom, aber Abschalten geht nicht | Vom Netz getrennt dreht die Turbine durch. Zurückgehaltener Dampf macht den Druckbehälter zur Bombe. |
-| Dampf für den Entgaser oder für Geld | 1 Dampf spart 1 Verschleißkarte oder bringt 1 Rubel. |
 | Wärmetauscher ungenutzt, der Kreislauf strahlt | Ohne Wärme und Wasser auf dem Tauscher kommt der Dampf aus der Kammer und strahlt. |
 | Eigenes Kühlwasser verseucht | Abfall im Fluss kommt mit dem Frischwasser zurück. |
 | Filter voll, Endlager voll, Werkstatt kaputt | Schwarze Chips verschwinden nicht, sie wandern. |
 | Das kann mein Nachfolger machen | Reparieren kostet Handgriffe und bringt selbst kein Geld. |
-| Noch eine Runde schaffe ich | Die Schichtkasse ist erst nach der Übergabe sicher, und der Verschleiß kommt vor dem Geld. |
+| Noch eine Runde schaffe ich | Die Schichtkasse ist erst nach der Übergabe sicher. |
 | Stabil übergeben, nur der Druck | Dampf im Druckbehälter und der Balken bleiben bei der Übergabe liegen. |
-| Ein Feld wird randvoll mit sauberem Wasser | Mein Schwager im Wasserministerium. |
-| Als es noch funktionierte | Der Verschleißstapel wird mit jedem Durchlauf schneller. |

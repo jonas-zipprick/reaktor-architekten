@@ -1,6 +1,5 @@
-import { darfUebergeben, karteSpielbar, kartenZiele, mussUebergeben } from '../game/ablauf.ts'
+import { darfUebergeben, mussUebergeben } from '../game/ablauf.ts'
 import { dampf, feld, n } from '../game/anlage.ts'
-import { CARD_INFO } from '../game/karten.ts'
 import { gratisReparatur, pruefe } from '../game/moves.ts'
 import type { Fam, GameState } from '../game/types.ts'
 import { handWuerfe } from '../game/wasser.ts'
@@ -78,10 +77,6 @@ function Handgriffe({ s }: { s: GameState }) {
   )
 }
 
-/** Lange Amtswörter brechen auf der schmalen Karte an der richtigen Fuge um. */
-const FUGEN = ['Wasser|ministerium', 'Unbedenk|lichkeits|bescheinigung', 'Festbe|leuchtung', 'Strom|ausfall']
-const mitFugen = (name: string) => FUGEN.reduce((t, f) => t.replace(f.replaceAll('|', ''), f.replaceAll('|', '\u00ad')), name)
-
 const WORT: Record<Fam, [string, string]> = {
   wasser: ['Wasser', 'Wasser'],
   dampf: ['Dampf', 'Dampf'],
@@ -115,7 +110,7 @@ export function Gefahr({ wert }: { wert: number }) {
 
 /** Die eine Zeile über dem, was gleich passiert, gerade passiert oder in der Hand liegt. */
 export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: Spiel; tipp: Tipp | null; vorschauAn: boolean; onVorschau: (an: boolean) => void; onLog: () => void }) {
-  const { s, film, hand, karte, blick, gefahr, meldung, zuletzt } = spiel
+  const { s, film, hand, blick, gefahr, meldung, zuletzt } = spiel
   if (!s) return null
   if (film) {
     const schritt = film.steps[Math.min(film.i, film.steps.length - 1)]
@@ -178,7 +173,6 @@ export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: 
       </div>
     )
   }
-  if (karte !== null) return <KarteGross spiel={spiel} index={karte} />
   if (meldung && !meldung.tileId) {
     return (
       <div key={meldung.nr} className={`ansage meldung ${meldung.schlecht ? 'schlecht' : ''}`} role="alert">
@@ -248,62 +242,6 @@ function gleichText(s: GameState, b: NonNullable<Spiel['blick']>): string {
   return teile.join(', ')
 }
 
-function KarteGross({ spiel, index }: { spiel: Spiel; index: number }) {
-  const s = spiel.s as GameState
-  const id = s.players[s.aktiv].hand[index]
-  if (!id) return null
-  const info = CARD_INFO[id]
-  const darf = karteSpielbar(s, id)
-  const tisch = darf.ok && kartenZiele(s, id) === 'tisch'
-  return (
-    <div className="ansage karte-gross">
-      <div className="satz">
-        <b>{info.name}</b>
-        <span>{info.text}</span>
-      </div>
-      {tisch ? (
-        <button className="knopf" onClick={() => spiel.spiele(index)}>
-          Ausspielen
-        </button>
-      ) : (
-        <span className="hinweis">{darf.ok ? 'Tippe auf ein leuchtendes Feld.' : darf.grund}</span>
-      )}
-      <button className="textknopf" onClick={() => spiel.waehleKarte(null)}>
-        Behalten
-      </button>
-    </div>
-  )
-}
-
-export function Handkarten({ spiel }: { spiel: Spiel }) {
-  const { s, karte, film } = spiel
-  if (!s || !s.mechanics.kontakte) return null
-  // Während der Übergabe liegen die Karten verdeckt, sonst sieht sie der Vorgänger.
-  if (s.phase === 'uebergabe') return <div className="handkarten" />
-  const hand = s.players[s.aktiv].hand
-  return (
-    <div className="handkarten" aria-label="Regierungskontakte">
-      {hand.map((id, i) => {
-        const info = CARD_INFO[id]
-        const spielbar = karteSpielbar(s, id).ok
-        const dreh = (i - (hand.length - 1) / 2) * 4
-        return (
-          <button
-            key={`${id}-${i}`}
-            className={`karte ${karte === i ? 'gewaehlt' : ''} ${spielbar ? '' : 'matt'}`}
-            style={{ '--dreh': `${dreh}deg`, '--anzahl': hand.length } as React.CSSProperties}
-            disabled={Boolean(film)}
-            onClick={() => spiel.waehleKarte(i)}
-          >
-            <span className="karte-name">{mitFugen(info.name)}</span>
-            <span className="karte-stempel">{info.stempel}</span>
-          </button>
-        )
-      })}
-      {hand.length === 0 && <span className="keine-karten">Keine Beziehungen mehr. Eine Schicht ab 3 Runden bringt eine neue.</span>}
-    </div>
-  )
-}
 
 export function Fuss({ spiel, tipp, vorschauAn, onVorschau, onZeig, onLog }: {
   spiel: Spiel
@@ -321,7 +259,6 @@ export function Fuss({ spiel, tipp, vorschauAn, onVorschau, onZeig, onLog }: {
   const leer = s.mechanics.handgriffLimit && s.handgriffe <= 0 && !muss
   return (
     <footer className="fuss">
-      <Handkarten spiel={spiel} />
       <div className="mitte">
         <Ansage spiel={spiel} tipp={tipp} vorschauAn={vorschauAn} onVorschau={onVorschau} onLog={onLog} />
         <div className="werkzeug">

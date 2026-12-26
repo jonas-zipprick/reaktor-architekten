@@ -1,4 +1,4 @@
-import { darfUebergeben, mussUebergeben, karteSpielbar, kartenZiele, antreten, rundeBeenden, spieleKarte, uebergeben } from './ablauf.ts'
+import { darfUebergeben, mussUebergeben, antreten, rundeBeenden, uebergeben } from './ablauf.ts'
 import { abdampf, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, freiDampf, freiWasser, frisch, heil, kaputt, n, wasser } from './anlage.ts'
 import { fuehreAus, legalMoves } from './moves.ts'
 import { nextInt } from './rng.ts'
@@ -262,14 +262,6 @@ function raeumeNebenfelder(s: GameState): void {
     const m = legalMoves(s).find((x) => x.fam === 'dreh' && x.from === bremse.id && x.to === 'fluss-1')
     if (m) fuehreAus(s, m)
   }
-  if (s.handgriffe > 0) {
-    const entgaser = alle(s, 'entgaser').find((t) => !kaputt(s, t) && (t.chips.dampf ?? 0) + (t.chips.strahldampf ?? 0) === 0)
-    const quelle = [...alle(s, 'trommel'), ...alle(s, 'kammer')].find((t) => (t.chips.dampf ?? 0) + (t.chips.strahldampf ?? 0) > 1)
-    if (entgaser && quelle) {
-      const m = legalMoves(s).find((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === entgaser.id && x.n === 1)
-      if (m) fuehreAus(s, m)
-    }
-  }
 }
 
 function fuelleTauscher(s: GameState, wege: Move[]): void {
@@ -366,34 +358,6 @@ export interface Zuege {
   beendet: boolean
 }
 
-function versucheKarte(s: GameState, art: BotArt): GameState {
-  const p = s.players[s.aktiv]
-  if (p.hand.length === 0 || s.karteGespielt) return s
-  const g = GEWICHT[art]
-  const basis = bewerte(s, g)
-  let best = s
-  let bestWert = basis + (p.hand.length >= s.balance.kartenMax ? 0.4 : 1.6)
-  p.hand.forEach((karte, i) => {
-    if (karte === 'sitzung' || karte === 'ueberstunden') return
-    if (karte === 'moskau' && ![eins(s, 'turbine'), ...alle(s, 'kammer'), ...alle(s, 'trommel'), ...alle(s, 'tauscher')].some((t) => dampf(t) > 0)) return
-    if (!karteSpielbar(s, karte).ok) return
-    const ziele = kartenZiele(s, karte)
-    for (const z of ziele === 'tisch' ? [undefined] : ziele) {
-      const r = spieleKarte(s, i, z, true)
-      if (!r.ok) continue
-      let wert = bewerte(r.state, g)
-      if (karte === 'brigade') wert += s.handgriffe <= 2 ? 3 : 0.5
-      if (karte === 'bauteil') wert += 1.8
-      if (karte === 'bescheinigung') wert += s.verschleissStufe * 1.6 * g.rost
-      if (wert > bestWert) {
-        bestWert = wert
-        best = r.state
-      }
-    }
-  })
-  return best
-}
-
 export function willUebergeben(s: GameState, art: BotArt): boolean {
   if (!darfUebergeben(s).ok) return false
   if (mussUebergeben(s)) return true
@@ -423,20 +387,12 @@ export function botZug(s: GameState, art: BotArt): GameState {
   if (art === 'planlos') {
     const holder = { rng: (s.rng ^ (s.runde * 104729)) >>> 0 }
     for (let i = 0; i < 12; i++) {
-      if (nextInt(holder, 8) === 0 && z.players[z.aktiv].hand.length > 0) {
-        const idx = nextInt(holder, z.players[z.aktiv].hand.length)
-        const ziele = kartenZiele(z, z.players[z.aktiv].hand[idx])
-        const r = spieleKarte(z, idx, ziele === 'tisch' ? undefined : ziele[nextInt(holder, Math.max(1, ziele.length))], true)
-        if (r.ok) z = r.state
-        if (z.phase !== 'spiel') return z
-      }
       const moves = legalMoves(z)
       if (moves.length === 0) break
       z = wendeAn(z, moves[nextInt(holder, moves.length)])
     }
     return rundeBeenden(z, true).state
   }
-  z = versucheKarte(z, art)
   if (z.phase !== 'spiel') return z
   trageDampf(z)
   ladeFrisch(z, [])

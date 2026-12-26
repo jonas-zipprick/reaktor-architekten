@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { antreten, darfUebergeben, kartenZiele, mussUebergeben, neuePartie, rundeBeenden, spieleKarte, uebergeben } from './ablauf.ts'
-import { add, alle, amNetz, eins, feld, heil, n, wasser } from './anlage.ts'
+import { antreten, darfUebergeben, mussUebergeben, neuePartie, rundeBeenden, uebergeben } from './ablauf.ts'
+import { add, alle, amNetz, eins, feld, n, wasser } from './anlage.ts'
 import { DEFAULT_BALANCE, DEFAULT_MECHANICS, mergeBalance, mergeMechanics } from './config.ts'
 import { griffe, legalMoves, pruefe, ziehe } from './moves.ts'
 import { risiko } from './risiko.ts'
@@ -334,13 +334,12 @@ describe('Dampf', () => {
     expect(n(auf(s, 'kammer-1'), 'dampf')).toBe(0)
   })
 
-  it('sprengt einen randvollen Druckbehälter, wenn er rostet', () => {
-    const s = werk(['druck'], { mechanics: { ...DEFAULT_MECHANICS, kontakte: false } })
+  it('lässt einen randvollen Druckbehälter stehen, solange kein schwarzer Chip dazukommt', () => {
+    const s = werk(['druck'])
     auf(s, 'druck-1').chips = { dampf: 4 }
-    s.verschleissStapel = ['druck-1']
     const t = anlageLaeuft(s).state
-    expect(heil(t, auf(t, 'druck-1'))).toBe(0)
-    expect(n(auf(t, 'turbine-1'), 'schwarz')).toBe(2)
+    expect(n(auf(t, 'druck-1'), 'dampf')).toBe(4)
+    expect(n(auf(t, 'turbine-1'), 'schwarz')).toBe(0)
   })
 })
 
@@ -361,13 +360,12 @@ describe('Ende', () => {
     expect(t.ende?.verloren).toBe(9)
   })
 
-  it('kündigt das Risiko an, bevor eine Verschleißkarte zuschlägt', () => {
-    const s = werk([], { mechanics: { ...DEFAULT_MECHANICS, kontakte: false } })
+  it('meldet kein Schmelzrisiko, solange die Wärme auf die freien Plätze passt', () => {
+    const s = werk([])
     auf(s, 'kammer-1').chips = { uran: 1 }
     uranEins(s)
-    s.kritikalitaet = 5
-    s.verschleissStapel = ['kammer-1', 'ruhe', 'turbine-1', 'generator-1']
-    expect(risiko(s)).toBeCloseTo(0.25)
+    s.kritikalitaet = 2
+    expect(risiko(s)).toBe(0)
   })
 
   it('lässt niemanden in die Kammer und schmilzt, sobald kein Wärmeplatz frei ist', () => {
@@ -434,18 +432,12 @@ describe('Schicht', () => {
 })
 
 describe('Karten', () => {
-  it('spielt jede Karte ohne Absturz auf jedes erlaubte Ziel', () => {
-    for (const karte of ['schwager', 'held', 'brigade', 'muell', 'pioniere', 'statistik', 'stromausfall', 'parteitag', 'ddr', 'sitzung', 'trockeneis', 'moskau', 'bescheinigung', 'bauteil'] as const) {
-      const s = werk(['stab', 'becken', 'kondensator'], { mechanics: DEFAULT_MECHANICS })
-      s.players[0].hand = [karte]
-      s.warAmNetz = true
-      s.spannung = 3
-      auf(s, 'kammer-1').chips = { waerme: 2, schwarz: 1 }
-      const ziele = kartenZiele(s, karte)
-      const r = spieleKarte(s, 0, ziele === 'tisch' ? undefined : ziele[0])
-      expect(r.ok, karte).toBe(true)
-      if (r.ok) expect(r.state.players[0].hand).toHaveLength(0)
-    }
+  it('gibt keine Regierungskontakte und zieht keine Schadenskarten', () => {
+    const s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'ohne-karten' })
+    expect(s.players[0].hand).toEqual([])
+    expect(s.verschleissStapel).toEqual([])
+    const nach = rundeBeenden(s, true).state
+    expect(nach.tiles.every((t) => t.kind === 'fluss' || (t.chips.schwarz ?? 0) === 0)).toBe(true)
   })
 })
 
@@ -541,11 +533,10 @@ describe('Robustheit', () => {
   })
 
   it('meldet eine sichere Schmelze, wenn jede Karte sie auslöst', () => {
-    const s = werk([], { mechanics: { ...DEFAULT_MECHANICS, kontakte: false } })
+    const s = werk([])
     auf(s, 'kammer-1').chips = { uran: 1 }
     uranEins(s)
     s.kritikalitaet = 6
-    s.verschleissStapel = ['ruhe', 'ruhe', 'ruhe', 'ruhe']
     expect(risiko(s)).toBe(1)
   })
 
@@ -623,10 +614,6 @@ describe('Robustheit', () => {
     if (!zurueck.ok) return
     expect(n(auf(zurueck.state, 'kammer-1'), 'absorption')).toBe(0)
     expect(pruefe(s, 'uran', 'stab-1', 'kammer-1').max).toBe(0)
-    auf(s, 'entgaser-1').chips.dampf = 1
-    s.verschleissStapel = ['ruhe', 'ruhe', 'ruhe', 'ruhe']
-    const nach = rundeBeenden(s, true).state
-    expect(n(auf(nach, 'entgaser-1'), 'dampf')).toBe(0)
   })
 
   it('führt Leitungen durch die Fugen und nicht quer über die Felder', () => {

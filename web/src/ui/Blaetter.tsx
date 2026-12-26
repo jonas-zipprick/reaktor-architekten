@@ -1,6 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { alle, feld, n } from '../game/anlage.ts'
-import { ALLE_KARTEN, CARD_INFO } from '../game/karten.ts'
 import { risiko } from '../game/risiko.ts'
 import { ALLE, TILE_INFO } from '../game/tiles.ts'
 import type { Chip, GameState, LogEntry, TileKind } from '../game/types.ts'
@@ -41,7 +40,7 @@ const LEGENDE: { chip: Chip | 'strom'; name: string; text: string }[] = [
   { chip: 'waerme', name: 'Wärme', text: 'So hoch steht der Balken. Zu viel davon schmilzt die Kammer.' },
   { chip: 'uran', name: 'Uran', text: 'Liegt als Würfel. Im Zwischenlager tut es nichts. In der Kammer wird 1, 2 oder 3 gewürfelt. Der Balken steigt um die Augenzahl.' },
   { chip: 'absorption', name: 'Absorption', text: 'Liegt auf dem Kontrollstab oder dem Reaktor. Auf dem Reaktor senkt jeder Chip den Balken.' },
-  { chip: 'schwarz', name: 'Verschleiß', text: 'Nimmt auf jedem Feld einen Platz weg.' },
+  { chip: 'schwarz', name: 'Schaden', text: 'Nimmt auf jedem Feld einen Platz weg.' },
   { chip: 'dampf', name: 'Dampf', text: 'Wasser mit Wärme. Dreht die Turbine.' },
   { chip: 'strahl', name: 'Strahlendes Wasser', text: 'War in der Kammer. Im Fluss kostet es Strafe.' },
   { chip: 'schmutz', name: 'Schmutziges Wasser', text: 'Hinterlässt in der Kammer einen schwarzen Chip.' },
@@ -50,7 +49,7 @@ const LEGENDE: { chip: Chip | 'strom'; name: string; text: string }[] = [
 
 export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }) {
   const da = new Set(s?.tiles.map((t) => t.kind))
-  const felder = [...ALLE].sort((a, b) => Number(da.has(b)) - Number(da.has(a)))
+  const felder = [...ALLE].filter((k) => k !== 'entgaser').sort((a, b) => Number(da.has(b)) - Number(da.has(a)))
   return (
     <Blatt titel="Regelheft" onZu={onZu} breit>
       <section className="regeln-kurz">
@@ -71,9 +70,6 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
       <h3>Das passiert am Rundenende</h3>
       <ol className="ablauf">
         <li>
-          <b>Verschleiß.</b> Karten ziehen, das genannte Feld bekommt einen schwarzen Chip. Abbrand hebt den Balken um 1 zusätzlich. Ist der Stapel durch, wird neu gemischt und ab dann mehr gezogen. Liegt Dampf im Entgaser, wird 1 Karte weniger gezogen und der Dampf ist verbraucht.
-        </li>
-        <li>
           <b>Turbine.</b> Frischer Dampf, den du hingelegt hast, wird am Netz zu Strom, sonst zu Drehzahl, und bleibt als Abdampf liegen. Der Würfel zeigt dann 1 weniger, aus 2 wird 1. Den Abdampf trägst du selbst zum Kondensator oder in den Fluss.
         </li>
         <li>
@@ -85,8 +81,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
       </ol>
       <h3>Schicht übergeben</h3>
       <p>
-        Nach mindestens einer Runde und vor dem ersten Handgriff. Erst dann gehört dir die Schichtkasse. Allein übernimmt Genosse Wassili für eine Runde, fasst nichts an und behält die Einnahmen. Nach 3 Runden oder mehr
-        bekommst du eine neue Beziehung.
+        Nach mindestens einer Runde und vor dem ersten Handgriff. Erst dann gehört dir die Schichtkasse. Allein übernimmt Genosse Wassili für eine Runde, fasst nichts an und behält die Einnahmen.
       </p>
       <h3>Chips</h3>
       <ul className="legende">
@@ -103,15 +98,6 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
       <ul className="felderliste">
         {felder.map((k) => (
           <FeldEintrag key={k} kind={k} fehlt={Boolean(s) && !da.has(k)} />
-        ))}
-      </ul>
-      <h3>Beziehungen</h3>
-      <p>Eine je Runde, kostet keinen Handgriff.</p>
-      <ul className="kartenliste">
-        {ALLE_KARTEN.map((c) => (
-          <li key={c}>
-            <b>{CARD_INFO[c].name}</b> {CARD_INFO[c].text}
-          </li>
         ))}
       </ul>
     </Blatt>
@@ -226,7 +212,7 @@ export function Uebergabe({ s, onAntritt }: { s: GameState; onAntritt: () => voi
           </p>
         )}
         <ul className="maengel">
-          <li>{schwarz === 0 ? 'Kein sichtbarer Verschleiß' : `${schwarz} schwarze${schwarz === 1 ? 'r Chip' : ' Chips'} auf ${orte} ${orte === 1 ? 'Feld' : 'Feldern'}`}</li>
+          <li>{schwarz === 0 ? 'Kein sichtbarer Schaden' : `${schwarz} schwarze${schwarz === 1 ? 'r Chip' : ' Chips'} auf ${orte} ${orte === 1 ? 'Feld' : 'Feldern'}`}</li>
           <li>{ausgefallen.length === 0 ? 'Alle Felder laufen' : `Kaputt: ${ausgefallen.map((t) => t.name).join(', ')}`}</li>
           {kaputt.length > ausgefallen.length && <li className="schlimm">{kaputt.filter((t) => t.kind === 'kammer').map((t) => t.name).join(', ')} ohne Reserve</li>}
           <li>{heiss === 0 ? 'Keine Restwärme' : `${heiss} Wärme liegt noch in ${alle(s, 'kammer').length === 1 ? 'der Kammer' : 'den Kammern'}`}</li>

@@ -1,14 +1,13 @@
 import { useMemo, useRef, useState } from 'react'
 import { freieId, neuesFeld, sortiere } from '../game/ablauf.ts'
-import { benennen, bedarfJetzt, karteZahl } from '../game/anlage.ts'
+import { benennen, bedarfJetzt } from '../game/anlage.ts'
 import { BOT_ARTEN, type BotArt } from '../game/bots.ts'
 import { DEFAULT_BALANCE, DEFAULT_MECHANICS, mergeBalance, mergeMechanics } from '../game/config.ts'
-import { ALLE_KARTEN, CARD_INFO } from '../game/karten.ts'
 import { fasseZusammen, spielePartie, type PartieErgebnis } from '../game/report.ts'
 import { risiko } from '../game/risiko.ts'
 import { alsPartie, ladeStaende, sichereStaende, werkseinstellung, type Einstellungen, type Spielstand } from '../game/storage.ts'
 import { ALLE, EXTRAS, KERN, TILE_INFO } from '../game/tiles.ts'
-import type { Balance, CardId, Chip, GameState, Mechanics, TileKind } from '../game/types.ts'
+import type { Balance, Chip, GameState, Mechanics, TileKind } from '../game/types.ts'
 import { gleicheWuerfe } from '../game/wasser.ts'
 import { Blatt } from './Blaetter.tsx'
 import { CHIP_NAME } from './Chip.tsx'
@@ -47,9 +46,6 @@ const WERTE: Partial<Record<keyof Balance, string>> = {
   anfahrPraemie: 'Anfahrprämie',
   rubelProStrom: 'Rubel je Strom',
   kernschmelzProzent: 'Kernschmelze kostet Vermögen in %',
-  abbrandKarten: 'Karten „Abbrand“',
-  ruheKarten: 'Karten „Ruhige Nacht“',
-  zwischenfallKarten: 'Karten „Zwischenfall“',
   bedarfProKammer: 'Mehr Bedarf je weitere Kammer',
   bedarfZuwachs: 'Mehr Bedarf je Durchlauf',
   bedarfMaxZuwachs: 'Bedarfszuwachs höchstens',
@@ -58,17 +54,14 @@ const WERTE: Partial<Record<keyof Balance, string>> = {
   flussAbtrieb: 'Treibt je Runde ab',
   trockenWaerme: 'Mehr Wärme bei Trockenlauf',
   nachwaerme: 'Nachwärme',
-  kartenStart: 'Beziehungen zu Beginn',
-  kartenMax: 'Beziehungen höchstens',
-  kartenProSchicht: 'Beziehungen je langer Schicht',
   startkapital: 'Startkapital',
   zusatzfelder: 'Gezogene Zusatzfelder',
 }
 
 const MECHANIK: Record<keyof Mechanics, [string, string]> = {
-  alterung: ['Alterung', 'Am Rundenende werden Verschleißkarten gezogen.'],
+  alterung: ['Alterung', 'Es werden keine Schadenskarten mehr gezogen.'],
   bedarf: ['Bedarf und Spannung', 'Das Netz verlangt jede Runde eine bestimmte Menge Strom.'],
-  kontakte: ['Regierungskontakte', 'Handkarten im Spiel. Gilt ab der nächsten Partie.'],
+  kontakte: ['Regierungskontakte', 'Die Beziehungskarten sind nicht mehr im Spiel.'],
   befehl: ['Anruf aus dem Ministerium', 'Früher lud das Ministerium nach einem Blackout. Die Kammer lädt der Spieler selbst.'],
   muedigkeit: ['Müdigkeit', 'Ab der vierten Runde einer Schicht gibt es weniger Handgriffe.'],
   strahlung: ['Strahlendes Wasser', 'Kammerwasser strahlt und verseucht den Fluss.'],
@@ -214,10 +207,6 @@ function Werte({ einst, setEinst, spiel, sag }: { einst: Einstellungen; setEinst
       </div>
       <div className="wertetabelle">
         <label>
-          <span>Verschleißkarten je Runde, je Stapeldurchlauf</span>
-          <Liste label="Verschleißkarten je Stufe" wert={b.verschleissJeStufe} onWert={(v) => setze({ ...b, verschleissJeStufe: v })} />
-        </label>
-        <label>
           <span>Bedarfskarten</span>
           <Liste label="Bedarfskarten" wert={b.bedarfKarten} onWert={(v) => setze({ ...b, bedarfKarten: v })} />
         </label>
@@ -230,7 +219,7 @@ function Werte({ einst, setEinst, spiel, sag }: { einst: Einstellungen; setEinst
       </div>
       <h3>Plätze je Feld</h3>
       <div className="wertetabelle">
-        {(Object.keys(b.plaetze) as (keyof Balance['plaetze'])[]).map((k) => (
+        {(Object.keys(b.plaetze) as (keyof Balance['plaetze'])[]).filter((k) => k !== 'entgaser').map((k) => (
           <label key={k} className={b.plaetze[k] !== DEFAULT_BALANCE.plaetze[k] ? 'anders' : ''}>
             <span>{TILE_INFO[k].name}</span>
             <Zahl label={`Plätze ${TILE_INFO[k].name}`} wert={b.plaetze[k]} onWert={(v) => setze({ ...b, plaetze: { ...b.plaetze, [k]: Math.max(1, Math.min(12, v)) } })} />
@@ -239,7 +228,7 @@ function Werte({ einst, setEinst, spiel, sag }: { einst: Einstellungen; setEinst
       </div>
       <h3>Vorrat im Ziehbeutel</h3>
       <div className="wertetabelle">
-        {EXTRAS.map((k) => (
+        {EXTRAS.filter((k) => k !== 'entgaser').map((k) => (
           <label key={k} className={b.vorrat[k] !== DEFAULT_BALANCE.vorrat[k] ? 'anders' : ''}>
             <span>{TILE_INFO[k].name}</span>
             <Zahl label={`Vorrat ${TILE_INFO[k].name}`} wert={b.vorrat[k] ?? 0} onWert={(v) => setze({ ...b, vorrat: { ...b.vorrat, [k]: Math.max(0, Math.min(8, v)) } })} />
@@ -255,7 +244,7 @@ function Mechanik({ einst, setEinst, spiel }: { einst: Einstellungen; setEinst: 
     <>
       <p>Schalter wirken sofort, auch in der laufenden Partie.</p>
       <ul className="schalter">
-        {(Object.keys(MECHANIK) as (keyof Mechanics)[]).map((k) => (
+        {(Object.keys(MECHANIK) as (keyof Mechanics)[]).filter((k) => k !== 'alterung' && k !== 'kontakte' && k !== 'abbrand').map((k) => (
           <li key={k}>
             <label>
               <input
@@ -281,7 +270,6 @@ function Mechanik({ einst, setEinst, spiel }: { einst: Einstellungen; setEinst: 
 
 function Zustand({ s, spiel }: { s: GameState; spiel: Spiel }) {
   const [neu, setNeu] = useState<TileKind>('bypass')
-  const [karte, setKarte] = useState<CardId>('schwager')
   const aendere = (f: (next: GameState) => void) => {
     const next = structuredClone(s)
     f(next)
@@ -293,7 +281,6 @@ function Zustand({ s, spiel }: { s: GameState; spiel: Spiel }) {
     ['Bedarf jetzt (Karte)', s.bedarf[0], (n, v) => (n.bedarf[0] = Math.max(0, v))],
     ['Bedarf danach (Karte)', s.bedarf[1], (n, v) => (n.bedarf[1] = Math.max(0, v))],
     ['Schichtkasse', s.schichtkasse, (n, v) => (n.schichtkasse = v)],
-    ['Verschleißstufe', s.verschleissStufe, (n, v) => (n.verschleissStufe = Math.max(1, v))],
     ['Runden in dieser Schicht', s.rundenInSchicht, (n, v) => (n.rundenInSchicht = Math.max(0, v))],
   ]
   return (
@@ -320,23 +307,10 @@ function Zustand({ s, spiel }: { s: GameState; spiel: Spiel }) {
           </label>
         ))}
       </div>
-      <h3>Beziehung auf die Hand</h3>
-      <div className="reihe">
-        <select value={karte} onChange={(e) => setKarte(e.target.value as CardId)} aria-label="Karte">
-          {ALLE_KARTEN.map((c) => (
-            <option key={c} value={c}>
-              {CARD_INFO[c].name}
-            </option>
-          ))}
-        </select>
-        <button className="knopf" onClick={() => aendere((n) => n.players[n.aktiv].hand.push(karte))}>
-          Geben
-        </button>
-      </div>
       <h3>Felder</h3>
       <div className="reihe">
         <select value={neu} onChange={(e) => setNeu(e.target.value as TileKind)} aria-label="Neues Feld">
-          {ALLE.filter((k) => EXTRAS.includes(k)).map((k) => (
+          {ALLE.filter((k) => EXTRAS.includes(k) && k !== 'entgaser').map((k) => (
             <option key={k} value={k}>
               {TILE_INFO[k].name}
             </option>
@@ -348,7 +322,6 @@ function Zustand({ s, spiel }: { s: GameState; spiel: Spiel }) {
             aendere((n) => {
               const id = freieId(n, neu)
               n.tiles = sortiere([...n.tiles, neuesFeld(n, neu, id)])
-              n.verschleissStapel.push(id)
               benennen(n.tiles)
             })
           }
@@ -500,7 +473,7 @@ function abweichungen(b: Balance, m: Mechanics): string[] {
       const jetzt = b[k] as Record<string, number>
       const werk = DEFAULT_BALANCE[k] as Record<string, number>
       for (const x of Object.keys(werk)) if (jetzt[x] !== werk[x]) out.push(`${k === 'plaetze' ? 'Plätze' : 'Vorrat'} ${TILE_INFO[x as TileKind].name}: ${jetzt[x]} statt ${werk[x]}`)
-    } else out.push(`${WERTE[k] ?? (k === 'bedarfKarten' ? 'Bedarfskarten' : 'Verschleißkarten je Durchlauf')}: ${a} statt ${d}`)
+    } else if (WERTE[k] || k === 'bedarfKarten') out.push(`${WERTE[k] ?? 'Bedarfskarten'}: ${a} statt ${d}`)
   }
   for (const k of Object.keys(DEFAULT_MECHANICS) as (keyof Mechanics)[]) if (m[k] !== DEFAULT_MECHANICS[k]) out.push(`${MECHANIK[k][0]}: ${m[k] ? 'an' : 'aus'}`)
   return out
@@ -512,14 +485,13 @@ function berichtText(s: GameState): string {
     'Playtest-Bericht Reaktor-Architekten',
     `Seed ${s.seed}, ${s.szenario === 'lehre' ? 'Lehranlage' : 'Zufallsanlage'}, Runde ${s.runde}, Schicht ${s.schicht}`,
     `Spieler: ${s.players.map((p) => `${p.name} ${p.rubel} Rubel (${p.runden} Runden, ${p.strom} Strom, ${p.reparaturen} Reparaturen)`).join('; ')}`,
-    `Schichtkasse ${s.schichtkasse}, Spannung ${s.spannung}, Bedarf ${bedarfJetzt(s)}, Verschleißkarten je Runde ${karteZahl(s)}, Schmelzgefahr ${Math.round(risiko(s) * 100)} %`,
+    `Schichtkasse ${s.schichtkasse}, Spannung ${s.spannung}, Bedarf ${bedarfJetzt(s)}, Schmelzgefahr ${Math.round(risiko(s) * 100)} %`,
     s.ende ? `Ende: ${s.ende.art}, am Schalter ${s.ende.spieler}, verloren ${s.ende.verloren}, Strafe ${s.ende.strafe}` : 'Partie läuft',
     '',
     `Erste Synchronisation Runde ${st.anfahrRunde || '-'}, Synchronisationen ${st.synchronisationen}, davon unsauber ${st.fehlsyncs}`,
     `Strom ${st.strom}, verlangt ${st.bedarf}, Blackouts ${st.blackout}, Überspannungen ${st.ueberspannung}, Überdrehzahl ${st.ueberdrehzahl}, Überdruck ${st.ueberdruck}`,
     `Schwarze Chips ${st.schwarz}, Reparaturen ${st.reparaturen}, Flussstrafen ${st.flussStrafen}`,
     `Schichten: ${st.schichtBuch.map((b) => `${b.spieler} ${b.runden}R ${b.rubel} Rubel`).join(', ') || 'noch keine'}`,
-    `Karten gespielt: ${Object.entries(st.karten).map(([k, v]) => `${CARD_INFO[k as CardId].name} ${v}`).join(', ') || 'keine'}`,
     `Nutzung: ${Object.entries(st.nutzung).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0)).map(([k, v]) => `${TILE_INFO[k as TileKind].name} ${v}`).join(', ')}`,
     '',
     `Anlage: ${s.tiles.map((t) => `${t.name} [${Object.entries(t.chips).filter(([, v]) => v).map(([c, v]) => `${v} ${CHIP_NAME[c as Chip]}`).join(', ') || 'leer'}]`).join('; ')}`,

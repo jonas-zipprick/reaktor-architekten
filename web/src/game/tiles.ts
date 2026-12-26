@@ -105,9 +105,9 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   entgaser: {
     name: 'Entgaser',
-    regel: 'Leg 1 Dampf hinein: Am Rundenende wird 1 Verschleißkarte weniger gezogen. Der Dampf ist dann verbraucht.',
+    regel: 'Nimmt keinen Dampf mehr auf. Das Feld kommt im Fünfjahresplan nicht mehr vor.',
     schwarz: 'Fällt aus, wenn beide Plätze schwarz sind.',
-    ohne: 'Der Rost arbeitet jede Runde voll.',
+    ohne: 'Es fehlt nichts.',
     zone: 'dampf',
   },
   filter: {
