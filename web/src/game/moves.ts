@@ -82,6 +82,7 @@ export function griffe(s: GameState, t: Tile): Griff[] {
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
     case 'turbine':
+      push('dampf', dampf(t))
       push('dreh', n(t, 'dreh'))
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
@@ -172,10 +173,9 @@ function uranNach(s: GameState, from: Tile, to: Tile): Pruefung {
 
 function dampfNach(s: GameState, from: Tile, to: Tile): Pruefung {
   switch (to.kind) {
-    case 'turbine':
-      return nein('Der Dampf strömt am Rundenende von selbst in die Turbine.')
     case 'kondensator':
       return nein('In den Kondensator geht es nur über Turbine oder Bypass.')
+    case 'turbine':
     case 'trommel':
     case 'bypass':
     case 'druck':
@@ -190,7 +190,7 @@ function dampfNach(s: GameState, from: Tile, to: Tile): Pruefung {
       return { max: frei, grund: '' }
     }
     default:
-      return nein('Dampf gehört in die Trommel, den Bypass, den Druckbehälter, den Entgaser oder das Sicherheitsventil.')
+      return nein('Dampf gehört in die Turbine, die Trommel, den Bypass, den Druckbehälter, den Entgaser oder das Sicherheitsventil.')
   }
 }
 

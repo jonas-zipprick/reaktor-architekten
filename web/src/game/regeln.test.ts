@@ -38,6 +38,10 @@ describe('Grundkreislauf', () => {
     expect(pruefe(s, 'wasser', 'becken-1', 'kammer-1').max).toBe(3)
     s = zug(s, 'dampf', 'kammer-1', 'trommel-1', 2)
     s = rundeBeenden(s).state
+    expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(0)
+    expect(n(auf(s, 'trommel-1'), 'strahldampf')).toBe(2)
+    s = zug(s, 'dampf', 'trommel-1', 'turbine-1', 2)
+    s = rundeBeenden(s).state
     expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(2)
     expect(n(auf(s, 'kondensator-1'), 'strahl')).toBe(2)
   })
@@ -51,11 +55,16 @@ describe('Grundkreislauf', () => {
     s = rundeBeenden(s).state
     s = zug(s, 'dampf', 'kammer-1', 'trommel-1', 3)
     s = zug(s, 'dampf', 'kammer-1', 'trommel-1', 1)
+    s = zug(s, 'dampf', 'trommel-1', 'turbine-1', 3)
+    s = zug(s, 'dampf', 'trommel-1', 'turbine-1', 1)
     s = zug(s, 'wasser', 'kondensator-1', 'kammer-1', 3)
-    s = zug(s, 'wasser', 'fluss-1', 'kammer-1', 1)
     s = rundeBeenden(s).state
+    expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(4)
+    s = zug(s, 'wasser', 'kondensator-1', 'kammer-1', 3)
     s = zug(s, 'dampf', 'kammer-1', 'trommel-1', 3)
     s = zug(s, 'dampf', 'kammer-1', 'trommel-1', 1)
+    s = zug(s, 'dampf', 'trommel-1', 'turbine-1', 3)
+    s = zug(s, 'dampf', 'trommel-1', 'turbine-1', 1)
     s = rundeBeenden(s).state
     expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(8)
     const sauber = zug(s, 'stecker', 'generator-1', 'netz-1', 1)
@@ -160,19 +169,25 @@ describe('Dampf', () => {
     auf(s, 'kondensator-1').chips = {}
     auf(s, 'trommel-1').chips = { strahldampf: 4 }
     s = zug(s, 'dampf', 'trommel-1', 'bypass-1', 3)
+    s = zug(s, 'dampf', 'trommel-1', 'turbine-1', 1)
     s = rundeBeenden(s).state
     expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(1)
     expect(wasser(auf(s, 'kondensator-1'))).toBe(4)
   })
 
-  it('erklärt, warum er nicht von Hand in die Turbine geht', () => {
-    expect(pruefe(werk([]), 'dampf', 'trommel-1', 'turbine-1').grund).toContain('von selbst')
+  it('bleibt in der Trommel, bis ihn jemand auf die Turbine trägt', () => {
+    const s = werk([])
+    auf(s, 'trommel-1').chips = { dampf: 3 }
+    const t = anlageLaeuft(s).state
+    expect(n(auf(t, 'trommel-1'), 'dampf')).toBe(3)
+    expect(n(auf(t, 'turbine-1'), 'dreh')).toBe(0)
+    expect(pruefe(s, 'dampf', 'trommel-1', 'turbine-1').max).toBe(6)
   })
 
   it('beschädigt die Turbine über Drehzahl 10', () => {
     const s = werk(['kondensator'])
     add(auf(s, 'turbine-1'), 'dreh', 8)
-    auf(s, 'trommel-1').chips = { dampf: 4 }
+    auf(s, 'turbine-1').chips = { dampf: 4, dreh: 8 }
     const t = anlageLaeuft(s).state
     expect(n(auf(t, 'turbine-1'), 'dreh')).toBe(12)
     expect(n(auf(t, 'turbine-1'), 'schwarz')).toBe(2)
@@ -253,7 +268,7 @@ describe('Schicht', () => {
     expect(r.state.players[0].rubel).toBe(17)
     expect(r.state.phase).toBe('uebergabe')
     expect(r.state.aktiv).toBe(1)
-    expect(antreten(r.state).handgriffe).toBe(5)
+    expect(antreten(r.state).handgriffe).toBe(6)
   })
 
   it('endet spätestens, wenn keine Handgriffe mehr übrig sind', () => {
@@ -263,7 +278,7 @@ describe('Schicht', () => {
       s = rundeBeenden(s).state
       folge.push(s.handgriffe)
     }
-    expect(folge).toEqual([5, 5, 5, 4, 4, 4, 4, 4, 4])
+    expect(folge).toEqual([6, 6, 6, 5, 5, 5, 5, 5, 5])
     expect(mussUebergeben(s)).toBe(false)
   })
 
@@ -324,6 +339,12 @@ describe('Zufallsanlagen', () => {
         if (dampfDa > 0) s = zug(s, 'dampf', 'kammer-1', 'trommel-1', Math.min(3, dampfDa))
         const rest = (auf(s, 'kammer-1').chips.dampf ?? 0) + (auf(s, 'kammer-1').chips.strahldampf ?? 0)
         if (rest > 0 && s.handgriffe > 0) s = zug(s, 'dampf', 'kammer-1', 'trommel-1', rest)
+        const trommelDa = (auf(s, 'trommel-1').chips.dampf ?? 0) + (auf(s, 'trommel-1').chips.strahldampf ?? 0)
+        const fehlt = Math.max(0, 8 - n(auf(s, 'turbine-1'), 'dreh') - ((auf(s, 'turbine-1').chips.dampf ?? 0) + (auf(s, 'turbine-1').chips.strahldampf ?? 0)))
+        if (trommelDa > 0 && fehlt > 0 && s.handgriffe > 0) s = zug(s, 'dampf', 'trommel-1', 'turbine-1', Math.min(3, trommelDa, fehlt))
+        const noch = (auf(s, 'trommel-1').chips.dampf ?? 0) + (auf(s, 'trommel-1').chips.strahldampf ?? 0)
+        const fehltNoch = Math.max(0, 8 - n(auf(s, 'turbine-1'), 'dreh') - ((auf(s, 'turbine-1').chips.dampf ?? 0) + (auf(s, 'turbine-1').chips.strahldampf ?? 0)))
+        if (noch > 0 && fehltNoch > 0 && s.handgriffe > 0) s = zug(s, 'dampf', 'trommel-1', 'turbine-1', Math.min(noch, fehltNoch))
         for (let g = 0; g < 2; g++) {
           if (wasser(auf(s, 'kammer-1')) >= 4) break
           const quelle = s.tiles.find((t) => (t.kind === 'becken' || t.kind === 'kondensator') && wasser(t) >= 3)?.id ?? 'fluss-1'

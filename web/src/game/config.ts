@@ -1,10 +1,10 @@
 import type { Balance, Mechanics } from './types.ts'
 
 export const DEFAULT_BALANCE: Balance = {
-  handgriffe: 5,
+  handgriffe: 6,
   handgroesse: 3,
   frischeRunden: 3,
-  minHandgriffe: 4,
+  minHandgriffe: 5,
   mindestRunden: 1,
   kammerUran: 6,
   volleLadung: 4,

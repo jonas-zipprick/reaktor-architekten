@@ -72,25 +72,45 @@ export function bewerte(s: GameState, g: Gewicht): number {
   for (const t of lauf.tiles) reserve += wasser(t) * (t.kind === 'kammer' ? 0.35 : 0.2)
   v += Math.min(4, reserve)
   v -= n(eins(lauf, 'fluss'), 'gruen') * 0.25
-  // Dampf in der Trommel wird diese Runde Strom. Dampf in der Kammer muss erst hin.
-  if (amNetz(lauf)) v += Math.min(dampf(eins(lauf, 'trommel')), bedarfJetzt(lauf)) * 0.3
+  // Nur Dampf auf der Turbine wird diese Runde Strom. Trommel und Kammer muss der Spieler erst tragen.
+  if (amNetz(lauf)) v += Math.min(dampf(eins(lauf, 'turbine')), bedarfJetzt(lauf)) * 0.3
   for (const k of alle(lauf, 'kammer')) v -= dampf(k) * 0.45
   for (const t of alle(lauf, 'tauscher')) v -= dampf(t) * 0.45
+  v -= dampf(eins(lauf, 'trommel')) * 0.2
   return v
 }
 
-/** Trägt Dampf aus Kammer und Wärmetauscher zur Trommel, solange Handgriffe und Platz reichen. */
+/** Trägt Dampf zur Trommel und von dort so viel auf die Turbine, wie Drehzahl oder Bedarf gerade brauchen. */
 function trageDampf(s: GameState, wege?: Move[]): void {
   const trommel = eins(s, 'trommel')
+  const turbine = eins(s, 'turbine')
+  const knapp = () => alle(s, 'kammer').some((k) => n(k, 'uran') > 0 && wasser(k) < n(k, 'uran'))
   for (const quelle of [...alle(s, 'kammer'), ...alle(s, 'tauscher')]) {
-    while (s.handgriffe > 0 && dampf(quelle) > 0 && freiDampf(s, trommel) > 0) {
+    while (s.handgriffe > (knapp() ? 1 : 0) && dampf(quelle) > 0 && freiDampf(s, trommel) <= 0 && dampf(trommel) > 0 && freiDampf(s, turbine) > 0) {
+      const frei = legalMoves(s)
+        .filter((x) => x.fam === 'dampf' && x.from === trommel.id && x.to === turbine.id)
+        .sort((a, b) => b.n - a.n)[0]
+      if (!frei) break
+      fuehreAus(s, frei)
+      wege?.push(frei)
+    }
+    while (s.handgriffe > (knapp() ? 1 : 0) && dampf(quelle) > 0 && freiDampf(s, trommel) > 0) {
       const m = legalMoves(s)
         .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === trommel.id)
         .sort((a, b) => b.n - a.n)[0]
-      if (!m) return
+      if (!m) break
       fuehreAus(s, m)
       wege?.push(m)
     }
+  }
+  const ziel = amNetz(s) ? bedarfJetzt(s) : Math.max(0, s.balance.syncDrehzahl - n(turbine, 'dreh'))
+  while (s.handgriffe > (knapp() ? 1 : 0) && dampf(trommel) > 0 && dampf(turbine) < ziel && freiDampf(s, turbine) > 0) {
+    const m = legalMoves(s)
+      .filter((x) => x.fam === 'dampf' && x.from === trommel.id && x.to === turbine.id && dampf(turbine) + x.n <= ziel)
+      .sort((a, b) => b.n - a.n)[0]
+    if (!m) break
+    fuehreAus(s, m)
+    wege?.push(m)
   }
 }
 

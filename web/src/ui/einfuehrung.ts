@@ -62,6 +62,13 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   if (inKammerJetzt > 0 && s.handgriffe > 0 && pruefe(s, 'dampf', kammer.id, trommel.id).max > 0) {
     return { text: 'Wärme und Wasser sind zu Dampf geworden. Der bleibt in der Kammer. Trag ihn selbst zur Dampftrommel.', von: kammer.id, nach: trommel.id, n: Math.min(3, inKammerJetzt) }
   }
+  const trommelDampf = dampf(trommel)
+  const turbinenDampf = dampf(turbine)
+  const turbinenZiel = amNetz(s) ? bedarfJetzt(s) : Math.max(0, s.balance.syncDrehzahl - dreh)
+  if (trommelDampf > 0 && turbinenDampf < turbinenZiel && s.handgriffe > 0 && pruefe(s, 'dampf', trommel.id, turbine.id).max > 0) {
+    const nimm = Math.min(3, trommelDampf, turbinenZiel - turbinenDampf, pruefe(s, 'dampf', trommel.id, turbine.id).max)
+    return { text: `Der Dampf bleibt in der Trommel, bis du ihn trägst. Leg ${nimm} auf die Turbine. Was du nicht brauchst, bleibt liegen oder geht später am Bypass vorbei.`, von: trommel.id, nach: turbine.id, n: nimm }
+  }
   const freiInKammer = s.balance.kammerWasser - blau - inKammerJetzt
   if (s.runde > 1 && restwaerme >= 2 && !jetztStecken && s.handgriffe > 0 && freiInKammer > 0) {
     return { text: `Das Wasser reicht nicht für alle Wärme. ${restwaerme} bleiben in der Kammer liegen, und mehr als ${plaetze(s, kammer) - n(kammer, 'schwarz')} hält sie nicht aus. Trag Wasser nach.`, von: quelle?.id, nach: kammer.id }
@@ -80,8 +87,8 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
     if (uran > 0 && blau < uran && freiInKammer > 0 && s.handgriffe > 0 && quelle) {
       return { text: 'In der Kammer fehlt Wasser. Nimm Wasser aus dem Becken oder dem Kondensator und trag es in die Kammer.', von: quelle.id, nach: kammer.id }
     }
-    const d = dampf(trommel)
-    const danach = dreh + d
+    const aufTurbine = dampf(turbine)
+    const danach = dreh + aufTurbine
     const fehlt = s.balance.syncDrehzahl - danach
     if (jetztStecken) {
       const zuviel = dreh - s.balance.syncDrehzahl
@@ -92,12 +99,15 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
         nach: 'netz-1',
       }
     }
-    if (dreh + d === s.balance.syncDrehzahl) return { text: `Dreht mit ${dreh}, dazu ${d} Dampf: Nach dieser Runde steht die Turbine auf 8.`, knopf: 'runde' }
-    if (d > 0 && fehlt > 0 && fehlt < uran && s.handgriffe > 0 && pruefe(s, 'uran', kammer.id, 'stab-1').max > 0) {
+    if (aufTurbine > 0 && uran > 0 && blau < uran && freiInKammer > 0 && s.handgriffe > 0 && quelle) {
+      return { text: 'In der Kammer fehlt Wasser. Nimm Wasser aus dem Becken oder dem Kondensator und trag es in die Kammer.', von: quelle.id, nach: kammer.id }
+    }
+    if (aufTurbine > 0 && danach === s.balance.syncDrehzahl) return { text: `Dreht mit ${dreh}, dazu ${aufTurbine} Dampf auf der Turbine: Nach dieser Runde steht sie auf 8.`, knopf: 'runde' }
+    if (aufTurbine > 0 && fehlt > 0 && fehlt < uran && s.handgriffe > 0 && pruefe(s, 'uran', kammer.id, 'stab-1').max > 0) {
       return { text: `Nach dieser Runde dreht die Turbine mit ${danach}. Dann fehlt nur noch ${fehlt}, und dafür genügt ${fehlt} Uran. Leg ${uran - fehlt} zurück auf den Kontrollstab.`, von: kammer.id, nach: 'stab-1', n: Math.min(uran - fehlt, pruefe(s, 'uran', kammer.id, 'stab-1').max) }
     }
-    if (d > 0 && s.runde > 2) return { text: `Nach dieser Runde dreht die Turbine mit ${danach}. Das Ziel ist ${s.balance.syncDrehzahl}.`, knopf: 'runde' }
-    if (d > 0) return { text: `Der Dampf liegt in der Trommel. Am Rundenende dreht jeder Dampf die Turbine um 1 hoch, das Ziel ist 8. Beende die Runde.`, knopf: 'runde' }
+    if (aufTurbine > 0 && s.runde > 2) return { text: `Nach dieser Runde dreht die Turbine mit ${danach}. Das Ziel ist ${s.balance.syncDrehzahl}.`, knopf: 'runde' }
+    if (aufTurbine > 0) return { text: `Der Dampf liegt auf der Turbine. Am Rundenende dreht jeder Dampf sie um 1 hoch, das Ziel ist 8. Beende die Runde.`, knopf: 'runde' }
     if (uran === 0) return { text: 'Ohne Uran keine Wärme, ohne Wärme kein Dampf.', von: 'stab-1', nach: kammer.id }
     return { text: 'Erst entsteht Dampf in der Kammer. Den trägst du danach zur Trommel. Beende die Runde.', knopf: 'runde' }
   }

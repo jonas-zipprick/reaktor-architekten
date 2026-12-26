@@ -41,7 +41,7 @@ export function vorschau(s: GameState): Vorschau {
     const b = anlageLaeuft(nach, 'leise')
     if (b.geschmolzen) warne(b.geschmolzen, 'Schmilzt in 2 Runden', 'schlimm')
   }
-  const d = dampf(eins(s, 'trommel'))
+  const d = dampf(eins(s, 'turbine'))
   const generator = eins(s, 'generator')
   if (amNetz(s) && d > heil(s, generator)) warne(generator.id, `Schafft nur ${heil(s, generator)} Strom`, 'warn')
   const netz = eins(s, 'netz')

@@ -88,7 +88,7 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
     case 'endlager':
       return fuelle(block(p, klein), mal(t, 'schwarz'), 0, 'maschine')
     case 'turbine':
-      return fuelle(reihe(p, 62, 132, 10.5), [], schwarz, 'maschine')
+      return fuelle(reihe(p, 62, 132, 10.5), [...mal(t, 'dampf'), ...mal(t, 'strahldampf')], schwarz, 'dampf')
     case 'generator': {
       const oben = Math.ceil(p / 2)
       const orte = [...reihe(oben, 41, 170, 11), ...reihe(p - oben, 65, 116, 11)]

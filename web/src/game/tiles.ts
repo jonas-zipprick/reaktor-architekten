@@ -32,13 +32,13 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   trommel: {
     name: 'Dampftrommel',
-    regel: 'Nimmt den Dampf auf, den du aus der Kammer herträgst. Am Rundenende strömt alles, was hier liegt, zur Turbine.',
+    regel: 'Nimmt den Dampf auf, den du aus der Kammer herträgst. Zur Turbine oder am Bypass vorbei trägst du ihn selbst.',
     schwarz: 'Passt Dampf nicht hinein, reißt die Trommel: Der Dampf ist weg, dazu 1 schwarzer Chip.',
     zone: 'dampf',
   },
   turbine: {
     name: 'Turbine',
-    regel: 'Ohne Netz dreht jeder Dampf sie um 1 hoch, am Netz wird er zu Strom. Über Drehzahl 10 nimmt sie Schaden.',
+    regel: 'Dampf, den du herträgst, dreht sie ohne Netz um 1 hoch, am Netz wird er zu Strom. Über Drehzahl 10 nimmt sie Schaden.',
     schwarz: 'Mehr Dampf als freie Plätze geht durch, kostet aber je 1 schwarzen Chip.',
     zone: 'strom',
   },

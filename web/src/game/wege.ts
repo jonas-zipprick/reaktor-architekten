@@ -7,8 +7,8 @@ export interface Weg {
 }
 
 const WASSER: TileKind[] = ['fluss', 'kammer', 'kondensator', 'becken', 'tauscher']
-const DAMPF_ZIEL: TileKind[] = ['trommel', 'bypass', 'druck', 'sicherheit', 'entgaser']
-const DAMPF_QUELLE: TileKind[] = ['kammer', 'trommel', 'druck', 'bypass', 'tauscher']
+const DAMPF_ZIEL: TileKind[] = ['turbine', 'trommel', 'bypass', 'druck', 'sicherheit', 'entgaser']
+const DAMPF_QUELLE: TileKind[] = ['kammer', 'trommel', 'druck', 'bypass', 'tauscher', 'turbine']
 const WAERME_QUELLE: TileKind[] = ['kammer', 'tauscher']
 
 /** Chiparten, die von diesem Feld überhaupt fortgetragen werden dürfen. */
@@ -32,7 +32,7 @@ export function familienVon(kind: TileKind): Fam[] {
     case 'bypass':
       return ['dampf', 'schwarz']
     case 'turbine':
-      return ['dreh', 'schwarz']
+      return ['dampf', 'dreh', 'schwarz']
     case 'generator':
       return ['stecker', 'schwarz']
     case 'netz':

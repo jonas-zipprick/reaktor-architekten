@@ -58,7 +58,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           meisten hat.
         </p>
         <p>
-          <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Du hast 5 je Runde. Ab der vierten Runde einer Schicht wird es weniger, aber nie unter 4. Übergeben darfst du nach der ersten Runde.
+          <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Du hast 6 je Runde. Ab der vierten Runde einer Schicht wird es weniger, aber nie unter 5. Übergeben darfst du nach der ersten Runde.
         </p>
         <p>
           <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. Eine ganz schwarze Kammer läuft weiter, verträgt aber keine Restwärme mehr. Passt die Wärme nicht auf die freien Plätze, schmilzt der Kern.
@@ -73,7 +73,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Verschleiß.</b> Karten ziehen, das genannte Feld bekommt einen schwarzen Chip. Ist der Stapel durch, wird neu gemischt und ab dann mehr gezogen.
         </li>
         <li>
-          <b>Dampf.</b> Dampf in der Trommel strömt durch die Turbine in den Kondensator. Am Netz wird er Strom, sonst Drehzahl. Dampf in Kammer und Wärmetauscher bleibt liegen, bis du ihn trägst.
+          <b>Dampf.</b> Dampf auf der Turbine wird am Netz zu Strom, sonst zu Drehzahl, und geht in den Kondensator. Dampf in Kammer, Wärmetauscher und Trommel bleibt liegen, bis du ihn trägst.
         </li>
         <li>
           <b>Kern.</b> Jedes Uran macht 1 Wärme, eine trockene Kammer 1 mehr. Der Wärmetauscher nimmt Wärme, wenn Wasser darauf liegt, und lässt den Dampf dort. Sonst werden Wärme und Wasser in der Kammer zu Dampf. Übrige Wärme bleibt.

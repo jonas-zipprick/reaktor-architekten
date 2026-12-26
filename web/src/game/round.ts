@@ -79,7 +79,7 @@ function schaden(l: Lauf, t: Tile, k: number): number {
   } else if (t.kind === 'stab') {
     const zuviel = n(t, 'uran') - platz
     if (zuviel > 0) add(t, 'uran', -zuviel)
-  } else if (t.kind === 'trommel') {
+  } else if (t.kind === 'trommel' || t.kind === 'turbine') {
     let zuviel = dampf(t) - platz
     while (zuviel-- > 0) add(t, n(t, 'strahldampf') > 0 ? 'strahldampf' : 'dampf', -1)
   } else if (t.kind === 'tauscher') {
@@ -127,21 +127,21 @@ function dampfPhase(l: Lauf): void {
   const turbine = eins(s, 'turbine')
   const generator = eins(s, 'generator')
   const netz = eins(s, 'netz')
-  const d = dampf(trommel)
+  const d = dampf(turbine)
   const steht = kaputt(s, turbine)
+  if (dampf(trommel) > 0) sag(l, `${dampf(trommel)} Dampf ${dampf(trommel) === 1 ? 'bleibt' : 'bleiben'} in der Trommel. Trag ihn selbst zur Turbine oder am Bypass vorbei.`)
   if (steht) {
-    if (d > 0) sag(l, 'Die Turbine ist kaputt. Der Dampf staut sich in der Trommel.', 'schlimm')
+    if (d > 0) sag(l, 'Die Turbine ist kaputt. Der Dampf bleibt liegen.', 'schlimm')
     turbine.chips.dreh = 0
     if (amNetz(s)) {
       trenne(s)
       sag(l, 'Ohne Turbine kein Netz.', 'schlimm')
     }
   } else if (d > 0) {
-    const sauber = n(trommel, 'dampf')
-    const strahlend = n(trommel, 'strahldampf')
-    trommel.chips.dampf = 0
-    trommel.chips.strahldampf = 0
-    fliesse(l, trommel.id, turbine.id, strahlend > 0 ? 'strahldampf' : 'dampf', d)
+    const sauber = n(turbine, 'dampf')
+    const strahlend = n(turbine, 'strahldampf')
+    turbine.chips.dampf = 0
+    turbine.chips.strahldampf = 0
     const zuviel = d - heil(s, turbine)
     if (amNetz(s)) {
       l.strom = Math.min(d, heil(s, generator))
