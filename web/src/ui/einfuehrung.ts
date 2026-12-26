@@ -116,7 +116,15 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
 
   if (!amNetz(s)) {
     if (s.runde === 1) {
-      if (blau < 1) return { text: quelle?.kind === 'kondensator' ? 'Im Kondensator liegt sauberes Wasser. Nimm 1 und trag es in die Kammer.' : 'Erst Wasser: Tippe auf das Wasser, dann auf die Kammer.', von: quelle?.id, nach: kammer.id, n: 1 }
+      if (blau < 2 && quelle) {
+        const nimm = Math.min(2 - blau, pruefe(s, 'wasser', quelle.id, kammer.id).max)
+        if (nimm > 0) {
+          const text = blau === 0
+            ? (quelle.kind === 'kondensator' ? 'Im Kondensator liegt sauberes Wasser. Nimm 2 und trag sie in die Kammer.' : 'Erst Wasser: Tippe auf das Wasser, dann auf die Kammer. Nimm gleich 2.')
+            : (quelle.kind === 'kondensator' ? 'Trag noch das fehlende Wasser aus dem Kondensator in die Kammer.' : 'Trag noch das fehlende Wasser in die Kammer.')
+          return { text, von: quelle.id, nach: kammer.id, n: nimm }
+        }
+      }
       if (uran === 0 && n(lager, 'uran') > 0) return { text: 'Uran liegt im Zwischenlager und tut dort nichts. Trag 1 in die Kammer.', von: lager.id, nach: kammer.id, n: 1 }
       return { text: 'Mehr brauchst du nicht zu tun. Beende die Runde. Der Balken wird zur Hitze, daraus wird Dampf.', knopf: 'runde' }
     }
