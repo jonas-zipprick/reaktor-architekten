@@ -503,7 +503,7 @@ function verschleiss(l: Lauf): void {
     const k = schaden(l, t, 1)
     if (k > 0) {
       const hin = kaputt(s, t) && t.kind !== 'endlager' && t.kind !== 'filter'
-      sag(l, `${t.name}: ${hin ? 'kaputt. ' : ''}${ROST[t.kind] ?? 'Rost.'}`, hin ? 'schlimm' : 'warn')
+      sag(l, `${t.name}: ${hin ? (t.kind === 'kammer' ? 'kein heiler Platz mehr. ' : 'kaputt. ') : ''}${ROST[t.kind] ?? 'Rost.'}`, hin ? 'schlimm' : 'warn')
     } else sag(l, `${t.name}: noch kaputter geht nicht.`)
   }
   schritt(l, 'Verschleiß')

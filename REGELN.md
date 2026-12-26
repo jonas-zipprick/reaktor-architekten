@@ -9,7 +9,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel. Wer übergibt
 ## Drei Grundsätze
 
 1. **Ein Handgriff** trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Entfernung spielt keine Rolle.
-2. **Schwarze Chips nehmen Plätze weg.** Sind alle Plätze eines Felds schwarz, ist es kaputt.
+2. **Schwarze Chips nehmen Plätze weg.** Sind alle Plätze eines Felds schwarz, ist es kaputt. Nur eine Kammer läuft auch dann weiter, verträgt aber keine Restwärme mehr.
 3. **Es gibt nur ein Ende.** Liegt in einer Kammer mehr Wärme, als freie Wärmeplätze da sind, schmilzt der Kern.
 
 ## Material

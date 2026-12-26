@@ -61,7 +61,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Du hast 4 je Runde. Ab der vierten Runde einer Schicht wird es jede Runde einer weniger, bei 0 musst du übergeben.
         </p>
         <p>
-          <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. Passt in einer Kammer die Wärme nicht mehr auf die freien Plätze, schmilzt der Kern.
+          <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. Eine ganz schwarze Kammer läuft weiter, verträgt aber keine Restwärme mehr. Passt die Wärme nicht auf die freien Plätze, schmilzt der Kern.
         </p>
         <p>
           <b>Anfahren.</b> Ohne Netz dreht jeder Dampf die Turbine um 1 hoch. Mit 4 Uran steht sie auf 4, dann auf 8. Bei 8 trägst du den Stecker vom Generator ins Netz, ab da ist jeder Dampf 1 Strom und 1 Rubel.
@@ -215,6 +215,7 @@ export function Uebergabe({ s, onAntritt }: { s: GameState; onAntritt: () => voi
   const schwarz = maschinen.reduce((a, t) => a + n(t, 'schwarz'), 0)
   const orte = maschinen.filter((t) => n(t, 'schwarz') > 0).length
   const kaputt = maschinen.filter((t) => n(t, 'schwarz') > 0 && n(t, 'schwarz') >= (s.balance.plaetze[t.kind as 'kammer'] ?? 99))
+  const ausgefallen = kaputt.filter((t) => t.kind !== 'kammer')
   const heiss = alle(s, 'kammer').reduce((a, k) => a + n(k, 'waerme'), 0)
   const r = Math.round(risiko(s) * 100)
   return (
@@ -229,7 +230,8 @@ export function Uebergabe({ s, onAntritt }: { s: GameState; onAntritt: () => voi
         )}
         <ul className="maengel">
           <li>{schwarz === 0 ? 'Kein sichtbarer Verschleiß' : `${schwarz} schwarze${schwarz === 1 ? 'r Chip' : ' Chips'} auf ${orte} ${orte === 1 ? 'Feld' : 'Feldern'}`}</li>
-          <li>{kaputt.length === 0 ? 'Alle Felder laufen' : `Kaputt: ${kaputt.map((t) => t.name).join(', ')}`}</li>
+          <li>{ausgefallen.length === 0 ? 'Alle Felder laufen' : `Kaputt: ${ausgefallen.map((t) => t.name).join(', ')}`}</li>
+          {kaputt.length > ausgefallen.length && <li className="schlimm">{kaputt.filter((t) => t.kind === 'kammer').map((t) => t.name).join(', ')} ohne Reserve</li>}
           <li>{heiss === 0 ? 'Keine Restwärme' : `${heiss} Wärme liegt noch in ${alle(s, 'kammer').length === 1 ? 'der Kammer' : 'den Kammern'}`}</li>
           <li className={r > 0 ? 'schlimm' : ''}>Schmelzgefahr ohne Eingriff: {r} %</li>
         </ul>

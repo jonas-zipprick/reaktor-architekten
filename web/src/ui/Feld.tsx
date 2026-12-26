@@ -171,10 +171,10 @@ export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProp
         </g>
       ))}
       {kaputt && (
-        <g transform="rotate(-11)">
-          <rect x="-62" y="-20" width="124" height="38" rx="4" fill="#fbf4e2" stroke="#b02a1a" strokeWidth="4" />
-          <text y="9" className="f-titel" fontSize="26" textAnchor="middle" fill="#b02a1a">
-            KAPUTT
+        <g transform={t.kind === 'kammer' ? `translate(0 ${liste[liste.length - 1].y}) rotate(-4)` : 'rotate(-11)'}>
+          <rect x="-62" y={t.kind === 'kammer' ? -14 : -20} width="124" height={t.kind === 'kammer' ? 27 : 38} rx="4" fill="#fbf4e2" stroke="#b02a1a" strokeWidth={t.kind === 'kammer' ? 3 : 4} />
+          <text y={t.kind === 'kammer' ? 5 : 9} className="f-titel" fontSize={t.kind === 'kammer' ? 14 : 26} textAnchor="middle" fill="#b02a1a">
+            {t.kind === 'kammer' ? 'OHNE RESERVE' : 'KAPUTT'}
           </text>
         </g>
       )}
