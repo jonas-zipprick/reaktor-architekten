@@ -28,6 +28,8 @@ npm run build
 - `web/src/ui`: Brett, Leisten, Regelheft, Konstruktionsbüro
 - `web/sim`: automatische Partien ohne Oberfläche
 
+Die App hat bewusst keinen Service Worker und läuft nur online, damit immer der neueste Stand startet. `web/public/sw.js` räumt den früheren ab und muss liegen bleiben. Offene Tabs prüfen selbst auf einen neuen Stand (`web/src/aktualitaet.ts`).
+
 ```bash
 npm run playtest -- 120                # vier Spielweisen auf beiden Anlagen
 npm run playtest -- 80 --hotseat       # drei Spielweisen gegeneinander

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { meldeLage, standText, zurueckAnDenTisch } from '../aktualitaet.ts'
 import type { Szenario } from '../game/ablauf.ts'
 import { ladeEinstellungen, ladePartie, raeumeAltesAuf, sichereEinstellungen, type Einstellungen } from '../game/storage.ts'
 import { Blatt, Ende, FeldBlatt, Lieferschein, Regelheft, Schichtbuch, Uebergabe } from './Blaetter.tsx'
@@ -32,11 +33,12 @@ export function App() {
   }, [])
   const [anfang] = useState(ladePartie)
   const spiel = useSpiel(anfang, einst, setEinst)
-  const [amTisch, setAmTisch] = useState(false)
+  const [amTisch, setAmTisch] = useState(zurueckAnDenTisch)
   const [offen, setOffen] = useState<Offen>(null)
   const [vorschauAn, setVorschauAn] = useState(false)
   const [zeigt, setZeigt] = useState(false)
   const { s, zeige, film, gefahr } = spiel
+  useEffect(() => meldeLage({ amTisch, beschaeftigt: Boolean(film) }), [amTisch, film])
 
   const beginne = (szenario: Szenario, spieler: string[], seed: string) => {
     setEinst({ ...einst, namen: spieler })
@@ -137,6 +139,7 @@ export function App() {
             <button className="textknopf" onClick={() => setOffen('buero')}>
               Konstruktionsbüro
             </button>
+            <p className="stand">{standText()}</p>
           </div>
         </Blatt>
       )}
