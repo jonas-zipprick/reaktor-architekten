@@ -2,8 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import './index.css'
-import { App } from './ui/App'
-import { ErrorBoundary } from './ui/ErrorBoundary'
+import { App } from './ui/App.tsx'
+import { ErrorBoundary } from './ui/ErrorBoundary.tsx'
 
 try {
   registerSW({ immediate: true })

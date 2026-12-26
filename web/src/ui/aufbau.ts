@@ -1,0 +1,125 @@
+import { n, plaetze } from '../game/anlage.ts'
+import type { Chip, Fam, GameState, Tile } from '../game/types.ts'
+
+/** Ein gedruckter Kreis auf dem Feld, belegt oder leer. Koordinaten im Feld: Breite 200, Höhe 230, Mitte 0/0. */
+export interface Platz {
+  x: number
+  y: number
+  r: number
+  chip: Chip | null
+  fam: Fam | null
+  ring: 'wasser' | 'uran' | 'waerme' | 'dampf' | 'maschine' | 'keiner'
+}
+
+function reihe(anzahl: number, y: number, breite: number, rMax: number): { x: number; y: number; r: number }[] {
+  const schritt = Math.min(rMax * 2 + 5, breite / Math.max(1, anzahl))
+  const r = Math.min(rMax, schritt / 2 - 1)
+  return Array.from({ length: anzahl }, (_, i) => ({ x: (i - (anzahl - 1) / 2) * schritt, y, r }))
+}
+
+/** Verteilt Plätze auf ein bis drei Reihen. */
+function block(anzahl: number, klein: boolean): { x: number; y: number; r: number }[] {
+  const plus = klein ? 2 : 0
+  if (anzahl <= 0) return []
+  if (anzahl <= 2) return reihe(anzahl, 22, 150, 24 + plus)
+  if (anzahl === 3) return reihe(3, 22, 172, 23 + plus)
+  if (anzahl === 4) return reihe(4, 22, 184, 20 + plus)
+  if (anzahl <= 6) {
+    const oben = Math.ceil(anzahl / 2)
+    return [...reihe(oben, 1, 170, 20 + plus), ...reihe(anzahl - oben, 46, 170, 20 + plus)]
+  }
+  if (anzahl <= 8) {
+    const oben = Math.ceil(anzahl / 2)
+    return [...reihe(oben, 1, 184, 19 + plus), ...reihe(anzahl - oben, 43, 176, 19 + plus)]
+  }
+  const je = Math.ceil(anzahl / 3)
+  const oben = Math.min(je, anzahl)
+  const mitte = Math.min(je, anzahl - oben)
+  return [...reihe(oben, -8, 186, 16), ...reihe(mitte, 24, 186, 16), ...reihe(anzahl - oben - mitte, 56, 160, 16)]
+}
+
+const FAM: Record<Chip, Fam | null> = {
+  wasser: 'wasser', schmutz: 'wasser', strahl: 'wasser', dampf: 'dampf', strahldampf: 'dampf', uran: 'uran', xenon: null,
+  waerme: 'waerme', schwarz: 'schwarz', gruen: null, dreh: 'dreh', stecker: 'stecker',
+}
+
+function fuelle(orte: { x: number; y: number; r: number }[], inhalt: Chip[], schwarz: number, ring: Platz['ring']): Platz[] {
+  return orte.map((o, i) => {
+    const vonRechts = orte.length - 1 - i
+    const chip = vonRechts < schwarz ? 'schwarz' : (inhalt[i] ?? null)
+    return { ...o, chip, fam: chip ? FAM[chip] : null, ring }
+  })
+}
+
+const mal = (t: Tile, c: Chip): Chip[] => Array.from({ length: n(t, c) }, () => c)
+const wasserChips = (t: Tile): Chip[] => [...mal(t, 'wasser'), ...mal(t, 'strahl'), ...mal(t, 'schmutz')]
+
+export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
+  const p = plaetze(s, t)
+  const schwarz = n(t, 'schwarz')
+  switch (t.kind) {
+    case 'kammer': {
+      const uran = Math.max(s.balance.kammerUran, n(t, 'uran') + n(t, 'xenon'))
+      const heiss = n(t, 'waerme')
+      const r = klein ? 15 : 14
+      return [
+        ...fuelle(reihe(uran, klein ? -28 : -24, 190, r), [...mal(t, 'uran'), ...mal(t, 'xenon')], 0, 'uran'),
+        ...fuelle(reihe(s.balance.kammerWasser, klein ? 7 : 9, 190, r), wasserChips(t), 0, 'wasser'),
+        ...fuelle(reihe(Math.max(p, heiss + schwarz), klein ? 43 : 43, 180, klein ? 17 : 16), mal(t, 'waerme'), schwarz, 'waerme'),
+      ]
+    }
+    case 'stab':
+      return fuelle(block(p, klein), mal(t, 'uran'), schwarz, 'uran')
+    case 'kondensator':
+    case 'becken':
+    case 'tauscher':
+      return fuelle(block(p, klein), wasserChips(t), schwarz, 'wasser')
+    case 'trommel':
+    case 'bypass':
+    case 'druck':
+    case 'sicherheit':
+    case 'entgaser':
+      return fuelle(block(p, klein), [...mal(t, 'dampf'), ...mal(t, 'strahldampf')], schwarz, 'dampf')
+    case 'kuehlturm':
+      return fuelle(block(p, klein), mal(t, 'waerme'), schwarz, 'waerme')
+    case 'filter':
+    case 'endlager':
+      return fuelle(block(p, klein), mal(t, 'schwarz'), 0, 'maschine')
+    case 'turbine':
+      return fuelle(reihe(p, 64, 150, 11), [], schwarz, 'maschine')
+    case 'generator': {
+      const orte = reihe(p, 54, 184, 11)
+      const stecker: Platz[] = n(t, 'stecker') > 0 ? [{ x: 0, y: 6, r: 25, chip: 'stecker', fam: 'stecker', ring: 'keiner' }] : [{ x: 0, y: 6, r: 25, chip: null, fam: null, ring: 'keiner' }]
+      return [...stecker, ...fuelle(orte, [], schwarz, 'maschine')]
+    }
+    case 'netz':
+      return [{ x: -62, y: -4, r: 23, chip: n(t, 'stecker') > 0 ? 'stecker' : null, fam: n(t, 'stecker') > 0 ? 'stecker' : null, ring: 'keiner' }]
+    case 'fluss': {
+      const marken = [...mal(t, 'schwarz'), ...mal(t, 'gruen')]
+      const zeigen = marken.slice(0, 8)
+      return [
+        { x: -52, y: 14, r: klein ? 27 : 25, chip: 'wasser', fam: 'wasser', ring: 'keiner' },
+        ...zeigen.map((chip, i): Platz => ({ x: 6 + (i % 4) * 25 - (i > 3 ? 6 : 0), y: i < 4 ? 2 : 32, r: 12.5, chip, fam: chip === 'schwarz' ? 'schwarz' : null, ring: 'keiner' })),
+      ]
+    }
+    case 'lager':
+      return [{ x: 0, y: 20, r: 27, chip: 'uran', fam: 'uran', ring: 'keiner' }]
+    default:
+      return fuelle(block(p, klein), t.kind === 'bremse' ? mal(t, 'dreh') : [], schwarz, 'maschine')
+  }
+}
+
+/** Welche Chipsorte liegt am nächsten an diesem Punkt? Nur Sorten, die man aufnehmen kann. */
+export function naechsteFam(plaetzeListe: Platz[], x: number, y: number, erlaubt: Fam[], dreh: boolean): Fam | null {
+  let best: { fam: Fam; d: number } | null = null
+  for (const p of plaetzeListe) {
+    if (!p.fam || !erlaubt.includes(p.fam)) continue
+    const d = Math.hypot((p.x - x) * 0.6, p.y - y) - p.r
+    if (!best || d < best.d) best = { fam: p.fam, d }
+  }
+  if (dreh && erlaubt.includes('dreh')) {
+    const d = Math.hypot(x * 0.6, y - 10) - 40
+    if (!best || d < best.d) best = { fam: 'dreh', d }
+  }
+  return best?.fam ?? null
+}

@@ -11,6 +11,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/pt-sans": "^6.0.0",
+    "@fontsource/pt-sans-narrow": "^6.0.0",
+    "@fontsource/pt-serif": "^6.0.0",
+    "@fontsource/russo-one": "^6.0.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },

@@ -1,0 +1,202 @@
+import { memo } from 'react'
+import { bedarfJetzt, n } from '../game/anlage.ts'
+import { TILE_INFO } from '../game/tiles.ts'
+import type { GameState, Tile } from '../game/types.ts'
+import { aufbau, type Platz } from './aufbau.ts'
+import { Bild } from './Bild.tsx'
+import { ChipBild } from './Chip.tsx'
+
+const HEX = 'M0-113L98-57V57L0 113L-98 57V-57Z'
+
+const PAPIER = {
+  wasser: { grund: '#cfdedb', kopf: '#8db9bf', rand: '#6d8f93' },
+  kern: { grund: '#ecd6bd', kopf: '#df9b73', rand: '#a8694a' },
+  dampf: { grund: '#e3dccb', kopf: '#c3b9a4', rand: '#8f8570' },
+  strom: { grund: '#f0dfae', kopf: '#e0b04a', rand: '#a67d28' },
+  hof: { grund: '#dcd6bf', kopf: '#a8b07f', rand: '#7b8258' },
+} as const
+
+const RING: Record<Platz['ring'], string> = {
+  wasser: '#3f7f9f',
+  uran: '#6f9434',
+  waerme: '#c2523c',
+  dampf: '#8d6d86',
+  maschine: '#8c8472',
+  keiner: 'none',
+}
+
+export interface FeldProps {
+  s: GameState
+  t: Tile
+  klein: boolean
+  rolle: '' | 'quelle' | 'ziel' | 'nein'
+  /** So viele Chips dieser Sorte hat der Spieler gerade in der Hand. Sie fehlen auf dem Feld. */
+  gehoben?: { fam: string; n: number }
+}
+
+/** Zieht die angehobenen Chips optisch vom Feld ab. */
+function hebeAb(plaetze: Platz[], fam: string, k: number): Platz[] {
+  let rest = k
+  const out = plaetze.slice()
+  for (let i = out.length - 1; i >= 0 && rest > 0; i--) {
+    if (out[i].fam === fam) {
+      out[i] = { ...out[i], chip: null }
+      rest--
+    }
+  }
+  return out
+}
+
+function Drehzahl({ wert, max, soll, sicher }: { wert: number; max: number; soll: number; sicher: number }) {
+  const winkel = (v: number) => Math.PI - (v / max) * Math.PI
+  const pkt = (v: number, r: number) => `${(Math.cos(winkel(v)) * r).toFixed(1)} ${(-Math.sin(winkel(v)) * r).toFixed(1)}`
+  const bogen = (a: number, b: number, r: number) => `M${pkt(a, r)}A${r} ${r} 0 0 1 ${pkt(b, r)}`
+  return (
+    <g transform="translate(0 34)">
+      <path d="M-66 8V0A66 66 0 0 1 66 0V8Z" fill="#fbf4e2" stroke="#2b2420" strokeWidth="2.6" />
+      <path d={bogen(sicher, max, 55)} fill="none" stroke="#c5402d" strokeWidth="13" />
+      <path d={bogen(soll - 0.5, soll + 0.5, 55)} fill="none" stroke="#7ba23f" strokeWidth="13" />
+      {Array.from({ length: max + 1 }, (_, i) => (
+        <path key={i} d={`M${pkt(i, 61)}L${pkt(i, i % 2 === 0 ? 48 : 54)}`} stroke="#2b2420" strokeWidth={i % 2 === 0 ? 2 : 1.3} />
+      ))}
+      <text x={Math.cos(winkel(soll)) * 38} y={-Math.sin(winkel(soll)) * 38 + 5} className="f-zahl" fontSize="15" textAnchor="middle" fill="#55752a">
+        {soll}
+      </text>
+      <g className="f-zeiger" style={{ transform: `rotate(${(Math.min(max, wert) / max) * 180}deg)` }}>
+        <path d="M6-4L-50 0L6 4Z" fill="#c5402d" stroke="#2b2420" strokeWidth="1.5" strokeLinejoin="round" />
+      </g>
+      <circle r="13" fill="#2b2420" />
+      <text y="5.5" className="f-zahl" fontSize="16" textAnchor="middle" fill="#fbf4e2">
+        {wert}
+      </text>
+    </g>
+  )
+}
+
+function Netz({ s }: { s: GameState }) {
+  const g = s.balance.spannungsgrenze
+  const felder = 2 * g + 1
+  const w = Math.min(17, 180 / felder)
+  const jetzt = bedarfJetzt(s)
+  const dann = bedarfJetzt(s, 1)
+  const v = Math.max(-g, Math.min(g, s.spannung))
+  return (
+    <g>
+      <circle cx="-62" cy="-4" r="25" fill="none" stroke="#2b2420" strokeWidth="1.6" strokeDasharray="4 4" />
+      <path d="M-68-10v12M-56-10v12" stroke="#2b2420" strokeWidth="5" strokeLinecap="round" opacity={n(s.tiles.find((t) => t.kind === 'netz') as Tile, 'stecker') ? 0 : 0.75} />
+      <g transform="translate(2 -6)">
+        <rect x="-25" y="-24" width="50" height="52" rx="5" fill="#fbf4e2" stroke="#2b2420" strokeWidth="2" />
+        <text y="-10" className="f-klein" fontSize="12" textAnchor="middle">
+          Bedarf
+        </text>
+        <text y="20" className="f-zahl" fontSize="30" textAnchor="middle">
+          {jetzt}
+        </text>
+      </g>
+      <g transform="translate(58 0)" opacity=".85">
+        <rect x="-20" y="-18" width="40" height="40" rx="4" fill="#fbf4e2" stroke="#2b2420" strokeWidth="1.5" />
+        <text y="-6" className="f-klein" fontSize="10.5" textAnchor="middle">
+          danach
+        </text>
+        <text y="16" className="f-zahl" fontSize="20" textAnchor="middle">
+          {dann}
+        </text>
+      </g>
+      <g transform="translate(0 46)">
+        {Array.from({ length: felder }, (_, i) => {
+          const wert = i - g
+          const farbe = Math.abs(wert) >= g ? '#c5402d' : Math.abs(wert) >= g - 1 ? '#e2a72e' : wert === 0 ? '#7ba23f' : '#fbf4e2'
+          return <rect key={i} x={(i - g) * w - w / 2 + 0.7} y="-9" width={w - 1.4} height="18" rx="2" fill={farbe} stroke="#2b2420" strokeWidth="1.3" />
+        })}
+        <text x={-g * w} y="25" className="f-klein" fontSize="12" textAnchor="middle">
+          −{g}
+        </text>
+        <text y="25" className="f-klein" fontSize="12" textAnchor="middle">
+          Spannung
+        </text>
+        <text x={g * w} y="25" className="f-klein" fontSize="12" textAnchor="middle">
+          +{g}
+        </text>
+        <g className="f-marke" style={{ transform: `translateX(${v * w}px)` }}>
+          <ChipBild chip="strom" r={12.5} />
+        </g>
+      </g>
+    </g>
+  )
+}
+
+export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProps) {
+  const zone = PAPIER[TILE_INFO[t.kind].zone]
+  let liste = aufbau(s, t, klein)
+  if (gehoben) liste = hebeAb(liste, gehoben.fam, t.kind === 'fluss' && gehoben.fam === 'wasser' ? 0 : t.kind === 'lager' ? 0 : gehoben.n)
+  const kaputt = liste.length > 0 && t.kind !== 'endlager' && t.kind !== 'filter' && n(t, 'schwarz') > 0 && n(t, 'schwarz') >= (s.balance.plaetze[t.kind as 'kammer'] ?? 99)
+  const breite = klein ? 184 : 172
+  const schrift = Math.min(klein ? 25 : 18.5, breite / (t.name.length * 0.62))
+  const marken = t.kind === 'fluss' ? n(t, 'schwarz') + n(t, 'gruen') : 0
+  return (
+    <svg viewBox="-100 -116 200 238" className={`feld-svg ${rolle ? `ist-${rolle}` : ''}`} aria-hidden="true">
+      <path d={HEX} transform="translate(0 7)" fill={zone.rand} />
+      <path d={HEX} fill={zone.grund} />
+      <g clipPath="url(#hex-kopf)">
+        <path d="M-100-115H100V-60H-100Z" fill={zone.kopf} />
+        <g transform={klein ? 'translate(-43 -107) scale(.72)' : 'translate(-44 -110) scale(.735)'}>
+          <Bild kind={t.kind} />
+        </g>
+      </g>
+      <path d="M-98-60H98" stroke="#2b2420" strokeWidth="1.6" opacity=".55" />
+      <text y={klein ? -41 : -44} className="f-titel" fontSize={schrift} textAnchor="middle">
+        {t.name}
+      </text>
+      <path d={HEX} fill="none" stroke="#2b2420" strokeOpacity=".45" strokeWidth="1.6" transform="scale(.955)" />
+      {t.kind === 'turbine' && <Drehzahl wert={gehoben?.fam === 'dreh' ? n(t, 'dreh') - gehoben.n : n(t, 'dreh')} max={s.balance.maxDrehzahl} soll={s.balance.syncDrehzahl} sicher={s.balance.sicherBisDrehzahl + 0.5} />}
+      {t.kind === 'netz' && <Netz s={s} />}
+      {(t.kind === 'fluss' || t.kind === 'lager') && (
+        <text x={t.kind === 'fluss' ? -52 : 0} y="66" className="f-klein" fontSize="15" textAnchor="middle">
+          {t.kind === 'fluss' ? 'Wasser' : 'unbegrenzt'}
+        </text>
+      )}
+      {t.kind === 'fluss' && (
+        <text x="40" y="66" className="f-klein" fontSize="15" textAnchor="middle" fill={marken >= s.balance.flussStrafeJe ? '#a32a1a' : undefined}>
+          {marken === 0 ? 'sauber' : marken > 8 ? `${marken} Altlasten` : marken >= s.balance.flussStrafeJe ? `−${Math.floor(marken / s.balance.flussStrafeJe)} Rubel` : 'Altlast'}
+        </text>
+      )}
+      {liste.map((p, i) => (
+        <g key={i} transform={`translate(${p.x.toFixed(1)} ${p.y})`}>
+          {p.ring !== 'keiner' && <circle r={p.r} fill="#fff" fillOpacity=".34" stroke={RING[p.ring]} strokeWidth="1.7" />}
+          {p.chip && (
+            <g className="f-chip">
+              <ChipBild chip={p.chip} r={p.chip === 'stecker' ? p.r * 0.86 : p.r - 1.2} />
+            </g>
+          )}
+        </g>
+      ))}
+      {kaputt && (
+        <g transform="rotate(-11)">
+          <rect x="-62" y="-20" width="124" height="38" rx="4" fill="#fbf4e2" stroke="#b02a1a" strokeWidth="4" />
+          <text y="9" className="f-titel" fontSize="26" textAnchor="middle" fill="#b02a1a">
+            KAPUTT
+          </text>
+        </g>
+      )}
+      <g transform="translate(0 92)" className="f-info">
+        <circle r="8.5" />
+        <text y="5" fontSize="14" textAnchor="middle">
+          ?
+        </text>
+      </g>
+      {rolle && <path d={HEX} className="f-rahmen" transform="scale(.985)" />}
+    </svg>
+  )
+})
+
+export function FeldDefs() {
+  return (
+    <svg width="0" height="0" className="versteckt" aria-hidden="true">
+      <defs>
+        <clipPath id="hex-kopf">
+          <path d={HEX} />
+        </clipPath>
+      </defs>
+    </svg>
+  )
+}

@@ -1,6 +1,6 @@
 import { alle, amNetz, bedarfJetzt, dampf, eins, heil, n } from './anlage.ts'
 import { anlageLaeuft } from './round.ts'
-import type { GameState } from './types.ts'
+import type { Flow, GameState } from './types.ts'
 
 export type Stufe = 'warn' | 'schlimm'
 
@@ -13,6 +13,8 @@ export interface Vorschau {
   geschmolzen: string | null
   /** Feld-Id zu kurzer Warnung. */
   warnungen: Record<string, { text: string; stufe: Stufe }>
+  /** Alle Chipflüsse der Runde, zusammengefasst je Strecke. */
+  fluesse: Flow[]
 }
 
 /** Rechnet die Runde ohne Zufall voraus. Schaut zusätzlich eine Runde weiter, um Kernschmelzen anzukündigen. */
@@ -56,5 +58,16 @@ export function vorschau(s: GameState): Vorschau {
     drehzahl: n(eins(nach, 'turbine'), 'dreh'),
     geschmolzen: a.geschmolzen,
     warnungen,
+    fluesse: fasse(a.steps.flatMap((x) => x.flows)),
   }
+}
+
+function fasse(flows: Flow[]): Flow[] {
+  const out: Flow[] = []
+  for (const f of flows) {
+    const alt = out.find((o) => o.from === f.from && o.to === f.to)
+    if (alt) alt.n += f.n
+    else out.push({ ...f })
+  }
+  return out
 }
