@@ -129,17 +129,6 @@ const BILDER: Record<TileKind, ReactNode> = {
       <path d="M46 52q-5 7 0 9 5-2 0-9zM66 52q-5 7 0 9 5-2 0-9zM86 52q-5 7 0 9 5-2 0-9z" fill={BLAU} strokeWidth="1.6" />
     </>
   ),
-  pumpe: (
-    <>
-      <rect x="66" y="22" width="40" height="28" rx="4" fill={ROT} />
-      <path d="M76 22v28M86 22v28M96 22v28" strokeWidth="1.8" />
-      <path d="M40 10H22v16" fill={PETROL} />
-      <circle cx="44" cy="36" r="23" fill={PETROL} />
-      <circle cx="44" cy="36" r="10" fill={P} />
-      <path d="M44 26q8 4 10 10M54 36q-4 8-10 10M44 46q-8-4-10-10M34 36q4-8 10-10" fill="none" />
-      <path d="M10 60h100" strokeWidth="4" />
-    </>
-  ),
   becken: (
     <>
       <path d="M8 18h104l-8 44H16z" fill={STAHL} />

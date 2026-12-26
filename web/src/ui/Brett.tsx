@@ -277,6 +277,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
             </div>
           )
         })}
+      {lage.punkte.length > 1 && <Grundnetz lage={lage} />}
       {hand && s && <Leitungen s={s} lage={lage} von={hand.from} fam={hand.fam} ziele={[...ziele.keys()]} aktiv={ueber} />}
       {!hand && !film && schwebt && s && karte === null && (
         <Leitungen s={s} lage={lage} von={schwebt.id} fam={schwebt.fam} ziele={zieleVon(s, schwebt.id, schwebt.fam)} leise />
@@ -340,6 +341,30 @@ function famZwischen(s: GameState, von: string, nach: string): Fam | null {
   if (!t) return null
   for (const g of griffe(s, t)) if (pruefe(s, g.fam, von, nach).max > 0) return g.fam
   return null
+}
+
+/** Jede Fuge zwischen zwei Feldern trägt eine Leitung, auch wenn nichts ausgewählt ist. */
+function Grundnetz({ lage }: { lage: Lage }) {
+  const graph = useMemo(() => nachbarn(lage.punkte, lage.w), [lage])
+  const dick = Math.max(5, lage.w * 0.042)
+  const lasche = Math.max(14, lage.w * 0.22)
+  const fugen = graph.flatMap((nachbarnVon, i) => nachbarnVon.filter((j) => j > i).map((j) => ({ i, j })))
+  return (
+    <svg className="leitungen grund" width={lage.breite} height={lage.hoehe} aria-hidden="true">
+      {fugen.map(({ i, j }) => {
+        const a = lage.punkte[i]
+        const b = lage.punkte[j]
+        const fuge = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+        const kante = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+        return (
+          <g key={`${i}-${j}`} transform={`translate(${fuge.x} ${fuge.y}) rotate(${kante})`}>
+            <rect x={-dick * 0.9} y={-lasche / 2} width={dick * 1.8} height={lasche} rx={dick * 0.45} fill={HOLZ} />
+            <rect x={-dick * 0.42} y={-lasche / 2 + 2} width={dick * 0.84} height={lasche - 4} rx={dick * 0.26} fill="#c4a574" />
+          </g>
+        )
+      })}
+    </svg>
+  )
 }
 
 /** Leitungen wie auf einem Fließschema: nur zu Feldern, die den Chip aufnehmen. */

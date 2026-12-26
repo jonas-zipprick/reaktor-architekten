@@ -10,7 +10,7 @@ export interface CardInfo {
 }
 
 const MASCHINEN: TileKind[] = [
-  'kammer', 'trommel', 'turbine', 'generator', 'stab', 'kondensator', 'pumpe', 'becken', 'bypass', 'druck', 'kuehlturm',
+  'kammer', 'trommel', 'turbine', 'generator', 'stab', 'kondensator', 'becken', 'bypass', 'druck', 'kuehlturm',
   'sicherheit', 'entgaser', 'filter', 'werkstatt', 'endlager', 'bremse', 'automatik', 'notaus', 'tauscher',
 ]
 

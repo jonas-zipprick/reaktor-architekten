@@ -4,11 +4,11 @@ import { CARD_INFO } from './karten.ts'
 import { KERN, TILE_INFO } from './tiles.ts'
 import type { Balance, GameState, Mechanics } from './types.ts'
 
-const PARTIE = 'reaktor-v4-partie'
-const EINSTELLUNGEN = 'reaktor-v4-einstellungen'
-const STAENDE = 'reaktor-v4-spielstaende'
-const REKORDE = 'reaktor-v4-rekorde'
-const ALT = ['reaktor-architekten-partie', 'reaktor-architekten-einstellungen', 'reaktor-architekten-spielstaende', 'reaktor-v3-partie', 'reaktor-v3-einstellungen', 'reaktor-v3-spielstaende']
+const PARTIE = 'reaktor-v5-partie'
+const EINSTELLUNGEN = 'reaktor-v5-einstellungen'
+const STAENDE = 'reaktor-v5-spielstaende'
+const REKORDE = 'reaktor-v5-rekorde'
+const ALT = ['reaktor-architekten-partie', 'reaktor-architekten-einstellungen', 'reaktor-architekten-spielstaende', 'reaktor-v3-partie', 'reaktor-v3-einstellungen', 'reaktor-v3-spielstaende', 'reaktor-v4-partie', 'reaktor-v4-einstellungen', 'reaktor-v4-spielstaende']
 
 export interface Einstellungen {
   balance: Balance
@@ -73,8 +73,6 @@ export function alsPartie(x: unknown): GameState | null {
     kette: Array.isArray(s.kette) ? s.kette : [],
     kartenStapel: Array.isArray(s.kartenStapel) ? s.kartenStapel.filter((c) => c in CARD_INFO) : [],
     bedarfStapel: Array.isArray(s.bedarfStapel) ? s.bedarfStapel : [],
-    pumpenStehen: s.pumpenStehen === true,
-    pumpenGenutzt: typeof s.pumpenGenutzt === 'number' && s.pumpenGenutzt > 0 ? s.pumpenGenutzt : 0,
   }
 }
 

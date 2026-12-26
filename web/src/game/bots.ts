@@ -35,7 +35,7 @@ function rostWert(s: GameState, t: Tile): number {
   if (t.kind === 'fluss') return k * 0.5
   if (t.kind === 'endlager' || t.kind === 'filter') return k * 0.12
   const wichtig: Partial<Record<Tile['kind'], number>> = {
-    kammer: 2.2, trommel: 1, turbine: 1.2, generator: 1.2, kondensator: 1, pumpe: 1.8, stab: 1.4, werkstatt: 0.6, becken: 0.5,
+    kammer: 2.2, trommel: 1, turbine: 1.2, generator: 1.2, kondensator: 1, stab: 1.4, werkstatt: 0.6, becken: 0.5,
     tauscher: 0.7, bypass: 0.5, druck: 0.3, entgaser: 0.6, kuehlturm: 0.5, sicherheit: 0.4, bremse: 0.2, automatik: 0.2, notaus: 0.2,
   }
   const w = wichtig[t.kind] ?? 0.5

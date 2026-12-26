@@ -74,11 +74,11 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
       if (blau < 3) return { text: 'Erst Wasser: Tippe auf das Kühlbecken, dann auf die Kammer.', von: quelle?.id, nach: kammer.id }
       if (uran === 0) return { text: 'Jetzt Uran vom Kontrollstab in die Kammer. In eine Hand passen drei.', von: 'stab-1', nach: kammer.id }
       if (uran < 4 && s.handgriffe > 0) return { text: `Volllast sind 4 Uran. Hol noch ${4 - uran}.`, von: 'stab-1', nach: kammer.id, n: 4 - uran }
-      if (blau < 6 && s.handgriffe > 0) return { text: 'Nimm noch Wasser als Reserve. Die Pumpe hilft nur, wenn du sie selbst benutzt.', von: quelle?.id, nach: kammer.id }
+      if (blau < 6 && s.handgriffe > 0) return { text: 'Nimm noch Wasser als Reserve.', von: quelle?.id, nach: kammer.id }
       return { text: 'Mehr brauchst du nicht zu tun. Beende die Runde, dann arbeitet die Anlage von selbst.', knopf: 'runde' }
     }
     if (uran > 0 && blau < uran && freiInKammer > 0 && s.handgriffe > 0 && quelle) {
-      return { text: 'In der Kammer fehlt Wasser. Die Pumpe trägt es nicht von selbst. Nimm Wasser aus dem Becken oder dem Kondensator und trag es in die Kammer.', von: quelle.id, nach: kammer.id }
+      return { text: 'In der Kammer fehlt Wasser. Nimm Wasser aus dem Becken oder dem Kondensator und trag es in die Kammer.', von: quelle.id, nach: kammer.id }
     }
     const d = dampf(trommel)
     const danach = dreh + d
@@ -110,7 +110,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
     return { text: `Was vom Bedarf abweicht, sammelt sich als Spannung. Über +${s.balance.spannungsgrenze} trennt das Netz, unter −${s.balance.spannungsgrenze} ist die Stadt dunkel.`, knopf: 'runde' }
   }
   if (s.handgriffe > 0 && uran > 0 && blau < uran && freiInKammer > 0 && quelle) {
-    return { text: 'In der Kammer fehlt Wasser. Die Pumpe trägt es nicht von selbst. Trag Wasser nach, sonst bleibt Wärme liegen.', von: quelle.id, nach: kammer.id }
+    return { text: 'In der Kammer fehlt Wasser. Trag Wasser nach, sonst bleibt Wärme liegen.', von: quelle.id, nach: kammer.id }
   }
   if (!kann.kasse && s.schichtkasse >= 4 && s.rundenInSchicht >= 3 && !s.angefasst && gefahr < 0.1) {
     return {

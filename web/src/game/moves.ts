@@ -26,20 +26,6 @@ export function werkstattKraft(s: GameState): number {
   return kraft
 }
 
-/**
- * Wie viel Wasser ein Handgriff aus Becken oder Kondensator tragen darf, wenn noch eine Pumpe frei ist.
- * Die Pumpe addiert ihre freien Plätze zur Hand. Ohne freie Pumpe gilt die normale Handgröße.
- */
-export function pumpenTrag(s: GameState): number {
-  if (s.pumpenStehen) return 0
-  const frei = alle(s, 'pumpe')
-    .map((p) => heil(s, p))
-    .filter((k) => k > 0)
-    .sort((a, b) => b - a)
-  const kraft = frei[s.pumpenGenutzt] ?? 0
-  return kraft > 0 ? kraft + s.balance.handgroesse : 0
-}
-
 /** Mit einer heilen Werkstatt kostet die erste Reparatur der Runde keinen Handgriff. */
 export function gratisReparatur(s: GameState): boolean {
   return !s.werkstattBenutzt && alle(s, 'werkstatt').some((w) => !kaputt(s, w))
@@ -80,7 +66,7 @@ export function griffe(s: GameState, t: Tile): Griff[] {
       break
     case 'kondensator':
     case 'becken':
-      push('wasser', wasser(t), Math.max(hand, pumpenTrag(s)))
+      push('wasser', wasser(t))
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
     case 'tauscher':
@@ -341,15 +327,10 @@ export function fuehreAus(s: GameState, m: Move): string {
   if (from.kind !== to.kind) s.stats.nutzung[from.kind] = (s.stats.nutzung[from.kind] ?? 0) + 1
   switch (m.fam) {
     case 'wasser': {
-      const mitPumpe = m.n > s.balance.handgroesse && (from.kind === 'kondensator' || from.kind === 'becken')
-      if (mitPumpe) {
-        s.pumpenGenutzt += 1
-        s.stats.nutzung.pumpe = (s.stats.nutzung.pumpe ?? 0) + 1
-      }
       const { stein, gruen } = giesse(s, from, to, m.n)
       if (stein > 0) return `${stein} Kesselstein auf ${to.name}: Das Flusswasser war dreckig.`
       if (gruen > 0) return `${gruen} strahlendes Wasser im Fluss. Kommt wieder.`
-      return mitPumpe ? `${m.n} Wasser mit der Pumpe: ${from.name} → ${to.name}.` : `${m.n} Wasser: ${from.name} → ${to.name}.`
+      return `${m.n} Wasser: ${from.name} → ${to.name}.`
     }
     case 'uran': {
       if (to.kind === 'notaus') {

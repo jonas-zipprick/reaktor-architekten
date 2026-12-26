@@ -30,19 +30,19 @@ Dazu Münzen, eine Spannungsleiste von −5 bis +5, Bedarfskarten (1, 2, 2, 3, 3
 
 ## Aufbau
 
-**Lehranlage, 11 Felder:** Fluss, Uranlager, Kammer, Dampftrommel, Turbine, Generator, Netz, dazu Kontrollstab, Kondensator, Umwälzpumpe und Kühlbecken.
+**Lehranlage, 10 Felder:** Fluss, Uranlager, Kammer, Dampftrommel, Turbine, Generator, Netz, dazu Kontrollstab, Kondensator und Kühlbecken.
 
-**Fünfjahresplan, 16 Felder:** die ersten sieben Felder von oben, dazu 9 blind gezogene. Im Beutel liegen je 3 Kontrollstäbe, Kondensatoren, Umwälzpumpen, Kühlbecken und Bypässe, je 2 Kammern, Druckbehälter, Kühltürme, Sicherheitsventile, Entgaser, Wasserfilter, Werkstätten, Endlager, Turbinenbremsen und Wärmetauscher, je 1 Synchronautomatik und Notabschaltung. Was fehlt, fehlt.
+**Fünfjahresplan, 16 Felder:** die ersten sieben Felder von oben, dazu 9 blind gezogene. Im Beutel liegen je 3 Kontrollstäbe, Kondensatoren, Kühlbecken und Bypässe, je 2 Kammern, Druckbehälter, Kühltürme, Sicherheitsventile, Entgaser, Wasserfilter, Werkstätten, Endlager, Turbinenbremsen und Wärmetauscher, je 1 Synchronautomatik und Notabschaltung. Was fehlt, fehlt.
 
 Startbestand: Kühlbecken 6 Wasser, Kondensator 4 Wasser, Kontrollstab 4 Uran, Fluss 2 schwarze Chips, Generator der Stecker. Jeder bekommt 10 Rubel und 2 Regierungskontakte.
 
-**Verschleißstapel:** eine Karte je Feld außer Fluss, Uranlager und Netz, dazu 2 Abbrand, 2 ruhige Nacht, 1 Stillstand, 1 Zwischenfall.
+**Verschleißstapel:** eine Karte je Feld außer Fluss, Uranlager und Netz, dazu 2 Abbrand, 2 ruhige Nacht, 1 Zwischenfall.
 
 ## Eine Runde
 
-Du hast 6 Handgriffe und darfst eine Karte spielen, in beliebiger Reihenfolge. Die Karte kostet keinen Handgriff. Wasser und Dampf trägst du selbst, auch mit der Pumpe. Dann beendest du die Runde, und die Anlage arbeitet von selbst:
+Du hast 5 Handgriffe und darfst eine Karte spielen, in beliebiger Reihenfolge. Die Karte kostet keinen Handgriff. Wasser und Dampf trägst du selbst. Dann beendest du die Runde, und die Anlage arbeitet von selbst:
 
-1. **Verschleiß.** Verschleißkarten ziehen. Das genannte Feld bekommt 1 schwarzen Chip. *Abbrand:* Jede laufende Kammer verliert 1 Uran. *Stillstand:* In der nächsten Runde trägt keine Pumpe mehr Wasser als eine Hand. *Zwischenfall:* zwei weitere Karten. Ist der Stapel leer, wird neu gemischt, und ab dann werden je Runde mehr Karten gezogen: 1, 2, 3, 5, 8.
+1. **Verschleiß.** Verschleißkarten ziehen. Das genannte Feld bekommt 1 schwarzen Chip. *Abbrand:* Jede laufende Kammer verliert 1 Uran. *Zwischenfall:* zwei weitere Karten. Ist der Stapel leer, wird neu gemischt, und ab dann werden je Runde mehr Karten gezogen: 1, 2, 3, 5, 8.
 2. **Dampf.** Aller Dampf in der Trommel strömt durch die Turbine in den Kondensator. Ohne Netz dreht jeder Dampf die Turbine um 1 hoch. Am Netz wird jeder Dampf 1 Strom. Dampf im Bypass geht direkt in den Kondensator. Dampf auf dem Sicherheitsventil geht in den Fluss.
 3. **Kern.** Jedes Uran in einer Kammer macht 1 Wärme, in einer trockenen Kammer kommt 1 dazu. Liegt Wasser im Wärmetauscher, nimmt er Wärme aus den Kammern und macht daraus Dampf, der auf dem Tauscher liegen bleibt. Übrige Wärme und Wasser in der Kammer werden zu Dampf in der Kammer. Kammerdampf und Tauscherdampf trägt der Spieler selbst zur Trommel. Übrige Wärme bleibt liegen. Passt sie nicht mehr auf die freien Plätze, schmilzt der Kern. Wasser in einer Kammer mit Uran strahlt ab jetzt.
 4. **Netz.** Je Strom 1 Rubel in die Schichtkasse. Strom minus Bedarf verschiebt die Spannung. Liegt sie danach genau auf 0, gibt es 2 Rubel extra. Je 3 Chips im Fluss kosten 1 Rubel, dann treibt einer davon.
@@ -59,7 +59,7 @@ Der Bedarf zählt, sobald das Werk einmal am Netz war. Je weiterer Kammer verlan
 ## Schicht und Übergabe
 
 - Übergeben darfst du nach mindestens einer Runde und nur, bevor du in einer Runde etwas anfasst. Die Schichtkasse wandert in dein Vermögen.
-- Ab der vierten Runde einer Schicht wirst du müde: 6, 6, 6, 5, danach 4 Handgriffe. Unter 4 geht es nicht, sonst reichen die Hände nicht mehr für Dampf und Wasser. Übergeben darfst du trotzdem, sobald eine Runde vorbei ist.
+- Ab der vierten Runde einer Schicht wirst du müde: 5, 5, 5, danach 4 Handgriffe. Unter 4 geht es nicht, sonst reichen die Hände nicht mehr für Dampf und Wasser. Übergeben darfst du trotzdem, sobald eine Runde vorbei ist.
 - Wer mindestens 3 Runden durchhält, zieht bei der Übergabe einen Regierungskontakt. Mehr als 4 hält niemand auf der Hand.
 - **Allein:** Nach jeder Übergabe spielt Genosse Wassili eine Runde, ohne etwas anzufassen. Was er einnimmt, behält er. Schmilzt es bei ihm, endet die Partie, und dein Geld ist sicher.
 
@@ -84,7 +84,6 @@ Die Zahl nennt die Plätze.
 | Netz | Steckt der Stecker hier, wird Dampf zu Strom. | fehlt nie |
 | Kontrollstab (4) | Uran liegt hier still. Nur von hier und nach hier lässt es sich stückweise in die Kammern schieben. | Uran kommt nur als volle Ladung und nicht wieder heraus: Volllast. |
 | Kondensator (6) | Macht aus Dampf wieder Wasser, solange Plätze frei sind. Der Rest landet im Fluss. | Aller Dampf ist nach der Turbine verloren. |
-| Umwälzpumpe (3) | Einmal je Runde trägt ein Handgriff aus Becken oder Kondensator bis zu 6 Wasser. Du wählst Quelle und Ziel. Je schwarzer Chip 1 weniger. | Wasser trägst du von Hand, 3 je Handgriff. |
 | Kühlbecken (6) | Lagert 6 Wasser, beginnt voll. Das Wasser trägst du selbst weiter. | Reserve kommt nur aus dem Fluss. |
 | Bypass (4) | Dampf, der hier liegt, geht am Rundenende an der Turbine vorbei in den Kondensator. | Jeder Dampf muss durch die Turbine. |
 | Druckbehälter (4) | Hält bis zu 4 Dampf zurück, so lange du willst. Bekommt er randvoll einen schwarzen Chip, platzt er, und die Trommel nimmt 2. | Dampf lässt sich nicht aufheben. |

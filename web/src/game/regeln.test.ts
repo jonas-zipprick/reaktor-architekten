@@ -42,14 +42,16 @@ describe('Grundkreislauf', () => {
   })
 
   it('läuft bei Volllast genau über 8 und danach darüber hinaus', () => {
-    let s = werk(['kondensator', 'pumpe', 'becken'])
+    let s = werk(['kondensator', 'becken'])
     s = zug(s, 'uran', 'lager-1', 'kammer-1', 4)
     expect(n(auf(s, 'kammer-1'), 'uran')).toBe(4)
-    s = zug(s, 'wasser', 'becken-1', 'kammer-1', 6)
+    s = zug(s, 'wasser', 'becken-1', 'kammer-1', 3)
+    s = zug(s, 'wasser', 'becken-1', 'kammer-1', 3)
     s = rundeBeenden(s).state
     s = zug(s, 'dampf', 'kammer-1', 'trommel-1', 3)
     s = zug(s, 'dampf', 'kammer-1', 'trommel-1', 1)
-    s = zug(s, 'wasser', 'kondensator-1', 'kammer-1', 4)
+    s = zug(s, 'wasser', 'kondensator-1', 'kammer-1', 3)
+    s = zug(s, 'wasser', 'fluss-1', 'kammer-1', 1)
     s = rundeBeenden(s).state
     s = zug(s, 'dampf', 'kammer-1', 'trommel-1', 3)
     s = zug(s, 'dampf', 'kammer-1', 'trommel-1', 1)
@@ -143,21 +145,11 @@ describe('Wasser, Dreck und Strahlung', () => {
     expect(pruefe(t, 'dampf', 'tauscher-1', 'trommel-1').max).toBe(8)
   })
 
-  it('trägt mit der Pumpe mehr Wasser als eine Hand, und nur wenn der Spieler das will', () => {
-    let s = werk(['pumpe', 'becken', 'kondensator'])
+  it('trägt höchstens so viel Wasser, wie in eine Hand passt', () => {
+    const s = werk(['becken', 'kondensator'])
     expect(pruefe(s, 'wasser', 'becken-1', 'kammer-1').max).toBe(6)
-    s = zug(s, 'wasser', 'becken-1', 'kammer-1', 6)
-    expect(wasser(auf(s, 'kammer-1'))).toBe(6)
-    expect(s.pumpenGenutzt).toBe(1)
-    expect(legalMoves(s).some((m) => m.fam === 'wasser' && m.n > 3 && m.from === 'kondensator-1')).toBe(false)
-  })
-
-  it('lässt die Pumpe nach Stillstand nur noch so viel tragen wie eine Hand', () => {
-    const s = werk(['pumpe', 'becken'], { mechanics: { ...DEFAULT_MECHANICS, kontakte: false } })
-    s.verschleissStapel = ['stillstand']
-    const t = rundeBeenden(s).state
-    expect(t.pumpenStehen).toBe(true)
-    expect(legalMoves(t).filter((m) => m.fam === 'wasser' && m.from === 'becken-1' && m.to === 'kammer-1').every((m) => m.n <= 3)).toBe(true)
+    const t = zug(s, 'wasser', 'becken-1', 'kammer-1', 6)
+    expect(wasser(auf(t, 'kammer-1'))).toBe(3)
   })
 })
 
@@ -260,7 +252,7 @@ describe('Schicht', () => {
     expect(r.state.players[0].rubel).toBe(17)
     expect(r.state.phase).toBe('uebergabe')
     expect(r.state.aktiv).toBe(1)
-    expect(antreten(r.state).handgriffe).toBe(6)
+    expect(antreten(r.state).handgriffe).toBe(5)
   })
 
   it('endet spätestens, wenn keine Handgriffe mehr übrig sind', () => {
@@ -270,7 +262,7 @@ describe('Schicht', () => {
       s = rundeBeenden(s).state
       folge.push(s.handgriffe)
     }
-    expect(folge).toEqual([6, 6, 6, 5, 4, 4, 4, 4, 4])
+    expect(folge).toEqual([5, 5, 5, 4, 4, 4, 4, 4, 4])
     expect(mussUebergeben(s)).toBe(false)
   })
 

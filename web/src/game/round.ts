@@ -380,7 +380,6 @@ export function mischeVerschleiss(s: GameState): void {
   const karten = s.tiles.filter((t) => t.kind !== 'fluss' && t.kind !== 'lager' && t.kind !== 'netz').map((t) => t.id)
   for (let i = 0; i < s.balance.abbrandKarten; i++) karten.push('abbrand')
   for (let i = 0; i < s.balance.ruheKarten; i++) karten.push('ruhe')
-  for (let i = 0; i < s.balance.stillstandKarten; i++) karten.push('stillstand')
   for (let i = 0; i < s.balance.zwischenfallKarten; i++) karten.push('zwischenfall')
   s.verschleissStapel = shuffled(s, karten)
 }
@@ -392,7 +391,6 @@ const ROST: Partial<Record<Tile['kind'], string>> = {
   generator: 'Riecht nach Bakelit.',
   stab: 'Ein Stab klemmt auf halber Höhe.',
   kondensator: 'Ein Rohr tropft in die falsche Richtung.',
-  pumpe: 'Das Lager singt.',
   becken: 'Das Becken hat einen Riss und jemand hat ihn überstrichen.',
   bypass: 'Das Ventil lässt sich nur noch raten.',
   druck: 'Das Manometer zeigt seit Dienstag denselben Wert.',
@@ -434,13 +432,6 @@ function verschleiss(l: Lauf): void {
     const karte = s.verschleissStapel.pop() as string
     if (karte === 'ruhe') {
       sag(l, 'Eine ruhige Nacht. Nichts ist abgefallen.', 'gut')
-      continue
-    }
-    if (karte === 'stillstand') {
-      s.pumpenStehen = true
-      for (const p of alle(s, 'pumpe')) l.treffer.add(p.id)
-      sag(l, alle(s, 'pumpe').length > 0 ? 'Sicherung durchgebrannt: In der nächsten Runde trägt keine Pumpe mehr Wasser als eine Hand.' : 'Sicherung durchgebrannt. Es hing nichts dran.', alle(s, 'pumpe').length > 0 ? 'schlimm' : 'info')
-      merke(l, 'Die Pumpen stehen eine Runde still.')
       continue
     }
     if (karte === 'zwischenfall') {
@@ -498,7 +489,6 @@ export function anlageLaeuft(start: GameState, art: 'echt' | 'vorschau' | 'leise
     stillgelegt: false,
   }
   const s = l.s
-  s.pumpenStehen = false
   if (mitVerschleiss) verschleiss(l)
   dampfPhase(l)
   const geschmolzen = kern(l)

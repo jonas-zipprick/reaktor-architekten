@@ -47,7 +47,6 @@ const WERTE: Partial<Record<keyof Balance, string>> = {
   kernschmelzProzent: 'Kernschmelze kostet Vermögen in %',
   abbrandKarten: 'Karten „Abbrand“',
   ruheKarten: 'Karten „Ruhige Nacht“',
-  stillstandKarten: 'Karten „Pumpen stehen“',
   zwischenfallKarten: 'Karten „Zwischenfall“',
   bedarfProKammer: 'Mehr Bedarf je weitere Kammer',
   bedarfZuwachs: 'Mehr Bedarf je Durchlauf',

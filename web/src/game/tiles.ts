@@ -68,13 +68,6 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
     ohne: 'Aller Dampf geht nach der Turbine verloren und landet im Fluss.',
     zone: 'wasser',
   },
-  pumpe: {
-    name: 'Umwälzpumpe',
-    regel: 'Einmal je Runde trägt ein Handgriff aus Becken oder Kondensator so viel Wasser, wie die Pumpe Plätze hat, plus die normale Hand. Du wählst Quelle und Ziel.',
-    schwarz: 'Je schwarzer Chip trägt dieser Handgriff 1 Wasser weniger.',
-    ohne: 'Wasser trägst du von Hand, 3 je Handgriff.',
-    zone: 'wasser',
-  },
   becken: {
     name: 'Kühlbecken',
     regel: 'Lagert 6 Wasser und beginnt voll. Von hier trägst du das Wasser selbst weiter.',

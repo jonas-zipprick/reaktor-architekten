@@ -7,7 +7,7 @@ import { anlageLaeuft, mischeVerschleiss, zieheBedarf } from './round.ts'
 import { EXTRAS, TILE_INFO } from './tiles.ts'
 import type { Balance, CardId, GameState, Mechanics, Player, Result, Step, Tile, TileKind } from './types.ts'
 
-export const VERSION = 4
+export const VERSION = 5
 
 export type Szenario = 'lehre' | 'zufall'
 
@@ -22,10 +22,10 @@ export interface Start {
 }
 
 const GRUND: TileKind[] = ['fluss', 'lager', 'kammer', 'trommel', 'turbine', 'generator', 'netz']
-const LEHRE: TileKind[] = ['stab', 'kondensator', 'pumpe', 'becken']
+const LEHRE: TileKind[] = ['stab', 'kondensator', 'becken']
 
 const ORDNUNG: TileKind[] = [
-  'fluss', 'filter', 'becken', 'kondensator', 'pumpe', 'tauscher',
+  'fluss', 'filter', 'becken', 'kondensator', 'tauscher',
   'lager', 'stab', 'notaus', 'kammer', 'kuehlturm',
   'trommel', 'druck', 'bypass', 'sicherheit', 'entgaser',
   'turbine', 'bremse', 'automatik', 'generator', 'netz',
@@ -92,8 +92,6 @@ export function neuePartie(start: Start): GameState {
     angefasst: false,
     karteGespielt: false,
     werkstattBenutzt: false,
-    pumpenStehen: false,
-    pumpenGenutzt: 0,
     schichtkasse: 0,
     spannung: 0,
     warAmNetz: false,
@@ -180,7 +178,6 @@ function neueRunde(s: GameState): void {
   s.angefasst = false
   s.karteGespielt = false
   s.werkstattBenutzt = false
-  s.pumpenGenutzt = 0
   s.handgriffe = handgriffeFuer(s, s.rundenInSchicht)
 }
 
@@ -214,7 +211,6 @@ function neueSchicht(s: GameState): void {
   s.angefasst = false
   s.karteGespielt = false
   s.werkstattBenutzt = false
-  s.pumpenGenutzt = 0
   s.handgriffe = handgriffeFuer(s, 0)
 }
 

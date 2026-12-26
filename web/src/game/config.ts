@@ -1,7 +1,7 @@
 import type { Balance, Mechanics } from './types.ts'
 
 export const DEFAULT_BALANCE: Balance = {
-  handgriffe: 6,
+  handgriffe: 5,
   handgroesse: 3,
   frischeRunden: 3,
   minHandgriffe: 4,
@@ -16,7 +16,6 @@ export const DEFAULT_BALANCE: Balance = {
     generator: 8,
     stab: 4,
     kondensator: 6,
-    pumpe: 3,
     becken: 6,
     bypass: 4,
     druck: 4,
@@ -46,7 +45,6 @@ export const DEFAULT_BALANCE: Balance = {
   verschleissJeStufe: [1, 2, 3, 5, 8],
   abbrandKarten: 2,
   ruheKarten: 2,
-  stillstandKarten: 1,
   zwischenfallKarten: 1,
   bedarfKarten: [1, 2, 2, 3, 3, 3, 4, 4],
   bedarfProKammer: 1,
@@ -66,7 +64,6 @@ export const DEFAULT_BALANCE: Balance = {
     kammer: 3,
     stab: 3,
     kondensator: 3,
-    pumpe: 3,
     becken: 3,
     bypass: 3,
     druck: 2,

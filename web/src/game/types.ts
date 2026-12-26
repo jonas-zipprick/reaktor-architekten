@@ -8,7 +8,6 @@ export type TileKind =
   | 'netz'
   | 'stab'
   | 'kondensator'
-  | 'pumpe'
   | 'becken'
   | 'bypass'
   | 'druck'
@@ -108,8 +107,6 @@ export interface Balance {
   verschleissJeStufe: number[]
   abbrandKarten: number
   ruheKarten: number
-  /** Karten, bei denen die Pumpen eine Runde stehen. */
-  stillstandKarten: number
   /** Karten, die zwei weitere Karten nach sich ziehen. */
   zwischenfallKarten: number
   bedarfKarten: number[]
@@ -203,10 +200,6 @@ export interface GameState {
   karteGespielt: boolean
   /** Die Werkstatt hat ihre Gratisreparatur dieser Runde verbraucht. */
   werkstattBenutzt: boolean
-  /** Stillstandskarte: In dieser Spielrunde trägt keine Pumpe mehr Wasser als eine Hand. */
-  pumpenStehen: boolean
-  /** Wie viele Pumpen in dieser Runde schon einen großen Wassergriff getragen haben. */
-  pumpenGenutzt: number
   schichtkasse: number
   spannung: number
   warAmNetz: boolean

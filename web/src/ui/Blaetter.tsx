@@ -58,7 +58,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           meisten hat.
         </p>
         <p>
-          <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Mit einer freien Pumpe trägt ein Wassergriff aus Becken oder Kondensator mehr. Du hast 6 je Runde. Ab der vierten Runde einer Schicht wird es weniger, aber nie unter 4. Übergeben darfst du nach der ersten Runde.
+          <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Du hast 5 je Runde. Ab der vierten Runde einer Schicht wird es weniger, aber nie unter 4. Übergeben darfst du nach der ersten Runde.
         </p>
         <p>
           <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. Eine ganz schwarze Kammer läuft weiter, verträgt aber keine Restwärme mehr. Passt die Wärme nicht auf die freien Plätze, schmilzt der Kern.
@@ -133,7 +133,7 @@ function FeldEintrag({ kind, fehlt }: { kind: TileKind; fehlt: boolean }) {
 }
 
 /** Was am meisten wehtut, wenn es fehlt, zuerst. */
-const WICHTIG: TileKind[] = ['stab', 'pumpe', 'kondensator', 'becken', 'bypass', 'kuehlturm', 'endlager', 'werkstatt']
+const WICHTIG: TileKind[] = ['stab', 'kondensator', 'becken', 'bypass', 'kuehlturm', 'endlager', 'werkstatt']
 
 export function Lieferschein({ s, onZu }: { s: GameState; onZu: () => void }) {
   const fehlt = WICHTIG.filter((k) => alle(s, k).length === 0).slice(0, 4)
