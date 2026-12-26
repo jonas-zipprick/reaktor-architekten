@@ -58,7 +58,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           meisten hat.
         </p>
         <p>
-          <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Nicht jedes Feld nimmt jeden Chip. Sobald du einen aufnimmst, zeigen Leitungen, wohin er darf. Du hast 4 je Runde. Ab der vierten Runde einer Schicht wird es jede Runde einer weniger, bei 0 musst du übergeben.
+          <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Mit einer freien Pumpe trägt ein Wassergriff aus Becken oder Kondensator mehr. Du hast 6 je Runde. Ab der vierten Runde einer Schicht wird es weniger, aber nie unter 4. Übergeben darfst du nach der ersten Runde.
         </p>
         <p>
           <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. Eine ganz schwarze Kammer läuft weiter, verträgt aber keine Restwärme mehr. Passt die Wärme nicht auf die freien Plätze, schmilzt der Kern.
@@ -73,13 +73,10 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Verschleiß.</b> Karten ziehen, das genannte Feld bekommt einen schwarzen Chip. Ist der Stapel durch, wird neu gemischt und ab dann mehr gezogen.
         </li>
         <li>
-          <b>Wasser.</b> Die Pumpen füllen die trockenste laufende Kammer.
+          <b>Dampf.</b> Dampf in der Trommel strömt durch die Turbine in den Kondensator. Am Netz wird er Strom, sonst Drehzahl. Dampf in Kammer und Wärmetauscher bleibt liegen, bis du ihn trägst.
         </li>
         <li>
-          <b>Dampf.</b> Strömt aus der Trommel durch die Turbine in den Kondensator. Am Netz wird er Strom, sonst Drehzahl.
-        </li>
-        <li>
-          <b>Kern.</b> Jedes Uran macht 1 Wärme, eine trockene Kammer 1 mehr. Wärme und Wasser werden zu Dampf in der Trommel. Übrige Wärme bleibt.
+          <b>Kern.</b> Jedes Uran macht 1 Wärme, eine trockene Kammer 1 mehr. Der Wärmetauscher nimmt Wärme, wenn Wasser darauf liegt, und lässt den Dampf dort. Sonst werden Wärme und Wasser in der Kammer zu Dampf. Übrige Wärme bleibt.
         </li>
         <li>
           <b>Netz.</b> Strom minus Bedarf verschiebt die Spannung. Über +5 fliegt das Werk aus dem Netz und der Generator nimmt 2 schwarze Chips. Unter −5 ist Blackout: 5 Rubel Strafe, und das Ministerium lässt eine

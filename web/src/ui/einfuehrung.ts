@@ -41,22 +41,32 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   const uran = n(kammer, 'uran')
   const blau = wasser(kammer)
   const dreh = n(turbine, 'dreh')
-  const quelle = ['becken-1', 'kondensator-1', 'fluss-1'].map((id) => feld(s, id)).find((t) => t && (t.kind === 'fluss' || wasser(t) > 0))
+  const quelle = ['becken-1', 'kondensator-1', 'fluss-1'].map((id) => feld(s, id)).find((t) => t && (t.kind === 'fluss' || wasser(t) > 0) && pruefe(s, 'wasser', t.id, kammer.id).max > 0)
   const v = vorschau(s)
 
   if (mussUebergeben(s)) {
     return { text: 'Deine Hände zittern, kein Handgriff übrig. Die Schicht ist vorbei. Übergib.', knopf: 'uebergabe' }
   }
   if (v.geschmolzen && s.handgriffe > 0) {
-    return { text: 'Halt. So schmilzt der Kern noch diese Runde. Wasser hinein oder Uran heraus.', von: quelle?.id, nach: kammer.id }
+    if (quelle && pruefe(s, 'wasser', quelle.id, kammer.id).max > 0) {
+      return { text: 'Halt. So schmilzt der Kern noch diese Runde. Trag Wasser hinein.', von: quelle.id, nach: kammer.id }
+    }
+    if (n(kammer, 'uran') > 0 && pruefe(s, 'uran', kammer.id, 'stab-1').max > 0) {
+      return { text: 'Halt. So schmilzt der Kern noch diese Runde. Für Wasser ist kein Platz oder keine Quelle da. Hol Uran heraus.', von: kammer.id, nach: 'stab-1' }
+    }
   }
   const kammerDanach = feld(v.nachher, kammer.id)
   const restwaerme = kammerDanach ? n(kammerDanach, 'waerme') : 0
   const jetztStecken = !amNetz(s) && dreh >= s.balance.syncDrehzahl && s.handgriffe > 0
-  if (s.runde > 1 && restwaerme >= 2 && !jetztStecken && s.handgriffe > 0 && wasser(kammer) < s.balance.kammerWasser) {
+  const inKammerJetzt = dampf(kammer)
+  if (inKammerJetzt > 0 && s.handgriffe > 0 && pruefe(s, 'dampf', kammer.id, trommel.id).max > 0) {
+    return { text: 'Wärme und Wasser sind zu Dampf geworden. Der bleibt in der Kammer. Trag ihn selbst zur Dampftrommel.', von: kammer.id, nach: trommel.id, n: Math.min(3, inKammerJetzt) }
+  }
+  const freiInKammer = s.balance.kammerWasser - blau - inKammerJetzt
+  if (s.runde > 1 && restwaerme >= 2 && !jetztStecken && s.handgriffe > 0 && freiInKammer > 0) {
     return { text: `Das Wasser reicht nicht für alle Wärme. ${restwaerme} bleiben in der Kammer liegen, und mehr als ${plaetze(s, kammer) - n(kammer, 'schwarz')} hält sie nicht aus. Trag Wasser nach.`, von: quelle?.id, nach: kammer.id }
   }
-  if (s.runde > 1 && gefahr >= 0.05 && !jetztStecken && s.handgriffe > 0 && wasser(kammer) < s.balance.kammerWasser) {
+  if (s.runde > 1 && gefahr >= 0.05 && !jetztStecken && s.handgriffe > 0 && freiInKammer > 0) {
     return { text: `Schmelzgefahr ${Math.round(gefahr * 100)} %: Eine schlechte Verschleißkarte, und es wird warm. Mehr Wasser in der Kammer beruhigt alle.`, von: quelle?.id, nach: kammer.id }
   }
   if (!amNetz(s)) {
@@ -64,8 +74,11 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
       if (blau < 3) return { text: 'Erst Wasser: Tippe auf das Kühlbecken, dann auf die Kammer.', von: quelle?.id, nach: kammer.id }
       if (uran === 0) return { text: 'Jetzt Uran vom Kontrollstab in die Kammer. In eine Hand passen drei.', von: 'stab-1', nach: kammer.id }
       if (uran < 4 && s.handgriffe > 0) return { text: `Volllast sind 4 Uran. Hol noch ${4 - uran}.`, von: 'stab-1', nach: kammer.id, n: 4 - uran }
-      if (blau < 6 && s.handgriffe > 0) return { text: 'Ein Handgriff bleibt. Nimm noch 3 Wasser als Reserve.', von: quelle?.id, nach: kammer.id }
+      if (blau < 6 && s.handgriffe > 0) return { text: 'Nimm noch Wasser als Reserve. Die Pumpe hilft nur, wenn du sie selbst benutzt.', von: quelle?.id, nach: kammer.id }
       return { text: 'Mehr brauchst du nicht zu tun. Beende die Runde, dann arbeitet die Anlage von selbst.', knopf: 'runde' }
+    }
+    if (uran > 0 && blau < uran && freiInKammer > 0 && s.handgriffe > 0 && quelle) {
+      return { text: 'In der Kammer fehlt Wasser. Die Pumpe trägt es nicht von selbst. Nimm Wasser aus dem Becken oder dem Kondensator und trag es in die Kammer.', von: quelle.id, nach: kammer.id }
     }
     const d = dampf(trommel)
     const danach = dreh + d
@@ -80,13 +93,13 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
       }
     }
     if (dreh + d === s.balance.syncDrehzahl) return { text: `Dreht mit ${dreh}, dazu ${d} Dampf: Nach dieser Runde steht die Turbine auf 8.`, knopf: 'runde' }
-    if (d > 0 && fehlt > 0 && fehlt < uran && s.handgriffe > 0) {
-      return { text: `Nach dieser Runde dreht die Turbine mit ${danach}. Dann fehlt nur noch ${fehlt}, und dafür genügt ${fehlt} Uran. Leg ${uran - fehlt} zurück auf den Kontrollstab.`, von: kammer.id, nach: 'stab-1', n: uran - fehlt }
+    if (d > 0 && fehlt > 0 && fehlt < uran && s.handgriffe > 0 && pruefe(s, 'uran', kammer.id, 'stab-1').max > 0) {
+      return { text: `Nach dieser Runde dreht die Turbine mit ${danach}. Dann fehlt nur noch ${fehlt}, und dafür genügt ${fehlt} Uran. Leg ${uran - fehlt} zurück auf den Kontrollstab.`, von: kammer.id, nach: 'stab-1', n: Math.min(uran - fehlt, pruefe(s, 'uran', kammer.id, 'stab-1').max) }
     }
     if (d > 0 && s.runde > 2) return { text: `Nach dieser Runde dreht die Turbine mit ${danach}. Das Ziel ist ${s.balance.syncDrehzahl}.`, knopf: 'runde' }
-    if (d > 0) return { text: `Wärme und Wasser wurden zu Dampf. Jeder Dampf dreht die Turbine um 1 hoch, das Ziel ist 8. Beende die Runde.`, knopf: 'runde' }
+    if (d > 0) return { text: `Der Dampf liegt in der Trommel. Am Rundenende dreht jeder Dampf die Turbine um 1 hoch, das Ziel ist 8. Beende die Runde.`, knopf: 'runde' }
     if (uran === 0) return { text: 'Ohne Uran keine Wärme, ohne Wärme kein Dampf.', von: 'stab-1', nach: kammer.id }
-    return { text: 'Der Dampf braucht eine Runde bis zur Turbine. Beende die Runde.', knopf: 'runde' }
+    return { text: 'Erst entsteht Dampf in der Kammer. Den trägst du danach zur Trommel. Beende die Runde.', knopf: 'runde' }
   }
   const will = bedarfJetzt(s, 1)
   const amStab = n(feld(s, 'stab-1') ?? kammer, 'uran')
@@ -95,6 +108,9 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
     if (s.handgriffe > 0 && uran < will && amStab > 0) return { text: satz, von: 'stab-1', nach: kammer.id, n: will - uran }
     if (s.handgriffe > 0 && uran > will) return { text: satz, von: kammer.id, nach: 'stab-1', n: uran - will }
     return { text: `Was vom Bedarf abweicht, sammelt sich als Spannung. Über +${s.balance.spannungsgrenze} trennt das Netz, unter −${s.balance.spannungsgrenze} ist die Stadt dunkel.`, knopf: 'runde' }
+  }
+  if (s.handgriffe > 0 && uran > 0 && blau < uran && freiInKammer > 0 && quelle) {
+    return { text: 'In der Kammer fehlt Wasser. Die Pumpe trägt es nicht von selbst. Trag Wasser nach, sonst bleibt Wärme liegen.', von: quelle.id, nach: kammer.id }
   }
   if (!kann.kasse && s.schichtkasse >= 4 && s.rundenInSchicht >= 3 && !s.angefasst && gefahr < 0.1) {
     return {

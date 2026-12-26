@@ -82,7 +82,7 @@ const MECHANIK: Record<keyof Mechanics, [string, string]> = {
 
 const CHIPS_FUER: Partial<Record<TileKind, Chip[]>> = {
   fluss: ['schwarz', 'gruen'],
-  kammer: ['uran', 'wasser', 'strahl', 'waerme', 'schwarz', 'xenon'],
+  kammer: ['uran', 'wasser', 'strahl', 'dampf', 'strahldampf', 'waerme', 'schwarz', 'xenon'],
   trommel: ['dampf', 'strahldampf', 'schwarz'],
   druck: ['dampf', 'strahldampf', 'schwarz'],
   bypass: ['dampf', 'strahldampf', 'schwarz'],
@@ -92,7 +92,7 @@ const CHIPS_FUER: Partial<Record<TileKind, Chip[]>> = {
   stab: ['uran', 'schwarz'],
   kondensator: ['wasser', 'strahl', 'schmutz', 'schwarz'],
   becken: ['wasser', 'strahl', 'schmutz', 'schwarz'],
-  tauscher: ['wasser', 'strahl', 'schmutz', 'schwarz'],
+  tauscher: ['wasser', 'strahl', 'schmutz', 'dampf', 'strahldampf', 'waerme', 'schwarz'],
 }
 
 function Zahl({ wert, onWert, label }: { wert: number; onWert: (n: number) => void; label: string }) {

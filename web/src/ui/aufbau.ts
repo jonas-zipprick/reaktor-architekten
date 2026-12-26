@@ -65,7 +65,7 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
       const breit = klein ? 188 : 180
       return [
         ...fuelle(reihe(uran, klein ? -23 : -24, breit, r), [...mal(t, 'uran'), ...mal(t, 'xenon')], 0, 'uran'),
-        ...fuelle(reihe(s.balance.kammerWasser, 9, breit, r), wasserChips(t), 0, 'wasser'),
+        ...fuelle(reihe(s.balance.kammerWasser, 9, breit, r), [...wasserChips(t), ...mal(t, 'strahldampf'), ...mal(t, 'dampf')], 0, 'wasser'),
         ...fuelle(reihe(Math.max(p, heiss + schwarz), 43, 180, klein ? 17 : 16), mal(t, 'waerme'), schwarz, 'waerme'),
       ]
     }
@@ -73,8 +73,9 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
       return fuelle(block(p, klein), mal(t, 'uran'), schwarz, 'uran')
     case 'kondensator':
     case 'becken':
-    case 'tauscher':
       return fuelle(block(p, klein), wasserChips(t), schwarz, 'wasser')
+    case 'tauscher':
+      return fuelle(block(p, klein), [...wasserChips(t), ...mal(t, 'strahldampf'), ...mal(t, 'dampf'), ...mal(t, 'waerme')], schwarz, 'wasser')
     case 'trommel':
     case 'bypass':
     case 'druck':

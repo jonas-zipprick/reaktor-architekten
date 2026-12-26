@@ -26,13 +26,13 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   kammer: {
     name: 'Kammer',
-    regel: 'Jedes Uran erzeugt am Rundenende 1 Wärme. Je 1 Wärme und 1 Wasser werden zu 1 Dampf, der Rest der Wärme bleibt liegen.',
+    regel: 'Jedes Uran erzeugt am Rundenende 1 Wärme. Je 1 Wärme und 1 Wasser werden zu 1 Dampf in der Kammer. Den Dampf trägst du selbst zur Trommel.',
     schwarz: 'Schwarze Chips nehmen der Wärme Platz weg. Passt die Wärme nicht mehr hinein, schmilzt der Kern.',
     zone: 'kern',
   },
   trommel: {
     name: 'Dampftrommel',
-    regel: 'Fängt den Dampf der Kammern auf. Am nächsten Rundenende strömt alles, was noch hier liegt, zur Turbine.',
+    regel: 'Nimmt den Dampf auf, den du aus der Kammer herträgst. Am Rundenende strömt alles, was hier liegt, zur Turbine.',
     schwarz: 'Passt Dampf nicht hinein, reißt die Trommel: Der Dampf ist weg, dazu 1 schwarzer Chip.',
     zone: 'dampf',
   },
@@ -70,14 +70,14 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   pumpe: {
     name: 'Umwälzpumpe',
-    regel: 'Trägt am Rundenende von selbst bis zu 3 Wasser aus Kondensator oder Becken in die trockenste laufende Kammer.',
-    schwarz: 'Pumpt je schwarzem Chip 1 Wasser weniger.',
-    ohne: 'Wasser musst du von Hand tragen, 3 je Handgriff.',
+    regel: 'Einmal je Runde trägt ein Handgriff aus Becken oder Kondensator so viel Wasser, wie die Pumpe Plätze hat, plus die normale Hand. Du wählst Quelle und Ziel.',
+    schwarz: 'Je schwarzer Chip trägt dieser Handgriff 1 Wasser weniger.',
+    ohne: 'Wasser trägst du von Hand, 3 je Handgriff.',
     zone: 'wasser',
   },
   becken: {
     name: 'Kühlbecken',
-    regel: 'Lagert 6 Wasser. Beginnt voll, die Pumpe bedient sich hier selbst.',
+    regel: 'Lagert 6 Wasser und beginnt voll. Von hier trägst du das Wasser selbst weiter.',
     schwarz: 'Je schwarzer Chip passt 1 Wasser weniger hinein.',
     ohne: 'Keine Reserve. Was fehlt, kommt aus dem Fluss.',
     zone: 'wasser',
@@ -105,7 +105,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   sicherheit: {
     name: 'Sicherheitsventil',
-    regel: 'Läuft die Trommel über, bläst es von selbst bis zu 4 Dampf ab. Du kannst auch Dampf hineinlegen.',
+    regel: 'Dampf, den du hier hineinlegst, ist am Rundenende weg und landet im Fluss. So schaffst du Dampf fort, der nicht durch die Turbine soll.',
     schwarz: 'Je schwarzer Chip 1 Dampf weniger. Das Wasser ist verloren und landet im Fluss.',
     ohne: 'Läuft die Trommel über, reißt sie.',
     zone: 'dampf',
@@ -161,7 +161,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   tauscher: {
     name: 'Wärmetauscher',
-    regel: 'Nimmt am Rundenende bis zu 4 Wärme aus den Kammern und verdampft damit das Wasser, das hier liegt. Dieser Dampf strahlt nicht.',
+    regel: 'Liegt hier Wasser, nimmt er am Rundenende Wärme aus den Kammern und macht daraus Dampf, der nicht strahlt. Den Dampf trägst du selbst zur Trommel. Übrige Wärme darfst du auch selbst hierher legen.',
     schwarz: 'Fällt er aus, kocht das saubere Wasser wieder in der Kammer und strahlt.',
     ohne: 'Alles Wasser im Kreislauf strahlt.',
     zone: 'wasser',

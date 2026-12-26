@@ -1,5 +1,5 @@
 import { darfUebergeben, mussUebergeben, karteSpielbar, kartenZiele, antreten, rundeBeenden, spieleKarte, uebergeben } from './ablauf.ts'
-import { alle, amNetz, bedarfJetzt, cloneState, dampf, eins, heil, kaputt, n, wasser } from './anlage.ts'
+import { alle, amNetz, bedarfJetzt, cloneState, dampf, eins, freiDampf, heil, kaputt, n, wasser } from './anlage.ts'
 import { fuehreAus, legalMoves } from './moves.ts'
 import { nextInt } from './rng.ts'
 import { risiko } from './risiko.ts'
@@ -60,6 +60,8 @@ export function bewerte(s: GameState, g: Gewicht): number {
     for (const k of alle(lauf, 'kammer')) {
       const h = n(k, 'waerme')
       v -= g.waerme * h * h * 0.35 * nutz
+      const fehlt = n(k, 'uran') - wasser(k)
+      if (n(k, 'uran') > 0 && fehlt > 0) v -= g.waerme * fehlt * 1.4 * nutz
     }
     v -= g.spannung * Math.abs(lauf.spannung) * nutz * 0.6
     nutz *= 0.8
@@ -70,9 +72,26 @@ export function bewerte(s: GameState, g: Gewicht): number {
   for (const t of lauf.tiles) reserve += wasser(t) * (t.kind === 'kammer' ? 0.35 : 0.2)
   v += Math.min(4, reserve)
   v -= n(eins(lauf, 'fluss'), 'gruen') * 0.25
-  // Dampf in der Trommel ist nächste Runde Strom.
+  // Dampf in der Trommel wird diese Runde Strom. Dampf in der Kammer muss erst hin.
   if (amNetz(lauf)) v += Math.min(dampf(eins(lauf, 'trommel')), bedarfJetzt(lauf)) * 0.3
+  for (const k of alle(lauf, 'kammer')) v -= dampf(k) * 0.45
+  for (const t of alle(lauf, 'tauscher')) v -= dampf(t) * 0.45
   return v
+}
+
+/** Trägt Dampf aus Kammer und Wärmetauscher zur Trommel, solange Handgriffe und Platz reichen. */
+function trageDampf(s: GameState, wege?: Move[]): void {
+  const trommel = eins(s, 'trommel')
+  for (const quelle of [...alle(s, 'kammer'), ...alle(s, 'tauscher')]) {
+    while (s.handgriffe > 0 && dampf(quelle) > 0 && freiDampf(s, trommel) > 0) {
+      const m = legalMoves(s)
+        .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === trommel.id)
+        .sort((a, b) => b.n - a.n)[0]
+      if (!m) return
+      fuehreAus(s, m)
+      wege?.push(m)
+    }
+  }
 }
 
 function wendeAn(s: GameState, m: Move): GameState {
@@ -81,16 +100,27 @@ function wendeAn(s: GameState, m: Move): GameState {
   return next
 }
 
-function fuelleKammer(s: GameState, kammer: Tile, wege: Move[]): void {
-  while (s.handgriffe > 0 && wasser(kammer) < n(kammer, 'uran') + n(kammer, 'waerme') + 2) {
+function fuelleWasser(s: GameState, ziel: Tile, braucht: number, wege: Move[]): void {
+  while (s.handgriffe > 0 && wasser(ziel) < braucht) {
     const quelle = [...alle(s, 'kondensator'), ...alle(s, 'becken')].sort((a, b) => wasser(b) - wasser(a))[0]
     const von = quelle && wasser(quelle) >= 3 ? quelle : eins(s, 'fluss')
     const m = legalMoves(s)
-      .filter((x) => x.fam === 'wasser' && x.from === von.id && x.to === kammer.id)
+      .filter((x) => x.fam === 'wasser' && x.from === von.id && x.to === ziel.id)
       .sort((a, b) => b.n - a.n)[0]
     if (!m) return
     fuehreAus(s, m)
     wege.push(m)
+  }
+}
+
+function fuelleKammer(s: GameState, kammer: Tile, wege: Move[]): void {
+  fuelleWasser(s, kammer, n(kammer, 'uran') + n(kammer, 'waerme') + 2, wege)
+}
+
+function fuelleTauscher(s: GameState, wege: Move[]): void {
+  for (const t of alle(s, 'tauscher')) {
+    if (kaputt(s, t)) continue
+    fuelleWasser(s, t, Math.max(0, heil(s, t) - (t.chips.dampf ?? 0) - (t.chips.strahldampf ?? 0)), wege)
   }
 }
 
@@ -108,11 +138,13 @@ function fahreAn(s: GameState): Move[] | null {
   for (const start of starts) {
     const z = cloneState(s)
     const weg: Move[] = []
+    trageDampf(z, weg)
     if (start) {
       fuehreAus(z, start)
       weg.push(start)
     }
     for (const k of alle(z, 'kammer')) if (n(k, 'uran') > 0) fuelleKammer(z, k, weg)
+    fuelleTauscher(z, weg)
     if (risiko(z, 16) > 0.1) continue
     let lauf = z
     for (let r = 1; r <= 5; r++) {
@@ -125,8 +157,10 @@ function fahreAn(s: GameState): Move[] | null {
         hoch = wert
         best = weg
       }
-      lauf.handgriffe = 3
+      lauf.handgriffe = s.balance.handgriffe
+      trageDampf(lauf)
       for (const k of alle(lauf, 'kammer')) if (n(k, 'uran') > 0) fuelleKammer(lauf, k, [])
+      fuelleTauscher(lauf, [])
     }
   }
   return best
@@ -246,6 +280,10 @@ export function botZug(s: GameState, art: BotArt): GameState {
   }
   z = versucheKarte(z, art)
   if (z.phase !== 'spiel') return z
+  trageDampf(z)
   for (const m of plane(z, art)) z = wendeAn(z, m)
+  trageDampf(z)
+  for (const k of alle(z, 'kammer')) if (n(k, 'uran') > 0 || n(k, 'waerme') > 0) fuelleKammer(z, k, [])
+  fuelleTauscher(z, [])
   return rundeBeenden(z, true).state
 }

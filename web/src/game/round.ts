@@ -21,7 +21,6 @@ interface Lauf {
   bedarf: number
   verlust: number
   stillgelegt: boolean
-  pumpenStehen: boolean
 }
 
 const plural = (k: number, ein: string, viele: string) => `${k} ${k === 1 ? ein : viele}`
@@ -74,7 +73,7 @@ function schaden(l: Lauf, t: Tile, k: number): number {
   s.stats.schwarz += passt
   l.treffer.add(t.id)
   const platz = heil(s, t)
-  if (t.kind === 'kondensator' || t.kind === 'becken' || t.kind === 'tauscher') {
+  if (t.kind === 'kondensator' || t.kind === 'becken') {
     const zuviel = wasser(t) - platz
     if (zuviel > 0) giesse(s, t, eins(s, 'fluss'), zuviel)
   } else if (t.kind === 'stab') {
@@ -83,6 +82,13 @@ function schaden(l: Lauf, t: Tile, k: number): number {
   } else if (t.kind === 'trommel') {
     let zuviel = dampf(t) - platz
     while (zuviel-- > 0) add(t, n(t, 'strahldampf') > 0 ? 'strahldampf' : 'dampf', -1)
+  } else if (t.kind === 'tauscher') {
+    let zuviel = wasser(t) + dampf(t) + n(t, 'waerme') - platz
+    while (zuviel-- > 0) {
+      if (n(t, 'waerme') > 0) add(t, 'waerme', -1)
+      else if (wasser(t) > 0) add(t, n(t, 'wasser') > 0 ? 'wasser' : n(t, 'strahl') > 0 ? 'strahl' : 'schmutz', -1)
+      else add(t, n(t, 'strahldampf') > 0 ? 'strahldampf' : 'dampf', -1)
+    }
   } else if (t.kind === 'generator' && platz <= 0 && amNetz(s)) {
     trenne(s)
     sag(l, 'Der Generator ist hin. Das Werk hängt nicht mehr am Netz.', 'schlimm')
@@ -113,37 +119,6 @@ function ablassen(l: Lauf, von: string, sorte: 'dampf' | 'strahldampf', k: numbe
   const fluss = eins(l.s, 'fluss')
   if (sorte === 'strahldampf' && l.s.mechanics.strahlung) add(fluss, 'gruen', k)
   fliesse(l, von, fluss.id, sorte, k)
-}
-
-function pumpen(l: Lauf): void {
-  const s = l.s
-  if (l.pumpenStehen) return
-  for (const pumpe of alle(s, 'pumpe')) {
-    const kraft = heil(s, pumpe)
-    let bewegt = 0
-    let stein = 0
-    for (let i = 0; i < kraft; i++) {
-      const heiss = alle(s, 'kammer').filter((k) => n(k, 'uran') > 0 || n(k, 'waerme') > 0)
-      if (heiss.length === 0) break
-      const ziele = [...alle(s, 'tauscher').filter((t) => !kaputt(s, t)), ...heiss].filter((t) => freiWasser(s, t) > 0)
-      if (ziele.length === 0) break
-      const ziel = ziele.reduce((a, b) => (wasser(b) < wasser(a) ? b : a))
-      const quellen = [...alle(s, 'kondensator'), ...alle(s, 'becken')].filter((q) => wasser(q) > 0)
-      const quelle = quellen.find((q) => wasser(q) > n(q, 'schmutz')) ?? quellen[0]
-      if (!quelle) break
-      stein += giesse(s, quelle, ziel, 1).stein
-      fliesse(l, quelle.id, ziel.id, 'wasser', 1)
-      bewegt++
-    }
-    if (bewegt > 0) {
-      sag(l, `${pumpe.name}: ${bewegt} Wasser.`)
-      s.stats.nutzung.pumpe = (s.stats.nutzung.pumpe ?? 0) + 1
-    } else if (kraft > 0 && alle(s, 'kammer').some((k) => n(k, 'uran') > 0 && wasser(k) === 0)) {
-      sag(l, `${pumpe.name} pumpt Luft. Kein Wasser im Kreislauf.`, 'warn')
-    }
-    if (stein > 0) sag(l, `Kesselstein: ${plural(stein, 'schwarzer Chip', 'schwarze Chips')}.`, 'warn')
-  }
-  schritt(l, 'Wasser')
 }
 
 function dampfPhase(l: Lauf): void {
@@ -247,30 +222,41 @@ function kern(l: Lauf): string | null {
     erzeugt.set(k.id, w)
     if (xenon > 0) k.chips.xenon = uran >= 3 ? 0 : xenon - 1
   }
-  const zuTrommel: { von: string; sorte: 'dampf' | 'strahldampf'; k: number }[] = []
   const trommelKaputt = kaputt(s, trommel)
   if (!trommelKaputt) {
+    let imTauscher = 0
     for (const t of alle(s, 'tauscher')) {
-      let kraft = Math.min(heil(s, t), wasser(t))
+      if (kaputt(s, t)) continue
+      // Die Wärme entsteht erst in dieser Phase. Der Spieler kann sie jetzt nicht tragen,
+      // deshalb holt der Tauscher sie selbst, sobald Wasser darauf liegt.
+      let kraft = Math.min(Math.max(0, heil(s, t) - dampf(t)), wasser(t))
       let sauber = 0
       let strahlend = 0
       let stein = 0
       while (kraft-- > 0) {
-        const heiss = kammern.reduce((a, b) => (n(b, 'waerme') > n(a, 'waerme') ? b : a))
-        if (n(heiss, 'waerme') <= 0) break
-        add(heiss, 'waerme', -1)
-        fliesse(l, heiss.id, t.id, 'waerme', 1)
+        if (n(t, 'waerme') > 0) add(t, 'waerme', -1)
+        else {
+          const heiss = kammern.reduce((a, b) => (n(b, 'waerme') > n(a, 'waerme') ? b : a))
+          if (n(heiss, 'waerme') <= 0) break
+          add(heiss, 'waerme', -1)
+          fliesse(l, heiss.id, t.id, 'waerme', 1)
+        }
         const sorte: Chip = n(t, 'wasser') > 0 ? 'wasser' : n(t, 'strahl') > 0 ? 'strahl' : 'schmutz'
         add(t, sorte, -1)
         if (sorte === 'strahl') strahlend++
         else sauber++
         if (sorte === 'schmutz') stein++
       }
-      if (sauber > 0) zuTrommel.push({ von: t.id, sorte: 'dampf', k: sauber })
-      if (strahlend > 0) zuTrommel.push({ von: t.id, sorte: 'strahldampf', k: strahlend })
-      if (sauber + strahlend > 0) s.stats.nutzung.tauscher = (s.stats.nutzung.tauscher ?? 0) + 1
+      if (sauber > 0) add(t, 'dampf', sauber)
+      if (strahlend > 0) add(t, 'strahldampf', strahlend)
+      imTauscher += sauber + strahlend
+      if (sauber + strahlend > 0) {
+        s.stats.nutzung.tauscher = (s.stats.nutzung.tauscher ?? 0) + 1
+        l.treffer.add(t.id)
+      }
       if (stein > 0) schaden(l, t, stein)
     }
+    let inKammer = 0
     for (const k of kammern) {
       const m = Math.min(n(k, 'waerme'), wasser(k))
       if (m <= 0) continue
@@ -281,36 +267,14 @@ function kern(l: Lauf): string | null {
         add(k, sorte, -nimm)
         rest -= nimm
       }
-      zuTrommel.push({ von: k.id, sorte: s.mechanics.strahlung ? 'strahldampf' : 'dampf', k: m })
+      add(k, s.mechanics.strahlung ? 'strahldampf' : 'dampf', m)
+      inKammer += m
+      l.treffer.add(k.id)
     }
+    if (inKammer > 0) sag(l, `${inKammer} Dampf ${inKammer === 1 ? 'liegt' : 'liegen'} in ${kammern.length === 1 ? 'der Kammer' : 'den Kammern'}. Trag ihn selbst zur Trommel.`)
+    if (imTauscher > 0) sag(l, `${imTauscher} Dampf ${imTauscher === 1 ? 'liegt' : 'liegen'} im Wärmetauscher. Trag ihn selbst zur Trommel.`)
   } else if (kammern.some((k) => n(k, 'waerme') > 0)) {
     sag(l, 'Die Trommel ist kaputt. Die Wärme bleibt in der Kammer.', 'schlimm')
-  }
-  const menge = zuTrommel.reduce((a, z) => a + z.k, 0)
-  if (menge > 0) sag(l, `${menge} Dampf steigt in die Trommel.`)
-  let rissig = 0
-  for (const z of zuTrommel) {
-    const passt = Math.min(z.k, Math.max(0, heil(s, trommel) - dampf(trommel)))
-    add(trommel, z.sorte, passt)
-    fliesse(l, z.von, trommel.id, z.sorte, passt)
-    let rest = z.k - passt
-    for (const v of alle(s, 'sicherheit')) {
-      const ab = Math.min(rest, Math.max(0, heil(s, v) - dampf(v)))
-      if (ab <= 0) continue
-      add(v, z.sorte, ab)
-      fliesse(l, z.von, v.id, z.sorte, ab)
-      rest -= ab
-      s.stats.nutzung.sicherheit = (s.stats.nutzung.sicherheit ?? 0) + 1
-      sag(l, `${v.name} bläst ${ab} Dampf ab.`, 'warn')
-    }
-    rissig += rest
-  }
-  if (rissig > 0) {
-    ablassen(l, trommel.id, 'strahldampf', rissig)
-    schaden(l, trommel, 1)
-    s.stats.ueberdruck += 1
-    sag(l, `Die Trommel ist zu klein: ${rissig} Dampf weg, 1 schwarzer Chip.`, 'schlimm')
-    merke(l, 'Die Dampftrommel läuft über.')
   }
   for (const v of alle(s, 'sicherheit')) blaseAb(l, v)
   if (s.mechanics.strahlung) {
@@ -473,9 +437,9 @@ function verschleiss(l: Lauf): void {
       continue
     }
     if (karte === 'stillstand') {
-      l.pumpenStehen = true
+      s.pumpenStehen = true
       for (const p of alle(s, 'pumpe')) l.treffer.add(p.id)
-      sag(l, alle(s, 'pumpe').length > 0 ? 'Sicherung durchgebrannt: Alle Pumpen stehen diese Runde.' : 'Sicherung durchgebrannt. Es hing nichts dran.', alle(s, 'pumpe').length > 0 ? 'schlimm' : 'info')
+      sag(l, alle(s, 'pumpe').length > 0 ? 'Sicherung durchgebrannt: In der nächsten Runde trägt keine Pumpe mehr Wasser als eine Hand.' : 'Sicherung durchgebrannt. Es hing nichts dran.', alle(s, 'pumpe').length > 0 ? 'schlimm' : 'info')
       merke(l, 'Die Pumpen stehen eine Runde still.')
       continue
     }
@@ -532,11 +496,10 @@ export function anlageLaeuft(start: GameState, art: 'echt' | 'vorschau' | 'leise
     bedarf: 0,
     verlust: 0,
     stillgelegt: false,
-    pumpenStehen: false,
   }
   const s = l.s
+  s.pumpenStehen = false
   if (mitVerschleiss) verschleiss(l)
-  pumpen(l)
   dampfPhase(l)
   const geschmolzen = kern(l)
   if (!geschmolzen) netzPhase(l)

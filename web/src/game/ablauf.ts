@@ -7,7 +7,7 @@ import { anlageLaeuft, mischeVerschleiss, zieheBedarf } from './round.ts'
 import { EXTRAS, TILE_INFO } from './tiles.ts'
 import type { Balance, CardId, GameState, Mechanics, Player, Result, Step, Tile, TileKind } from './types.ts'
 
-export const VERSION = 3
+export const VERSION = 4
 
 export type Szenario = 'lehre' | 'zufall'
 
@@ -92,6 +92,8 @@ export function neuePartie(start: Start): GameState {
     angefasst: false,
     karteGespielt: false,
     werkstattBenutzt: false,
+    pumpenStehen: false,
+    pumpenGenutzt: 0,
     schichtkasse: 0,
     spannung: 0,
     warAmNetz: false,
@@ -178,6 +180,7 @@ function neueRunde(s: GameState): void {
   s.angefasst = false
   s.karteGespielt = false
   s.werkstattBenutzt = false
+  s.pumpenGenutzt = 0
   s.handgriffe = handgriffeFuer(s, s.rundenInSchicht)
 }
 
@@ -211,6 +214,7 @@ function neueSchicht(s: GameState): void {
   s.angefasst = false
   s.karteGespielt = false
   s.werkstattBenutzt = false
+  s.pumpenGenutzt = 0
   s.handgriffe = handgriffeFuer(s, 0)
 }
 

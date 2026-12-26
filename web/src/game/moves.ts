@@ -26,6 +26,20 @@ export function werkstattKraft(s: GameState): number {
   return kraft
 }
 
+/**
+ * Wie viel Wasser ein Handgriff aus Becken oder Kondensator tragen darf, wenn noch eine Pumpe frei ist.
+ * Die Pumpe addiert ihre freien Plätze zur Hand. Ohne freie Pumpe gilt die normale Handgröße.
+ */
+export function pumpenTrag(s: GameState): number {
+  if (s.pumpenStehen) return 0
+  const frei = alle(s, 'pumpe')
+    .map((p) => heil(s, p))
+    .filter((k) => k > 0)
+    .sort((a, b) => b - a)
+  const kraft = frei[s.pumpenGenutzt] ?? 0
+  return kraft > 0 ? kraft + s.balance.handgroesse : 0
+}
+
 /** Mit einer heilen Werkstatt kostet die erste Reparatur der Runde keinen Handgriff. */
 export function gratisReparatur(s: GameState): boolean {
   return !s.werkstattBenutzt && alle(s, 'werkstatt').some((w) => !kaputt(s, w))
@@ -54,6 +68,7 @@ export function griffe(s: GameState, t: Tile): Griff[] {
       push('uran', 99)
       break
     case 'kammer':
+      push('dampf', dampf(t))
       push('waerme', n(t, 'waerme'))
       push('uran', n(t, 'uran'))
       push('wasser', wasser(t))
@@ -65,7 +80,12 @@ export function griffe(s: GameState, t: Tile): Griff[] {
       break
     case 'kondensator':
     case 'becken':
+      push('wasser', wasser(t), Math.max(hand, pumpenTrag(s)))
+      push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
+      break
     case 'tauscher':
+      push('dampf', dampf(t))
+      push('waerme', n(t, 'waerme'))
       push('wasser', wasser(t))
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
@@ -113,7 +133,6 @@ function wasserNach(s: GameState, from: Tile, to: Tile): Pruefung {
       gefahr: gruen,
     }
   }
-  if (to.kind === 'pumpe') return nein('Die Pumpe holt sich ihr Wasser am Rundenende selbst.')
   if (to.kind === 'kammer' || to.kind === 'kondensator' || to.kind === 'becken' || to.kind === 'tauscher') {
     const frei = freiWasser(s, to)
     if (kaputt(s, to) && to.kind !== 'kammer') return nein(`${to.name} ist kaputt.`)
@@ -124,7 +143,7 @@ function wasserNach(s: GameState, from: Tile, to: Tile): Pruefung {
     }
     return { max: frei, grund: '' }
   }
-  return nein('Wasser gehört in Kammer, Becken, Kondensator oder Fluss.')
+  return nein('Wasser gehört in Kammer, Becken, Kondensator, Wärmetauscher oder Fluss.')
 }
 
 /** Wie viele schwarze Chips das nächste Flusswasser mitbringt, nachdem der Filter seinen Teil genommen hat. */
@@ -185,7 +204,7 @@ function dampfNach(s: GameState, from: Tile, to: Tile): Pruefung {
       return { max: frei, grund: '' }
     }
     default:
-      return nein('Dampf passt nur in Bypass, Druckbehälter, Entgaser oder Sicherheitsventil.')
+      return nein('Dampf gehört in die Trommel, den Bypass, den Druckbehälter, den Entgaser oder das Sicherheitsventil.')
   }
 }
 
@@ -222,7 +241,13 @@ export function pruefe(s: GameState, fam: Fam, fromId: string, toId: string): Pr
         const frei = heil(s, to) - n(to, 'waerme')
         return frei > 0 ? { max: frei, grund: '' } : nein(kaputt(s, to) ? 'Der Kühlturm ist kaputt.' : 'Der Kühlturm ist voll.')
       }
-      return nein(alle(s, 'kuehlturm').length > 0 ? 'Wärme nimmt nur der Kühlturm. Oder Wasser in die Kammer.' : 'Hier hilft nur Wasser in die Kammer.')
+      if (to.kind === 'tauscher') {
+        if (kaputt(s, to)) return nein(`${to.name} ist kaputt.`)
+        const frei = freiWasser(s, to)
+        return frei > 0 ? { max: frei, grund: '', hinweis: 'Am Rundenende wird daraus Dampf, wenn Wasser im Tauscher liegt.' } : nein(`${to.name} ist voll.`)
+      }
+      const ziele = [alle(s, 'kuehlturm').length > 0 ? 'den Kühlturm' : '', alle(s, 'tauscher').length > 0 ? 'den Wärmetauscher' : ''].filter(Boolean)
+      return nein(ziele.length > 0 ? `Wärme nimmt ${ziele.join(' oder ')}. Oder Wasser in die Kammer.` : 'Hier hilft nur Wasser in die Kammer.')
     }
     case 'dreh': {
       if (to.kind === 'bremse') {
@@ -316,10 +341,15 @@ export function fuehreAus(s: GameState, m: Move): string {
   if (from.kind !== to.kind) s.stats.nutzung[from.kind] = (s.stats.nutzung[from.kind] ?? 0) + 1
   switch (m.fam) {
     case 'wasser': {
+      const mitPumpe = m.n > s.balance.handgroesse && (from.kind === 'kondensator' || from.kind === 'becken')
+      if (mitPumpe) {
+        s.pumpenGenutzt += 1
+        s.stats.nutzung.pumpe = (s.stats.nutzung.pumpe ?? 0) + 1
+      }
       const { stein, gruen } = giesse(s, from, to, m.n)
       if (stein > 0) return `${stein} Kesselstein auf ${to.name}: Das Flusswasser war dreckig.`
       if (gruen > 0) return `${gruen} strahlendes Wasser im Fluss. Kommt wieder.`
-      return `${m.n} Wasser: ${from.name} → ${to.name}.`
+      return mitPumpe ? `${m.n} Wasser mit der Pumpe: ${from.name} → ${to.name}.` : `${m.n} Wasser: ${from.name} → ${to.name}.`
     }
     case 'uran': {
       if (to.kind === 'notaus') {
