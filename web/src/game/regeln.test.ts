@@ -8,7 +8,8 @@ import { anlageLaeuft } from './round.ts'
 import type { Fam, GameState, TileKind } from './types.ts'
 import { vorschau } from './vorschau.ts'
 import { tipp } from '../ui/einfuehrung.ts'
-import { besteLage } from '../ui/layout.ts'
+import { anlagenWege } from './wege.ts'
+import { besteLage, legeFelder } from '../ui/layout.ts'
 import { leitung, luftZurLeitung, nachbarn, weg } from '../ui/leitungen.ts'
 
 const ohneRost = { ...DEFAULT_MECHANICS, alterung: false, kontakte: false }
@@ -371,6 +372,30 @@ describe('Robustheit', () => {
     expect(risiko(s)).toBeLessThan(1)
     s.verschleissStapel = ['ruhe', 'ruhe', 'ruhe', 'ruhe']
     expect(risiko(s)).toBe(1)
+  })
+
+  it('legt den Kontrollstab neben die Kammer und zeigt jeden Chipweg ohne Auswahl', () => {
+    const lehre = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'lage' })
+    const zufall = neuePartie({ szenario: 'zufall', spieler: ['Neu'], seed: 'lage-zufall' })
+    for (const s of [lehre, zufall]) {
+      const zellen = legeFelder(s.tiles)
+      for (const stab of s.tiles.filter((t) => t.kind === 'stab')) {
+        const a = zellen.get(stab.id)!
+        const nah = s.tiles.some((t) => {
+          if (t.kind !== 'kammer') return false
+          const b = zellen.get(t.id)!
+          return Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r) === 2
+        })
+        expect(nah, `${s.szenario} ${stab.id}`).toBe(true)
+      }
+      const wege = anlagenWege(s)
+      expect(wege.some((w) => w.fam === 'wasser' && ((w.von === 'fluss-1' && w.nach.startsWith('becken')) || (w.nach === 'fluss-1' && w.von.startsWith('becken')))) || !s.tiles.some((t) => t.kind === 'becken')).toBe(true)
+      expect(wege.some((w) => w.fam === 'uran' && w.von.startsWith('stab') && w.nach.startsWith('kammer')) || !s.tiles.some((t) => t.kind === 'stab')).toBe(true)
+      const lage = besteLage(s.tiles, 1280, 720)
+      expect(lage.punkte).toHaveLength(s.tiles.length)
+      const graph = nachbarn(lage.punkte, lage.w)
+      expect(graph.every((n) => n.length > 0)).toBe(true)
+    }
   })
 
   it('führt Leitungen durch die Fugen und nicht quer über die Felder', () => {

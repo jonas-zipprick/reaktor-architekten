@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { feld } from '../game/anlage.ts'
 import { griffe, pruefe } from '../game/moves.ts'
+import { anlagenWege } from '../game/wege.ts'
 import type { Chip, Fam, GameState, Tile } from '../game/types.ts'
 import { aufbau, naechsteFam } from './aufbau.ts'
 import { leitung, nachbarn, weg } from './leitungen.ts'
@@ -50,7 +51,7 @@ function useGroesse(): [React.RefObject<HTMLDivElement | null>, { b: number; h: 
 export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
   const { s, hand, ziele, film, meldung, neu, blick, karte } = spiel
   const [ref, g] = useGroesse()
-  const lage: Lage = useMemo(() => besteLage(zeige.tiles.length, g.b, g.h), [zeige.tiles.length, g.b, g.h])
+  const lage: Lage = useMemo(() => besteLage(zeige.tiles, g.b, g.h), [zeige.tiles, g.b, g.h])
   const klein = lage.w < 150
   const k = lage.w / 200
   const [ueber, setUeber] = useState<string | null>(null)
@@ -277,7 +278,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
             </div>
           )
         })}
-      {lage.punkte.length > 1 && <Grundnetz lage={lage} />}
+      {lage.punkte.length > 1 && s && <Grundnetz s={zeige} lage={lage} />}
       {hand && s && <Leitungen s={s} lage={lage} von={hand.from} fam={hand.fam} ziele={[...ziele.keys()]} aktiv={ueber} />}
       {!hand && !film && schwebt && s && karte === null && (
         <Leitungen s={s} lage={lage} von={schwebt.id} fam={schwebt.fam} ziele={zieleVon(s, schwebt.id, schwebt.fam)} leise />
@@ -343,27 +344,92 @@ function famZwischen(s: GameState, von: string, nach: string): Fam | null {
   return null
 }
 
-/** Jede Fuge zwischen zwei Feldern trägt eine Leitung, auch wenn nichts ausgewählt ist. */
-function Grundnetz({ lage }: { lage: Lage }) {
+const FAM_FOLGE: Fam[] = ['wasser', 'dampf', 'uran', 'waerme', 'schwarz', 'dreh', 'stecker']
+
+/** Jeder erlaubte Chipweg bleibt sichtbar, auch wenn Start und Ziel nicht benachbart sind. */
+function Grundnetz({ s, lage }: { s: GameState; lage: Lage }) {
   const graph = useMemo(() => nachbarn(lage.punkte, lage.w), [lage])
-  const dick = Math.max(5, lage.w * 0.042)
-  const lasche = Math.max(14, lage.w * 0.22)
-  const fugen = graph.flatMap((nachbarnVon, i) => nachbarnVon.filter((j) => j > i).map((j) => ({ i, j })))
+  const { wege, rueck } = useMemo(() => {
+    const alle = anlagenWege(s)
+    const hin = new Set(alle.map((w) => `${w.fam}:${w.von}:${w.nach}`))
+    return {
+      wege: alle.filter((w) => w.von < w.nach || !hin.has(`${w.fam}:${w.nach}:${w.von}`)),
+      rueck: hin,
+    }
+  }, [s])
+  const dick = Math.max(4.5, lage.w * 0.038)
   return (
     <svg className="leitungen grund" width={lage.breite} height={lage.hoehe} aria-hidden="true">
-      {fugen.map(({ i, j }) => {
-        const a = lage.punkte[i]
-        const b = lage.punkte[j]
-        const fuge = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-        const kante = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+      {wege.map((wegstueck) => {
+        const iVon = s.tiles.findIndex((t) => t.id === wegstueck.von)
+        const iNach = s.tiles.findIndex((t) => t.id === wegstueck.nach)
+        if (iVon < 0 || iNach < 0) return null
+        const kette = weg(graph, iVon, iNach)
+        const rohr = leitung(lage.punkte, kette, lage.w, graph)
+        if (!rohr.d || kette.length < 2) return null
+        const beide = rueck.has(`${wegstueck.fam}:${wegstueck.nach}:${wegstueck.von}`)
+        const spur = FAM_FOLGE.indexOf(wegstueck.fam) - 3
+        const punkte = versetzt(rohr.punkte, spur * Math.max(2.2, lage.w * 0.016))
+        const d = punkte.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+        const farbe = FARBE[wegstueck.fam]
+        const breite = wegstueck.fam === 'schwarz' ? dick * 0.62 : dick
+        const lasche = Math.max(16, lage.w * 0.2)
         return (
-          <g key={`${i}-${j}`} transform={`translate(${fuge.x} ${fuge.y}) rotate(${kante})`}>
-            <rect x={-dick * 0.9} y={-lasche / 2} width={dick * 1.8} height={lasche} rx={dick * 0.45} fill={HOLZ} />
-            <rect x={-dick * 0.42} y={-lasche / 2 + 2} width={dick * 0.84} height={lasche - 4} rx={dick * 0.26} fill="#c4a574" />
+          <g key={`${wegstueck.fam}:${wegstueck.von}:${wegstueck.nach}`} data-leitung={`${wegstueck.fam}:${wegstueck.von}:${wegstueck.nach}`} opacity={wegstueck.fam === 'schwarz' ? 0.78 : 1}>
+            {kette.length > 2 && (
+              <>
+                <path d={d} stroke={HOLZ} strokeWidth={breite + 3.2} strokeLinejoin="round" strokeLinecap="round" />
+                <path d={d} stroke={farbe} strokeWidth={breite} strokeLinejoin="round" strokeLinecap="round" />
+              </>
+            )}
+            {kette.slice(0, -1).map((von, hop) => {
+              const a = lage.punkte[von]
+              const b = lage.punkte[kette[hop + 1]]
+              const fuge = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+              const kante = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+              const schub = spur * Math.max(3.2, lage.w * 0.028)
+              return (
+                <g key={`${von}-${kette[hop + 1]}`} transform={`translate(${fuge.x} ${fuge.y}) rotate(${kante}) translate(${schub} 0)`}>
+                  <rect x={-breite * 0.95} y={-lasche / 2} width={breite * 1.9} height={lasche} rx={breite * 0.45} fill={HOLZ} />
+                  <rect x={-breite * 0.55} y={-lasche / 2 + 2} width={breite * 1.1} height={lasche - 4} rx={breite * 0.28} fill={farbe} />
+                </g>
+              )
+            })}
+            <Pfeil x={rohr.spitze.x} y={rohr.spitze.y} winkel={rohr.winkel} farbe={farbe} groesse={Math.max(8, lage.w * 0.06)} />
+            {beide && (
+              <Pfeil
+                x={lage.punkte[iVon].x + (punkte[0].x - lage.punkte[iVon].x) * 0.92}
+                y={lage.punkte[iVon].y + (punkte[0].y - lage.punkte[iVon].y) * 0.92}
+                winkel={rohr.winkel + 180}
+                farbe={farbe}
+                groesse={Math.max(8, lage.w * 0.06)}
+              />
+            )}
           </g>
         )
       })}
     </svg>
+  )
+}
+
+function versetzt(punkte: { x: number; y: number }[], abstand: number): { x: number; y: number }[] {
+  if (punkte.length < 2 || abstand === 0) return punkte
+  return punkte.map((p, i) => {
+    const a = punkte[Math.max(0, i - 1)]
+    const b = punkte[Math.min(punkte.length - 1, i + 1)]
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const len = Math.hypot(dx, dy) || 1
+    return { x: p.x + (-dy / len) * abstand, y: p.y + (dx / len) * abstand }
+  })
+}
+
+function Pfeil({ x, y, winkel, farbe, groesse }: { x: number; y: number; winkel: number; farbe: string; groesse: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${winkel})`}>
+      <path d={`M${-groesse} ${-groesse * 0.55} L0 0 L${-groesse} ${groesse * 0.55} Z`} fill={HOLZ} />
+      <path d={`M${-groesse * 0.72} ${-groesse * 0.32} L${-groesse * 0.12} 0 L${-groesse * 0.72} ${groesse * 0.32} Z`} fill={farbe} />
+    </g>
   )
 }
 

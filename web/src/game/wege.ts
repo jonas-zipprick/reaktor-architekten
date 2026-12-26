@@ -1,0 +1,98 @@
+import type { Fam, GameState, Tile, TileKind } from './types.ts'
+
+export interface Weg {
+  fam: Fam
+  von: string
+  nach: string
+}
+
+const WASSER: TileKind[] = ['fluss', 'kammer', 'kondensator', 'becken', 'tauscher']
+const DAMPF_ZIEL: TileKind[] = ['trommel', 'bypass', 'druck', 'sicherheit', 'entgaser']
+const DAMPF_QUELLE: TileKind[] = ['kammer', 'trommel', 'druck', 'bypass', 'tauscher']
+const WAERME_QUELLE: TileKind[] = ['kammer', 'tauscher']
+
+/** Chiparten, die von diesem Feld überhaupt fortgetragen werden dürfen. */
+export function familienVon(kind: TileKind): Fam[] {
+  switch (kind) {
+    case 'fluss':
+      return ['wasser', 'schwarz']
+    case 'lager':
+      return ['uran']
+    case 'kammer':
+      return ['wasser', 'dampf', 'uran', 'waerme', 'schwarz']
+    case 'stab':
+      return ['uran', 'schwarz']
+    case 'kondensator':
+    case 'becken':
+      return ['wasser', 'schwarz']
+    case 'tauscher':
+      return ['wasser', 'dampf', 'waerme', 'schwarz']
+    case 'trommel':
+    case 'druck':
+    case 'bypass':
+      return ['dampf', 'schwarz']
+    case 'turbine':
+      return ['dreh', 'schwarz']
+    case 'generator':
+      return ['stecker', 'schwarz']
+    case 'netz':
+      return ['stecker']
+    case 'filter':
+    case 'endlager':
+      return ['schwarz']
+    default:
+      return ['schwarz']
+  }
+}
+
+/**
+ * Ob die Regeln diesen Weg überhaupt vorsehen.
+ * Füllstand, leere Quelle und ein klemmendes Feld ändern daran nichts:
+ * die Leitung gehört zur Anlage, nicht zum gerade möglichen Zug.
+ */
+export function darfWeg(s: GameState, fam: Fam, from: Tile, to: Tile): boolean {
+  if (from.id === to.id) return false
+  switch (fam) {
+    case 'wasser':
+      return WASSER.includes(from.kind) && WASSER.includes(to.kind)
+    case 'uran':
+      return uranWeg(s, from, to)
+    case 'dampf':
+      return DAMPF_QUELLE.includes(from.kind) && DAMPF_ZIEL.includes(to.kind)
+    case 'waerme':
+      return WAERME_QUELLE.includes(from.kind) && (to.kind === 'kuehlturm' || to.kind === 'tauscher')
+    case 'schwarz':
+      if (from.kind === 'lager' || from.kind === 'netz') return false
+      if (to.kind === 'fluss') return true
+      return to.kind === 'endlager' && from.kind !== 'endlager'
+    case 'dreh':
+      return from.kind === 'turbine' && to.kind === 'bremse'
+    case 'stecker':
+      return (from.kind === 'generator' && to.kind === 'netz') || (from.kind === 'netz' && to.kind === 'generator')
+  }
+}
+
+function uranWeg(s: GameState, from: Tile, to: Tile): boolean {
+  if (from.kind !== 'lager' && from.kind !== 'stab' && from.kind !== 'kammer') return false
+  if (to.kind === 'kammer') return from.kind !== 'kammer'
+  if (to.kind === 'stab') return from.kind === 'lager' || from.kind === 'kammer' || from.kind === 'stab'
+  if (to.kind === 'lager') {
+    if (from.kind === 'stab') return true
+    if (from.kind === 'kammer') return !s.tiles.some((t) => t.kind === 'stab')
+    return false
+  }
+  return to.kind === 'notaus' && from.kind === 'kammer'
+}
+
+/** Jeder Weg, den ein Klick heute als Leitung zeigen würde, unabhängig vom Füllstand. */
+export function anlagenWege(s: GameState): Weg[] {
+  const out: Weg[] = []
+  for (const from of s.tiles) {
+    for (const fam of familienVon(from.kind)) {
+      for (const to of s.tiles) {
+        if (darfWeg(s, fam, from, to)) out.push({ fam, von: from.id, nach: to.id })
+      }
+    }
+  }
+  return out
+}
