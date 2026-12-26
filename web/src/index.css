@@ -371,7 +371,7 @@ p {
 }
 
 .feld.nein .feld-svg {
-  filter: brightness(0.62) saturate(0.7);
+  filter: brightness(0.46) saturate(0.4);
 }
 
 .feld.ziel {
@@ -426,6 +426,7 @@ p {
 
 .ist-ziel .f-rahmen {
   stroke: var(--leuchten);
+  stroke-width: 9;
   animation: leuchtet 1.1s ease-in-out infinite alternate;
 }
 
@@ -579,6 +580,11 @@ p {
   fill: none;
   stroke-linecap: round;
   z-index: 5;
+  filter: drop-shadow(0 2px 1px rgb(20 12 8 / 0.35));
+}
+
+.leitungen.leise {
+  opacity: 0.94;
 }
 
 .stroemt {

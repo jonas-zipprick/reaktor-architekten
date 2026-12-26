@@ -8,7 +8,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel. Wer übergibt
 
 ## Drei Grundsätze
 
-1. **Ein Handgriff** trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Entfernung spielt keine Rolle.
+1. **Ein Handgriff** trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Nicht jedes Feld nimmt jeden Chip: Wasser gehört in Kammer, Becken, Kondensator, Wärmetauscher oder Fluss, Uran in Kammer oder auf den Kontrollstab, Dampf in die Dampffelder, Wärme in den Kühlturm. Die Felder sagen es, die App zeigt es mit Leitungen. Entfernung spielt keine Rolle.
 2. **Schwarze Chips nehmen Plätze weg.** Sind alle Plätze eines Felds schwarz, ist es kaputt. Nur eine Kammer läuft auch dann weiter, verträgt aber keine Restwärme mehr.
 3. **Es gibt nur ein Ende.** Liegt in einer Kammer mehr Wärme, als freie Wärmeplätze da sind, schmilzt der Kern.
 

@@ -58,7 +58,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           meisten hat.
         </p>
         <p>
-          <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Du hast 4 je Runde. Ab der vierten Runde einer Schicht wird es jede Runde einer weniger, bei 0 musst du übergeben.
+          <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Nicht jedes Feld nimmt jeden Chip. Sobald du einen aufnimmst, zeigen Leitungen, wohin er darf. Du hast 4 je Runde. Ab der vierten Runde einer Schicht wird es jede Runde einer weniger, bei 0 musst du übergeben.
         </p>
         <p>
           <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. Eine ganz schwarze Kammer läuft weiter, verträgt aber keine Restwärme mehr. Passt die Wärme nicht auf die freien Plätze, schmilzt der Kern.

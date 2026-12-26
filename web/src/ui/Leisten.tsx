@@ -159,8 +159,8 @@ export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: 
           {spiel.ziele.size === 0
             ? `in der Hand. ${keinZiel(s, hand.fam, hand.from)}`
             : t.kind === 'lager'
-              ? kranText(s, hand.n)
-              : 'in der Hand. Tippe auf ein leuchtendes Feld.'}
+              ? `am Kran. Geht auf ${listeNamen(s, spiel.ziele)}.`
+              : `in der Hand. Geht auf ${listeNamen(s, spiel.ziele)}.`}
         </span>
         {hand.max > 1 && (t.kind !== 'lager' || s.tiles.some((x) => x.kind === 'stab')) && (
           <span className="menge">
@@ -212,10 +212,10 @@ export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: 
   )
 }
 
-/** Der Kran kippt in die Kammer immer die volle Ladung, auf den Kontrollstab dagegen so viel, wie man will. */
-function kranText(s: GameState, k: number): string {
-  const kammer = `${s.balance.volleLadung} in die Kammer`
-  return s.tiles.some((t) => t.kind === 'stab') ? `am Kran: ${kammer} oder ${k} auf den Kontrollstab.` : `am Kran: ${kammer}.`
+function listeNamen(s: GameState, ziele: Map<string, number>): string {
+  const namen = [...ziele.keys()].map((id) => feld(s, id)?.name).filter((n): n is string => Boolean(n))
+  if (namen.length <= 1) return namen[0] ?? 'kein Feld'
+  return `${namen.slice(0, -1).join(', ')} und ${namen.at(-1)}`
 }
 
 function keinZiel(s: GameState, fam: Fam, from: string): string {

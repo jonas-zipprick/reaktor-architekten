@@ -3,6 +3,7 @@ import { feld } from '../game/anlage.ts'
 import { griffe, pruefe } from '../game/moves.ts'
 import type { Chip, Fam, GameState, Tile } from '../game/types.ts'
 import { aufbau, naechsteFam } from './aufbau.ts'
+import { leitung, nachbarn, weg } from './leitungen.ts'
 import { ChipSvg } from './Chip.tsx'
 import { Feld, FeldDefs } from './Feld.tsx'
 import { besteLage, type Lage } from './layout.ts'
@@ -54,6 +55,8 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
   const k = lage.w / 200
   const [ueber, setUeber] = useState<string | null>(null)
   const [maus, setMaus] = useState(false)
+  /** Chip unter der Maus, solange noch nichts aufgenommen ist. */
+  const [schwebt, setSchwebt] = useState<{ id: string; fam: Fam } | null>(null)
   const geist = useRef<HTMLDivElement>(null)
   const druck = useRef<{ x: number; y: number; id: string | null; fam: Fam | null; zieht: boolean; typ: string; lang?: ReturnType<typeof setTimeout>; info: boolean } | null>(null)
   const letztesNein = useRef<{ id: string; wann: number } | null>(null)
@@ -154,6 +157,11 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
     const tr = film ? null : trifft(e.clientX, e.clientY)
     const id = tr?.t.id ?? null
     if (id !== ueber && (e.pointerType === 'mouse' || druck.current?.zieht)) setUeber(id)
+    if (e.pointerType === 'mouse' && !hand && karte === null && !film) {
+      const fam = tr ? famBei(tr.t, tr.x, tr.y) : null
+      const next = fam && tr ? { id: tr.t.id, fam } : null
+      if (next?.id !== schwebt?.id || next?.fam !== schwebt?.fam) setSchwebt(next)
+    } else if (schwebt) setSchwebt(null)
     bewegeGeist(e.clientX, e.clientY)
     const d = druck.current
     if (!d || d.zieht || !d.id || !d.fam) return
@@ -215,7 +223,10 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
         if (druck.current?.zieht) spiel.legZurueck()
         druck.current = null
       }}
-      onPointerLeave={() => setUeber(null)}
+      onPointerLeave={() => {
+        setUeber(null)
+        setSchwebt(null)
+      }}
       onContextMenu={(e) => {
         e.preventDefault()
         if (hand || karte !== null) {
@@ -266,7 +277,13 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
             </div>
           )
         })}
-      {hand && ort(hand.from) && <Leitungen lage={lage} von={ort(hand.from)} zu={[...ziele.keys()].map((id) => ({ id, p: ort(id) }))} aktiv={ueber} fam={hand.fam} />}
+      {hand && s && <Leitungen s={s} lage={lage} von={hand.from} fam={hand.fam} ziele={[...ziele.keys()]} aktiv={ueber} />}
+      {!hand && !film && schwebt && s && karte === null && (
+        <Leitungen s={s} lage={lage} von={schwebt.id} fam={schwebt.fam} ziele={zieleVon(s, schwebt.id, schwebt.fam)} leise />
+      )}
+      {!hand && !film && !schwebt && zeigt.von && zeigt.nach && s && (
+        <Leitungen s={s} lage={lage} von={zeigt.von} fam={famZwischen(s, zeigt.von, zeigt.nach) ?? 'wasser'} ziele={[zeigt.nach]} leise />
+      )}
       {!hand && !film && vorschauAn && blick && s && <Vorschaupfeile s={s} spiel={spiel} ort={ort} w={lage.w} />}
       {film?.fliegt && schritt && <Flug key={`${film.i}-${schritt.titel}`} schritt={schritt} ort={ort} w={lage.w} />}
       {hand && chips.length > 0 && (maus ? (
@@ -295,8 +312,16 @@ export function Faecher({ chips, groesse }: { chips: Chip[]; groesse: number }) 
 }
 
 const FARBE: Record<Fam, string> = {
-  wasser: '#59a9e0', dampf: '#e8dfe6', uran: '#9ad44a', waerme: '#ef6a4c', schwarz: '#4a4440', dreh: '#d0d2cc', stecker: '#f2bd2c',
+  wasser: '#3d9ad4',
+  dampf: '#f3eef1',
+  uran: '#86c43a',
+  waerme: '#e45d42',
+  schwarz: '#d9cbb0',
+  dreh: '#e4e6df',
+  stecker: '#f0b429',
 }
+
+const HOLZ = '#3a2416'
 
 function kurve(a: { x: number; y: number }, b: { x: number; y: number }): string {
   const mx = (a.x + b.x) / 2
@@ -306,19 +331,70 @@ function kurve(a: { x: number; y: number }, b: { x: number; y: number }): string
   return `M${a.x} ${a.y}Q${mx + ((b.y - a.y) / d) * h} ${my - ((b.x - a.x) / d) * h} ${b.x} ${b.y}`
 }
 
-function Leitungen({ lage, von, zu, aktiv, fam }: { lage: Lage; von: { x: number; y: number }; zu: { id: string; p?: { x: number; y: number } }[]; aktiv: string | null; fam: Fam }) {
-  const dick = Math.max(5, lage.w * 0.055)
+function zieleVon(s: GameState, from: string, fam: Fam): string[] {
+  return s.tiles.filter((t) => t.id !== from && pruefe(s, fam, from, t.id).max > 0).map((t) => t.id)
+}
+
+function famZwischen(s: GameState, von: string, nach: string): Fam | null {
+  const t = feld(s, von)
+  if (!t) return null
+  for (const g of griffe(s, t)) if (pruefe(s, g.fam, von, nach).max > 0) return g.fam
+  return null
+}
+
+/** Leitungen wie auf einem Fließschema: nur zu Feldern, die den Chip aufnehmen. */
+function Leitungen({
+  s,
+  lage,
+  von,
+  fam,
+  ziele,
+  aktiv,
+  leise,
+}: {
+  s: GameState
+  lage: Lage
+  von: string
+  fam: Fam
+  ziele: string[]
+  aktiv?: string | null
+  leise?: boolean
+}) {
+  const graph = useMemo(() => nachbarn(lage.punkte, lage.w), [lage])
+  const iVon = s.tiles.findIndex((t) => t.id === von)
+  const dick = Math.max(6, lage.w * 0.05)
+  const farbe = FARBE[fam]
   return (
-    <svg className="leitungen" width={lage.breite} height={lage.hoehe} aria-hidden="true">
-      {zu.map(({ id, p }) =>
-        p ? (
-          <g key={id} opacity={aktiv && aktiv !== id && zu.some((z) => z.id === aktiv) ? 0.25 : aktiv === id ? 1 : 0.8}>
-            <path d={kurve(von, p)} stroke="#1d1a17" strokeWidth={dick + 4} />
-            <path d={kurve(von, p)} stroke={FARBE[fam]} strokeWidth={dick} />
-            <path d={kurve(von, p)} stroke="#fff" strokeOpacity=".7" strokeWidth={dick * 0.3} strokeDasharray="3 14" className="stroemt" />
+    <svg className={`leitungen ${leise ? 'leise' : ''}`} width={lage.breite} height={lage.hoehe} aria-hidden="true">
+      {ziele.map((id) => {
+        const iNach = s.tiles.findIndex((t) => t.id === id)
+        if (iVon < 0 || iNach < 0) return null
+        const kette = weg(graph, iVon, iNach)
+        const { d, pfeil, spitze, winkel } = leitung(lage.punkte, kette, lage.w, graph)
+        if (!d || kette.length < 2) return null
+        const betont = !aktiv || aktiv === id || !ziele.includes(aktiv)
+        const a = Math.max(11, Math.hypot(spitze.x - pfeil.x, spitze.y - pfeil.y) + lage.w * 0.012)
+        const vor = lage.punkte[kette[kette.length - 2]]
+        const ziel = lage.punkte[iNach]
+        const fuge = { x: (vor.x + ziel.x) / 2, y: (vor.y + ziel.y) / 2 }
+        const kante = (Math.atan2(ziel.y - vor.y, ziel.x - vor.x) * 180) / Math.PI
+        const lasche = Math.max(16, lage.w * 0.24)
+        return (
+          <g key={id} opacity={betont ? (leise ? 0.96 : 1) : 0.34}>
+            <g transform={`translate(${fuge.x} ${fuge.y}) rotate(${kante})`}>
+              <rect x={-dick * 0.85} y={-lasche / 2} width={dick * 1.7} height={lasche} rx={dick * 0.45} fill={HOLZ} />
+              <rect x={-dick * 0.48} y={-lasche / 2 + 2.2} width={dick * 0.96} height={lasche - 4.4} rx={dick * 0.28} fill={farbe} />
+            </g>
+            <path d={d} stroke={HOLZ} strokeWidth={dick + 4} strokeLinejoin="round" strokeLinecap="butt" />
+            <path d={d} stroke={farbe} strokeWidth={dick} strokeLinejoin="round" strokeLinecap="butt" />
+            <path d={d} stroke="#fff" strokeOpacity=".55" strokeWidth={dick * 0.28} strokeDasharray="4 16" strokeLinecap="butt" className="stroemt" />
+            <g transform={`translate(${spitze.x} ${spitze.y}) rotate(${winkel})`}>
+              <path d={`M${-a} ${-a * 0.62} L0 0 L${-a} ${a * 0.62} Z`} fill={HOLZ} />
+              <path d={`M${-a * 0.78} ${-a * 0.38} L${-a * 0.16} 0 L${-a * 0.78} ${a * 0.38} Z`} fill={farbe} />
+            </g>
           </g>
-        ) : null,
-      )}
+        )
+      })}
     </svg>
   )
 }

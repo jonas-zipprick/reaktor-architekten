@@ -8,6 +8,8 @@ import { anlageLaeuft } from './round.ts'
 import type { Fam, GameState, TileKind } from './types.ts'
 import { vorschau } from './vorschau.ts'
 import { tipp } from '../ui/einfuehrung.ts'
+import { besteLage } from '../ui/layout.ts'
+import { leitung, luftZurLeitung, nachbarn, weg } from '../ui/leitungen.ts'
 
 const ohneRost = { ...DEFAULT_MECHANICS, alterung: false, kontakte: false }
 
@@ -335,6 +337,32 @@ describe('Robustheit', () => {
     expect(risiko(s)).toBeLessThan(1)
     s.verschleissStapel = ['ruhe', 'ruhe', 'ruhe', 'ruhe']
     expect(risiko(s)).toBe(1)
+  })
+
+  it('führt Leitungen durch die Fugen und nicht quer über die Felder', () => {
+    const lage = besteLage(16, 1280, 720)
+    const graph = nachbarn(lage.punkte, lage.w)
+    expect(graph.every((n) => n.length > 0)).toBe(true)
+    const kette = weg(graph, 0, lage.punkte.length - 1)
+    expect(kette.length).toBeGreaterThan(2)
+    expect(kette[0]).toBe(0)
+    expect(kette.at(-1)).toBe(lage.punkte.length - 1)
+    const rohr = leitung(lage.punkte, kette, lage.w, graph)
+    expect(rohr.d.startsWith('M')).toBe(true)
+    const start = lage.punkte[0]
+    expect(Math.hypot(rohr.punkte[0].x - start.x, rohr.punkte[0].y - start.y)).toBeGreaterThan(lage.w * 0.42)
+    expect(Math.hypot(rohr.punkte[0].x - start.x, rohr.punkte[0].y - start.y)).toBeLessThan(lage.w * 0.52)
+    for (const i of kette.slice(1, -1)) {
+      expect(luftZurLeitung(rohr.punkte, lage.punkte[i]), `Feld ${i}`).toBeGreaterThan(lage.w * 0.46)
+    }
+    const nachbar = graph[0][0]
+    const kurz = leitung(lage.punkte, [0, nachbar], lage.w, graph)
+    expect(luftZurLeitung(kurz.punkte, lage.punkte[0])).toBeGreaterThan(lage.w * 0.42)
+    expect(luftZurLeitung(kurz.punkte, lage.punkte[nachbar])).toBeGreaterThan(lage.w * 0.42)
+    let laenge = 0
+    for (let i = 1; i < rohr.punkte.length; i++) laenge += Math.hypot(rohr.punkte[i].x - rohr.punkte[i - 1].x, rohr.punkte[i].y - rohr.punkte[i - 1].y)
+    const luftlinie = Math.hypot(lage.punkte.at(-1)!.x - start.x, lage.punkte.at(-1)!.y - start.y)
+    expect(laenge).toBeLessThan(luftlinie * 1.8)
   })
 
   it('verträgt kaputte Einstellungen', () => {
