@@ -3,6 +3,7 @@ import { abdampf, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, freiDampf,
 import { fuehreAus, legalMoves } from './moves.ts'
 import { nextInt } from './rng.ts'
 import { risiko } from './risiko.ts'
+import { frischerDampf } from './wasser.ts'
 import { anlageLaeuft } from './round.ts'
 import type { GameState, Move, Tile } from './types.ts'
 
@@ -96,11 +97,12 @@ function trageDampf(s: GameState, wege?: Move[]): void {
     fuehreAus(s, m)
     wege?.push(m)
   }
-  const knapp = () => alle(s, 'kammer').some((k) => n(k, 'uran') > 0 && wasser(k) < Math.max(1, s.kritikalitaet))
+  const knapp = () => alle(s, 'kammer').some((k) => n(k, 'uran') > 0 && wasser(k) + frischerDampf(k) < Math.max(1, s.kritikalitaet))
+  const tragbar = (quelle: Tile) => quelle.kind === 'kammer' ? Math.max(0, dampf(quelle) - frischerDampf(quelle)) : dampf(quelle)
   const quellen = () => [...alle(s, 'kammer'), ...alle(s, 'tauscher'), ...(trommel ? [trommel] : [])]
   if (trommel) {
     for (const quelle of [...alle(s, 'kammer'), ...alle(s, 'tauscher')]) {
-      while (s.handgriffe > (knapp() ? 1 : 0) && dampf(quelle) > 0 && freiDampf(s, trommel) <= 0 && dampf(trommel) > 0 && freiDampf(s, turbine) > 0) {
+      while (s.handgriffe > (knapp() ? 1 : 0) && tragbar(quelle) > 0 && freiDampf(s, trommel) <= 0 && dampf(trommel) > 0 && freiDampf(s, turbine) > 0) {
         const frei = legalMoves(s)
           .filter((x) => x.fam === 'dampf' && x.from === trommel.id && x.to === turbine.id)
           .sort((a, b) => b.n - a.n)[0]
@@ -108,9 +110,9 @@ function trageDampf(s: GameState, wege?: Move[]): void {
         fuehreAus(s, frei)
         wege?.push(frei)
       }
-      while (s.handgriffe > (knapp() ? 1 : 0) && dampf(quelle) > 0 && freiDampf(s, trommel) > 0) {
+      while (s.handgriffe > (knapp() ? 1 : 0) && tragbar(quelle) > 0 && freiDampf(s, trommel) > 0) {
         const m = legalMoves(s)
-          .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === trommel.id)
+          .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === trommel.id && x.n <= tragbar(quelle))
           .sort((a, b) => b.n - a.n)[0]
         if (!m) break
         fuehreAus(s, m)
@@ -120,9 +122,9 @@ function trageDampf(s: GameState, wege?: Move[]): void {
   }
   const ziel = amNetz(s) ? bedarfJetzt(s) : Math.max(0, s.balance.syncDrehzahl - n(turbine, 'dreh'))
   for (const quelle of quellen()) {
-    while (s.handgriffe > (knapp() ? 1 : 0) && dampf(quelle) > 0 && dampf(turbine) < ziel && freiDampf(s, turbine) > 0) {
+    while (s.handgriffe > (knapp() ? 1 : 0) && tragbar(quelle) > 0 && dampf(turbine) < ziel && freiDampf(s, turbine) > 0) {
       const m = legalMoves(s)
-        .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === turbine.id && dampf(turbine) + x.n <= ziel)
+        .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === turbine.id && x.n <= tragbar(quelle) && dampf(turbine) + x.n <= ziel)
         .sort((a, b) => b.n - a.n)[0]
       if (!m) break
       fuehreAus(s, m)
@@ -138,7 +140,8 @@ function wendeAn(s: GameState, m: Move): GameState {
 }
 
 function fuelleWasser(s: GameState, ziel: Tile, braucht: number, wege: Move[]): void {
-  while (s.handgriffe > 0 && wasser(ziel) < braucht) {
+  const da = () => ziel.kind === 'kammer' || ziel.kind === 'tauscher' ? wasser(ziel) + dampf(ziel) : wasser(ziel)
+  while (s.handgriffe > 0 && da() < braucht) {
     const quelle = [...alle(s, 'kondensator'), ...alle(s, 'becken')].sort((a, b) => wasser(b) - wasser(a))[0]
     const von = quelle && wasser(quelle) >= 3 ? quelle : eins(s, 'fluss')
     const m = legalMoves(s)
@@ -152,7 +155,8 @@ function fuelleWasser(s: GameState, ziel: Tile, braucht: number, wege: Move[]): 
 
 function fuelleKammer(s: GameState, kammer: Tile, wege: Move[]): void {
   const braucht = n(kammer, 'uran') > 0
-  fuelleWasser(s, kammer, braucht ? Math.max(1, Math.min(3, s.kritikalitaet + n(kammer, 'uran'))) : n(kammer, 'waerme'), wege)
+  const soll = braucht ? Math.max(1, Math.min(3, s.kritikalitaet + n(kammer, 'uran'))) : n(kammer, 'waerme')
+  fuelleWasser(s, kammer, Math.max(0, soll - frischerDampf(kammer)), wege)
 }
 
 function uranZahl(s: GameState): number {

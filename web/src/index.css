@@ -412,6 +412,14 @@ p {
   animation: landet 0.2s cubic-bezier(0.3, 1.6, 0.6, 1);
 }
 
+.f-wurf {
+  fill: #fffdf6;
+  stroke: #1b2830;
+  stroke-width: 2.4px;
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
 @keyframes landet {
   from {
     transform: scale(1.35);

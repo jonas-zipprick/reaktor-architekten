@@ -49,6 +49,10 @@ export interface Tile {
   id: string
   kind: TileKind
   chips: Chips
+  /** Augenzahl jedes Wasserchips, Reihenfolge Wasser, strahlend, schmutzig. 0 heißt ungewürfelt. */
+  wurf?: number[]
+  /** Augenzahl des Dampfs, der aus gewürfeltem Wasser entstand. */
+  dampfWurf?: number[]
   /** Fertige Beschriftung, z. B. „Kammer 2“. */
   name: string
 }

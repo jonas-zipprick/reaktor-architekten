@@ -1,13 +1,14 @@
-import { add, alle, amNetz, benennen, cloneState, eins, feld, freiWasser, handgriffeFuer, n } from './anlage.ts'
+import { alle, amNetz, benennen, cloneState, eins, feld, freiWasser, handgriffeFuer, n } from './anlage.ts'
 import { DEFAULT_BALANCE, DEFAULT_MECHANICS, cloneBalance } from './config.ts'
 import { ALLE_KARTEN, CARD_INFO } from './karten.ts'
 import { synchronisiere } from './moves.ts'
+import { legeWasserChip, wuerfleWasser } from './wasser.ts'
 import { hashSeed, nextInt, shuffled } from './rng.ts'
 import { anlageLaeuft, mischeVerschleiss, zieheBedarf } from './round.ts'
 import { EXTRAS, TILE_INFO } from './tiles.ts'
 import type { Balance, CardId, GameState, Mechanics, Player, Result, Step, Tile, TileKind } from './types.ts'
 
-export const VERSION = 7
+export const VERSION = 8
 
 export type Szenario = 'lehre' | 'zufall'
 
@@ -311,7 +312,9 @@ export function spieleKarte(s: GameState, index: number, zielId?: string, leise 
     case 'schwager':
       if (ziel) {
         const strahl = n(ziel, 'uran') > 0 && next.mechanics.strahlung
-        add(ziel, strahl ? 'strahl' : 'wasser', freiWasser(next, ziel))
+        const menge = freiWasser(next, ziel)
+        for (let i = 0; i < menge; i++) legeWasserChip(ziel, strahl ? 'strahl' : 'wasser')
+        if (ziel.kind === 'kammer' || ziel.kind === 'tauscher') wuerfleWasser(next, ziel)
         text = `${ziel.name} ist voll. Der See ist jetzt eine Wiese.`
       }
       break

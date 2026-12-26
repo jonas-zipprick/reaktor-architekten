@@ -4,6 +4,7 @@ import { add, alle, amNetz, eins, feld, heil, n, wasser } from './anlage.ts'
 import { DEFAULT_BALANCE, DEFAULT_MECHANICS, mergeBalance, mergeMechanics } from './config.ts'
 import { griffe, legalMoves, pruefe, ziehe } from './moves.ts'
 import { risiko } from './risiko.ts'
+import { nextInt } from './rng.ts'
 import { anlageLaeuft } from './round.ts'
 import type { Fam, GameState, TileKind } from './types.ts'
 import { vorschau } from './vorschau.ts'
@@ -31,7 +32,8 @@ const auf = (s: GameState, id: string) => feld(s, id)!
 describe('Grundkreislauf', () => {
   it('macht aus der Hitze des Balkens Dampf und lässt den Abdampf auf der Turbine', () => {
     let s = werk(['stab', 'kondensator'])
-    s = zug(s, 'wasser', 'fluss-1', 'kammer-1', 2)
+    auf(s, 'kammer-1').chips = { wasser: 2 }
+    auf(s, 'kammer-1').wurf = [1, 1]
     s = zug(s, 'uran', 'lager-1', 'kammer-1', 2)
     s = rundeBeenden(s).state
     expect(s.kritikalitaet).toBe(2)
@@ -188,7 +190,7 @@ describe('Wasser, Dreck und Strahlung', () => {
     s = zug(s, 'wasser', 'becken-1', 'fluss-1', 3)
     expect(n(auf(s, 'fluss-1'), 'gruen')).toBe(3)
     s = zug(s, 'wasser', 'fluss-1', 'kammer-1', 2)
-    expect(n(auf(s, 'kammer-1'), 'strahl')).toBe(2)
+    expect(n(auf(s, 'kammer-1'), 'strahl') + n(auf(s, 'kammer-1'), 'strahldampf')).toBe(2)
     expect(n(auf(s, 'fluss-1'), 'gruen')).toBe(1)
   })
 
@@ -212,11 +214,35 @@ describe('Wasser, Dreck und Strahlung', () => {
     expect(n(auf(s, 'kammer-1'), 'strahldampf') + n(auf(s, 'kammer-1'), 'dampf')).toBe(0)
   })
 
+  it('lässt Wasser mit 1 flüssig und macht aus 2 oder 3 sofort Dampf', () => {
+    const rngFuer = (augen: number) => {
+      for (let r = 1; r < 5000; r++) {
+        const h = { rng: r }
+        if (nextInt(h, 3) + 1 === augen) return r
+      }
+      throw new Error(`kein Wurf ${augen}`)
+    }
+    for (const augen of [1, 2, 3]) {
+      const s = werk(['stab', 'kondensator'])
+      s.rng = rngFuer(augen)
+      const t = zug(s, 'wasser', 'kondensator-1', 'kammer-1', 1)
+      if (augen === 1) {
+        expect(wasser(auf(t, 'kammer-1'))).toBe(1)
+        expect(auf(t, 'kammer-1').wurf).toEqual([1])
+        expect(n(auf(t, 'kammer-1'), 'strahldampf') + n(auf(t, 'kammer-1'), 'dampf')).toBe(0)
+      } else {
+        expect(wasser(auf(t, 'kammer-1'))).toBe(0)
+        expect(n(auf(t, 'kammer-1'), 'strahldampf')).toBe(1)
+        expect(auf(t, 'kammer-1').dampfWurf).toEqual([augen])
+      }
+    }
+  })
+
   it('trägt höchstens so viel Wasser, wie in eine Hand passt', () => {
     const s = werk(['becken', 'kondensator'])
     expect(pruefe(s, 'wasser', 'becken-1', 'kammer-1').max).toBe(6)
     const t = zug(s, 'wasser', 'becken-1', 'kammer-1', 6)
-    expect(wasser(auf(t, 'kammer-1'))).toBe(3)
+    expect(wasser(auf(t, 'kammer-1')) + n(auf(t, 'kammer-1'), 'strahldampf') + n(auf(t, 'kammer-1'), 'dampf')).toBe(3)
   })
 })
 
@@ -256,6 +282,7 @@ describe('Dampf', () => {
   it('kocht auch weiter, wenn die Trommel kaputt ist', () => {
     const s = werk(['stab', 'trommel'])
     auf(s, 'kammer-1').chips = { uran: 1, wasser: 1 }
+    auf(s, 'kammer-1').wurf = [1]
     auf(s, 'trommel-1').chips = { schwarz: 8 }
     const t = rundeBeenden(s).state
     expect(n(auf(t, 'kammer-1'), 'strahldampf')).toBe(1)
@@ -265,7 +292,8 @@ describe('Dampf', () => {
 
   it('bleibt nach dem Kochen in der Kammer, bis ihn jemand trägt', () => {
     let s = werk(['stab'])
-    s = zug(s, 'wasser', 'fluss-1', 'kammer-1', 2)
+    auf(s, 'kammer-1').chips = { wasser: 2 }
+    auf(s, 'kammer-1').wurf = [1, 1]
     s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
     s = rundeBeenden(s).state
     expect(n(auf(s, 'kammer-1'), 'strahldampf')).toBe(1)
@@ -645,7 +673,8 @@ describe('Robustheit', () => {
     expect(uranTipp?.von).toBe('lager-1')
     expect(uranTipp?.nach).toBe('kammer-1')
     s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
-    expect(tipp(s)?.knopf).toBe('runde')
+    const bereit = tipp(s)
+    expect(bereit?.knopf === 'runde' || bereit?.von === 'kammer-1').toBe(true)
   })
 })
 

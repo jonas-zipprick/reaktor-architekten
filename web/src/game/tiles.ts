@@ -26,7 +26,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   kammer: {
     name: 'Kammer',
-    regel: 'Jedes Uran hebt am Rundenende den Balken um 1, jeder Absorptions-Chip auf dem Reaktor senkt ihn um 1. Die Hitze ist der neue Balkenstand. Wasser macht daraus Dampf. Ohne Uran fällt der Balken auf 0.',
+    regel: 'Jedes Uran hebt am Rundenende den Balken um 1, jeder Absorptions-Chip auf dem Reaktor senkt ihn um 1. Die Hitze ist der neue Balkenstand. Wasser wird gewürfelt: 1 bleibt flüssig, 2 oder 3 wird sofort Dampf. Flüssiges Wasser und frischer Würfeldampf nehmen die Hitze auf. Ohne Uran fällt der Balken auf 0.',
     schwarz: 'Schwarze Chips bleiben liegen. Niemand geht in die Kammer. Ist kein Wärmeplatz mehr frei, schmilzt der Kern.',
     zone: 'kern',
   },
@@ -154,7 +154,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   tauscher: {
     name: 'Wärmetauscher',
-    regel: 'Trag Wärme und Wasser selbst hierher. Am Rundenende werden sie zu sauberem Dampf, der liegen bleibt. Diesen Dampf trägst du selbst zur Turbine.',
+    regel: 'Trag Wärme und Wasser selbst hierher. Wasser wird gewürfelt: 1 bleibt flüssig, 2 oder 3 wird sofort sauberer Dampf. Am Rundenende werden Wärme und übriges Wasser zu sauberem Dampf.',
     schwarz: 'Fällt er aus, bleibt nur der strahlende Dampf aus der Kammer.',
     ohne: 'Der Dampf aus der Kammer strahlt.',
     zone: 'wasser',

@@ -9,6 +9,7 @@ import { risiko } from '../game/risiko.ts'
 import { alsPartie, ladeStaende, sichereStaende, werkseinstellung, type Einstellungen, type Spielstand } from '../game/storage.ts'
 import { ALLE, EXTRAS, KERN, TILE_INFO } from '../game/tiles.ts'
 import type { Balance, CardId, Chip, GameState, Mechanics, TileKind } from '../game/types.ts'
+import { gleicheWuerfe } from '../game/wasser.ts'
 import { Blatt } from './Blaetter.tsx'
 import { CHIP_NAME } from './Chip.tsx'
 import { OHNE_SPEICHERN } from './eingabe.ts'
@@ -368,7 +369,10 @@ function Zustand({ s, spiel }: { s: GameState; spiel: Spiel }) {
                   onWert={(v) =>
                     aendere((n) => {
                       const x = n.tiles.find((y) => y.id === t.id)
-                      if (x) x.chips[c] = Math.max(0, Math.min(20, v))
+                      if (x) {
+                        x.chips[c] = Math.max(0, Math.min(20, v))
+                        gleicheWuerfe(x)
+                      }
                     })
                   }
                 />

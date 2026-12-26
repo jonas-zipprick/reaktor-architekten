@@ -1,5 +1,6 @@
 import { abdampf, add, alle, amNetz, cloneState, dampf, eins, feld, freiDampf, freiWasser, heil, kaputt, n, plaetze, uranAuf, wasser } from './anlage.ts'
 import type { Chip, Fam, GameState, Move, Result, Tile } from './types.ts'
+import { gleicheWuerfe, kocht, legeDampfChip, legeWasserChip, nimmDampfChip, nimmWasserChip, wuerfleWasser, wurfText } from './wasser.ts'
 
 export interface Griff {
   fam: Fam
@@ -352,7 +353,7 @@ export function giesse(s: GameState, from: Tile, to: Tile, k: number): { stein: 
       const da = ordnung.find((c) => n(from, c) > 0)
       if (!da) break
       sorte = da
-      add(from, da, -1)
+      nimmWasserChip(from, da)
     }
     if (to.kind === 'fluss') {
       if (sorte === 'strahl' && s.mechanics.strahlung) {
@@ -362,8 +363,8 @@ export function giesse(s: GameState, from: Tile, to: Tile, k: number): { stein: 
       if (sorte === 'schmutz') add(to, 'schwarz', 1)
     } else if (sorte === 'schmutz' && (to.kind === 'kammer' || to.kind === 'tauscher')) {
       stein++
-      add(to, 'wasser', 1)
-    } else add(to, sorte, 1)
+      legeWasserChip(to, 'wasser')
+    } else legeWasserChip(to, sorte)
   }
   if (stein > 0) {
     add(to, 'schwarz', Math.min(stein, heil(s, to)))
@@ -371,8 +372,8 @@ export function giesse(s: GameState, from: Tile, to: Tile, k: number): { stein: 
       let zuviel = wasser(to) + dampf(to) + n(to, 'waerme') - heil(s, to)
       while (zuviel-- > 0) {
         if (n(to, 'waerme') > 0) add(to, 'waerme', -1)
-        else if (wasser(to) > 0) add(to, n(to, 'wasser') > 0 ? 'wasser' : n(to, 'strahl') > 0 ? 'strahl' : 'schmutz', -1)
-        else add(to, n(to, 'strahldampf') > 0 ? 'strahldampf' : 'dampf', -1)
+        else if (wasser(to) > 0) nimmWasserChip(to, n(to, 'wasser') > 0 ? 'wasser' : n(to, 'strahl') > 0 ? 'strahl' : 'schmutz')
+        else nimmDampfChip(to, n(to, 'strahldampf') > 0 ? 'strahldampf' : 'dampf')
       }
     }
   }
@@ -392,8 +393,11 @@ export function fuehreAus(s: GameState, m: Move): string {
   switch (m.fam) {
     case 'wasser': {
       const { stein, gruen } = giesse(s, from, to, m.n)
-      if (stein > 0) return `${stein} Kesselstein auf ${to.name}: Das Flusswasser war dreckig.`
+      const wurf = kocht(to) ? wuerfleWasser(s, to) : { fluessig: 0, dampf: 0, wuerfe: [] }
+      const gewuerfelt = wurfText(to.name, wurf)
+      if (stein > 0) return `${stein} Kesselstein auf ${to.name}: Das Flusswasser war dreckig.${gewuerfelt ? ` ${gewuerfelt}` : ''}`
       if (gruen > 0) return `${gruen} strahlendes Wasser im Fluss. Kommt wieder.`
+      if (gewuerfelt) return `${m.n} Wasser: ${from.name} → ${to.name}. ${gewuerfelt}`
       return `${m.n} Wasser: ${from.name} → ${to.name}.`
     }
     case 'uran': {
@@ -418,15 +422,15 @@ export function fuehreAus(s: GameState, m: Move): string {
       for (let i = 0; i < m.n; i++) {
         const sorte = naechsterDampf(from, to.kind === 'fluss' || to.kind === 'sicherheit')
         if (!sorte) break
-        add(from, sorte, -1)
+        nimmDampfChip(from, sorte)
         const strahlend = sorte === 'strahldampf' || sorte === 'strahlabdampf'
-        if (to.kind === 'kondensator') add(to, strahlend && s.mechanics.strahlung ? 'strahl' : 'wasser', 1)
+        if (to.kind === 'kondensator') legeWasserChip(to, strahlend && s.mechanics.strahlung ? 'strahl' : 'wasser')
         else if (to.kind === 'fluss' || to.kind === 'sicherheit') {
           if (strahlend && s.mechanics.strahlung) {
             add(eins(s, 'fluss'), 'gruen', 1)
             gruen++
           }
-        } else add(to, sorte === 'abdampf' || sorte === 'strahlabdampf' ? sorte : sorte, 1)
+        } else legeDampfChip(to, sorte)
       }
       if (gruen > 0) return `${m.n} Dampf in den Fluss. ${gruen} grüne${gruen === 1 ? 'r Chip bleibt' : ' Chips bleiben'} zurück.`
       if (to.kind === 'fluss' || to.kind === 'sicherheit') return `${m.n} Dampf in den Fluss. Das Wasser ist verloren.`
@@ -537,4 +541,4 @@ export function legalMoves(s: GameState): Move[] {
   return out
 }
 
-export { plaetze }
+export { plaetze, gleicheWuerfe }

@@ -41,7 +41,7 @@ function hebeAb(plaetze: Platz[], fam: string, k: number): Platz[] {
   const out = plaetze.slice()
   for (let i = out.length - 1; i >= 0 && rest > 0; i--) {
     if (out[i].fam === fam) {
-      out[i] = { ...out[i], chip: null }
+      out[i] = { ...out[i], chip: null, wurf: 0 }
       rest--
     }
   }
@@ -183,6 +183,11 @@ export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProp
           {p.chip && (
             <g className="f-chip">
               <ChipBild chip={p.chip} r={p.chip === 'stecker' ? p.r * 0.86 : p.r - 1.2} />
+              {p.wurf ? (
+                <text className="f-zahl f-wurf" y={p.r * 0.38} fontSize={Math.max(11, p.r * 0.95)} textAnchor="middle">
+                  {p.wurf}
+                </text>
+              ) : null}
             </g>
           )}
         </g>

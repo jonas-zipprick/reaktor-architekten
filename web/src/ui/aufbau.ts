@@ -1,5 +1,6 @@
 import { n, plaetze } from '../game/anlage.ts'
 import type { Chip, Fam, GameState, Tile } from '../game/types.ts'
+import { wurfAmPlatz } from '../game/wasser.ts'
 
 /** Ein gedruckter Kreis auf dem Feld, belegt oder leer. Koordinaten im Feld: Breite 200, Höhe 230, Mitte 0/0. */
 export interface Platz {
@@ -9,6 +10,8 @@ export interface Platz {
   chip: Chip | null
   fam: Fam | null
   ring: 'wasser' | 'uran' | 'absorption' | 'waerme' | 'dampf' | 'maschine' | 'keiner'
+  /** Gewürfelte Augenzahl, 0 wenn keine. */
+  wurf?: number
 }
 
 function reihe(anzahl: number, y: number, breite: number, rMax: number): { x: number; y: number; r: number }[] {
@@ -54,7 +57,19 @@ function fuelle(orte: { x: number; y: number; r: number }[], inhalt: Chip[], sch
 const mal = (t: Tile, c: Chip): Chip[] => Array.from({ length: n(t, c) }, () => c)
 const wasserChips = (t: Tile): Chip[] => [...mal(t, 'wasser'), ...mal(t, 'strahl'), ...mal(t, 'schmutz')]
 
+function mitWurf(t: Tile, plaetzeListe: Platz[]): Platz[] {
+  const gesehen = { wasser: 0, dampf: 0 }
+  return plaetzeListe.map((p) => {
+    const wurf = wurfAmPlatz(t, p.chip, gesehen)
+    return wurf > 0 ? { ...p, wurf } : p
+  })
+}
+
 export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
+  return mitWurf(t, legePlaetze(s, t, klein))
+}
+
+function legePlaetze(s: GameState, t: Tile, klein: boolean): Platz[] {
   const p = plaetze(s, t)
   const schwarz = n(t, 'schwarz')
   switch (t.kind) {

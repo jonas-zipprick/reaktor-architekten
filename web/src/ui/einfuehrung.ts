@@ -1,4 +1,5 @@
 import { abdampf, amNetz, bedarfJetzt, dampf, eins, feld, frisch, n, wasser } from '../game/anlage.ts'
+import { frischerDampf } from '../game/wasser.ts'
 import { mussUebergeben } from '../game/ablauf.ts'
 import { pruefe } from '../game/moves.ts'
 import { risiko } from '../game/risiko.ts'
@@ -47,7 +48,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   const turbine = eins(s, 'turbine')
   const lager = eins(s, 'lager')
   const uran = n(kammer, 'uran')
-  const blau = wasser(kammer)
+  const blau = wasser(kammer) + dampf(kammer)
   const dreh = n(turbine, 'dreh')
   const quelle = wasserQuelle(s, kammer)
   const v = vorschau(s)
@@ -75,11 +76,11 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
     }
   }
 
-  const inKammer = dampf(kammer)
+  const inKammer = Math.max(0, dampf(kammer) - frischerDampf(kammer))
   const turbinenZiel = amNetz(s) ? Math.max(1, bedarfJetzt(s)) : Math.max(0, s.balance.syncDrehzahl - n(turbine, 'dreh'))
-  if (inKammer > 0 && s.handgriffe > 0 && pruefe(s, 'dampf', kammer.id, turbine.id).max > 0) {
+  if (inKammer > 0 && s.handgriffe > 0 && pruefe(s, 'dampf', kammer.id, turbine.id).max > 0 && !(s.runde === 1 && uran === 0)) {
     const nimm = Math.min(3, inKammer, Math.max(1, turbinenZiel - frisch(turbine)), pruefe(s, 'dampf', kammer.id, turbine.id).max)
-    return { text: 'Die Hitze hat Wasser zu Dampf gemacht. Trag den Dampf auf die Turbine.', von: kammer.id, nach: turbine.id, n: Math.max(1, nimm) }
+    return { text: 'Aus dem Wasser ist Dampf geworden. Trag den Dampf auf die Turbine.', von: kammer.id, nach: turbine.id, n: Math.max(1, nimm) }
   }
 
   const abd = abdampf(turbine)
@@ -116,24 +117,25 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
 
   if (!amNetz(s)) {
     if (s.runde === 1) {
-      if (blau < 2 && quelle) {
-        const nimm = Math.min(2 - blau, pruefe(s, 'wasser', quelle.id, kammer.id).max)
+      const schonDa = blau + dampf(turbine) + (feld(s, 'trommel-1') ? dampf(feld(s, 'trommel-1')!) : 0)
+      if (schonDa < 2 && quelle) {
+        const nimm = Math.min(2 - schonDa, pruefe(s, 'wasser', quelle.id, kammer.id).max)
         if (nimm > 0) {
-          const text = blau === 0
+          const text = schonDa === 0
             ? (quelle.kind === 'kondensator' ? 'Im Kondensator liegt sauberes Wasser. Nimm 2 und trag sie in die Kammer.' : 'Erst Wasser: Tippe auf das Wasser, dann auf die Kammer. Nimm gleich 2.')
             : (quelle.kind === 'kondensator' ? 'Trag noch das fehlende Wasser aus dem Kondensator in die Kammer.' : 'Trag noch das fehlende Wasser in die Kammer.')
           return { text, von: quelle.id, nach: kammer.id, n: nimm }
         }
       }
       if (uran === 0 && n(lager, 'uran') > 0) return { text: 'Uran liegt im Zwischenlager und tut dort nichts. Trag 1 in die Kammer.', von: lager.id, nach: kammer.id, n: 1 }
-      return { text: 'Mehr brauchst du nicht zu tun. Beende die Runde. Der Balken wird zur Hitze, daraus wird Dampf.', knopf: 'runde' }
+      return { text: 'Mehr brauchst du nicht zu tun. Beende die Runde. Wasser mit 1 bleibt flüssig und nimmt die Hitze auf. Bei 2 oder 3 ist schon Dampf da.', knopf: 'runde' }
     }
     if (uran === 0 && n(lager, 'uran') > 0 && s.handgriffe > 0 && pruefe(s, 'uran', lager.id, kammer.id).max > 0) {
       return { text: 'In der Kammer liegt kein Uran. Trag 1 aus dem Zwischenlager hinein.', von: lager.id, nach: kammer.id, n: 1 }
     }
     if (frisch(turbine) > 0) return { text: `Dampf liegt auf der Turbine. Am Rundenende dreht er sie hoch. Das Ziel ist ${s.balance.syncDrehzahl}.`, knopf: 'runde' }
     if (uran === 0) return { text: 'Ohne Uran in der Kammer bleibt der Balken auf 0, und es entsteht keine Wärme.', von: lager.id, nach: kammer.id, n: 1 }
-    return { text: 'Erst entsteht Dampf in der Kammer. Den trägst du danach auf die Turbine. Beende die Runde.', knopf: 'runde' }
+    return { text: 'Flüssiges Wasser nimmt am Rundenende die Hitze auf und wird Dampf. Beende die Runde.', knopf: 'runde' }
   }
 
   if (!kann.netz) {
