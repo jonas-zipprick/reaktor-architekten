@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Szenario } from '../game/ablauf.ts'
 import { ladeRekorde } from '../game/storage.ts'
 import type { GameState } from '../game/types.ts'
+import { OHNE_SPEICHERN } from './eingabe.ts'
 import { Rubel } from './Leisten.tsx'
 
 export function zufallsSeed(): string {
@@ -106,10 +107,13 @@ export function StartBild({ offen, namen, erstes, onWeiter, onNeu, onRegeln, onB
           {spieler.map((n, i) => (
             <span key={i} className="namensfeld">
               <input
+                {...OHNE_SPEICHERN}
+                type="text"
+                inputMode="text"
                 value={n}
                 maxLength={14}
                 placeholder={spieler.length === 1 ? 'Dein Name' : `Schichtleiter ${i + 1}`}
-                aria-label={`Name ${i + 1}`}
+                aria-label={`Spieler ${i + 1}`}
                 onChange={(e) => setSpieler(spieler.map((x, j) => (j === i ? e.target.value : x)))}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') los()

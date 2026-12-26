@@ -11,6 +11,7 @@ import { ALLE, EXTRAS, KERN, TILE_INFO } from '../game/tiles.ts'
 import type { Balance, CardId, Chip, GameState, Mechanics, TileKind } from '../game/types.ts'
 import { Blatt } from './Blaetter.tsx'
 import { CHIP_NAME } from './Chip.tsx'
+import { OHNE_SPEICHERN } from './eingabe.ts'
 import type { Spiel } from './useSpiel.ts'
 
 type Reiter = 'werte' | 'mechanik' | 'zustand' | 'staende' | 'bericht'
@@ -102,7 +103,9 @@ function Zahl({ wert, onWert, label }: { wert: number; onWert: (n: number) => vo
         −
       </button>
       <input
+        {...OHNE_SPEICHERN}
         type="number"
+        inputMode="numeric"
         value={entwurf ?? wert}
         aria-label={label}
         onChange={(e) => {
@@ -123,7 +126,9 @@ function Liste({ wert, onWert, label }: { wert: number[]; onWert: (n: number[]) 
   const [text, setText] = useState(wert.join(' '))
   return (
     <input
+      {...OHNE_SPEICHERN}
       className="listenfeld"
+      type="text"
       value={text}
       aria-label={label}
       onChange={(e) => {
@@ -421,7 +426,7 @@ function Staende({ spiel, onSeed, sag }: { spiel: Spiel; onSeed: (seed: string, 
     <>
       <h3>Seed</h3>
       <div className="reihe">
-        <input value={seed} onChange={(e) => setSeed(e.target.value)} aria-label="Seed" className="listenfeld" />
+        <input {...OHNE_SPEICHERN} type="text" value={seed} onChange={(e) => setSeed(e.target.value)} aria-label="Seed" className="listenfeld" />
         <button className="knopf" disabled={!seed.trim()} onClick={() => onSeed(seed.trim(), 'zufall')}>
           Zufallsanlage bauen
         </button>
@@ -544,7 +549,7 @@ function Bericht({ spiel, einst, sag }: { spiel: Spiel; einst: Einstellungen; sa
   return (
     <>
       <h3>Diese Partie</h3>
-      <textarea readOnly value={text} rows={12} className="bericht" aria-label="Playtest-Bericht" />
+      <textarea {...OHNE_SPEICHERN} readOnly value={text} rows={12} className="bericht" aria-label="Playtest-Bericht" />
       <div className="reihe">
         <button
           className="knopf"
