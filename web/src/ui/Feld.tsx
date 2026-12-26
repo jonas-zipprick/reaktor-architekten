@@ -182,12 +182,7 @@ export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProp
           {p.ring !== 'keiner' && <circle r={p.r} fill="#fff" fillOpacity=".34" stroke={RING[p.ring]} strokeWidth="1.7" />}
           {p.chip && (
             <g className="f-chip">
-              <ChipBild chip={p.chip} r={p.chip === 'stecker' ? p.r * 0.86 : p.r - 1.2} />
-              {p.wurf ? (
-                <text className="f-zahl f-wurf" y={p.r * 0.38} fontSize={Math.max(11, p.r * 0.95)} textAnchor="middle">
-                  {p.wurf}
-                </text>
-              ) : null}
+              <ChipBild chip={p.chip} r={p.chip === 'stecker' ? p.r * 0.86 : p.r - 1.2} wurf={p.wurf ?? 0} />
             </g>
           )}
         </g>

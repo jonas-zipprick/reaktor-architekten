@@ -83,10 +83,46 @@ export const CHIP_NAME: Record<Chip, string> = {
   stecker: 'Netzstecker',
 }
 
+const WUERFEL: Partial<Record<Chip, { flach: string; rand: string; auge: string }>> = {
+  wasser: { flach: '#2f7fc4', rand: '#1b4f80', auge: '#f4fbff' },
+  schmutz: { flach: '#3d6f8f', rand: '#243844', auge: '#f4fbff' },
+  strahl: { flach: '#3f8f78', rand: '#1f4f40', auge: '#f4fff6' },
+  dampf: { flach: '#d7e7f2', rand: '#6d8798', auge: '#1b4f80' },
+  strahldampf: { flach: '#d5ead8', rand: '#4d7a45', auge: '#1f4f28' },
+  abdampf: { flach: '#c5d5e0', rand: '#5c7382', auge: '#1b3d52' },
+  strahlabdampf: { flach: '#c5dcc8', rand: '#4a6e44', auge: '#1f4f28' },
+  uran: { flach: '#79b52f', rand: '#456f12', auge: '#1f2f08' },
+  xenon: { flach: '#8d9a62', rand: '#4d5534', auge: '#1f2f08' },
+}
+
+const AUGEN: Record<number, [number, number][]> = {
+  1: [[0, 0]],
+  2: [[-0.38, -0.38], [0.38, 0.38]],
+  3: [[-0.38, -0.38], [0, 0], [0.38, 0.38]],
+}
+
+/** Wasser, Dampf und Uran liegen als Würfel. Die Augenzahl steht auf der Fläche. */
+function WuerfelBild({ chip, r, wurf }: { chip: Chip; r: number; wurf: number }) {
+  const f = WUERFEL[chip] ?? WUERFEL.wasser!
+  const seite = r * 1.72
+  const eck = seite * 0.18
+  const punkte = wurf >= 1 && wurf <= 3 ? AUGEN[wurf] : []
+  return (
+    <g>
+      <rect x={-seite / 2} y={-seite / 2 + r * 0.12} width={seite} height={seite} rx={eck} fill={f.rand} />
+      <rect x={-seite / 2} y={-seite / 2} width={seite} height={seite} rx={eck} fill={f.flach} stroke={f.rand} strokeWidth={Math.max(1.1, r * 0.08)} />
+      {punkte.map(([x, y], i) => (
+        <circle key={i} cx={x * seite} cy={y * seite} r={Math.max(1.5, r * 0.16)} fill={f.auge} />
+      ))}
+    </g>
+  )
+}
+
 /** Ein Platz mit einem Chip oder einem Stapel. Stapel liegen aufgefächert, damit man sie als einen Stapel erkennt. */
-export function ChipBild({ chip, r }: { chip: Chip | 'strom'; r: number }) {
+export function ChipBild({ chip, r, wurf = 0 }: { chip: Chip | 'strom'; r: number; wurf?: number }) {
   if (chip === 'strom') return <Scheibe name="gelb" r={r} />
   if (chip === 'stecker') return <Stecker r={r} />
+  if (chip in WUERFEL) return <WuerfelBild chip={chip} r={r} wurf={wurf || (chip === 'uran' || chip === 'xenon' ? 0 : chip === 'wasser' || chip === 'strahl' || chip === 'schmutz' ? 1 : 2)} />
   const teile = STAPEL[chip]
   if (teile.length === 1) return <Scheibe name={teile[0]} r={r} />
   const kleiner = r * (teile.length === 2 ? 0.8 : 0.72)
@@ -119,10 +155,10 @@ function Stecker({ r }: { r: number }) {
   )
 }
 
-export function ChipSvg({ chip, groesse, className }: { chip: Chip | 'strom'; groesse: number; className?: string }) {
+export function ChipSvg({ chip, groesse, className, wurf = 0 }: { chip: Chip | 'strom'; groesse: number; className?: string; wurf?: number }) {
   return (
     <svg width={groesse} height={groesse} viewBox="-12 -12 24 24.6" className={className} aria-hidden="true">
-      <ChipBild chip={chip} r={chip === 'stecker' ? 10 : 11} />
+      <ChipBild chip={chip} r={chip === 'stecker' ? 10 : 11} wurf={wurf} />
     </svg>
   )
 }

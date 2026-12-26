@@ -16,9 +16,9 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel. Wer übergibt
 
 | Chip | Bedeutung |
 |---|---|
-| Blau | Wasser. In Kammer und Wärmetauscher steht die gewürfelte Zahl darauf. |
+| Blau | Wasser. Es liegt immer als Würfel und zeigt zuerst 1. |
 | Rot | Wärme |
-| Grün | Uran, im Fluss Strahlung |
+| Grün | Uran als Würfel, im Fluss Strahlung |
 | Grau | Absorption, sonst Drehzahl der Turbine |
 | Schwarz | Verschleiß und Dreck |
 | Blau auf Rot | Dampf |
@@ -44,10 +44,10 @@ Du hast 6 Handgriffe und darfst eine Karte spielen, in beliebiger Reihenfolge. D
 
 1. **Verschleiß.** Verschleißkarten ziehen. Das genannte Feld bekommt 1 schwarzen Chip aus dem Vorrat. *Abbrand:* Der Balken steigt um 1 zusätzlich, wenn Uran in der Kammer liegt. *Zwischenfall:* zwei weitere Karten. Liegt Dampf im Entgaser, wird 1 Karte weniger gezogen; der Dampf ist dann verbraucht. Ist der Stapel leer, wird neu gemischt, und ab dann werden je Runde mehr Karten gezogen: 1, 2, 3, 5, 8.
 2. **Turbine.** Frischer Dampf, den du auf die Turbine gelegt hast, arbeitet einmal. Ohne Netz dreht jeder die Turbine um 1 hoch. Am Netz wird jeder 1 Strom. Danach liegt er als Abdampf auf derselben Turbine. Du trägst den Abdampf selbst zum Kondensator oder in den Fluss. Ohne frischen Dampf und ohne Netz läuft die Turbine um 2 aus.
-3. **Kern.** Der Balken steigt um jedes Uran, das in der Kammer liegt, und sinkt um jeden Absorptions-Chip auf dem Reaktor. Er geht nicht unter 0. Liegt kein Uran in der Kammer, fällt der Balken auf 0. Die Hitze dieser Runde ist der neue Balkenstand. Wasser in der Kammer und im Wärmetauscher wird gewürfelt: Bei 1 bleibt es flüssig, bei 2 oder 3 wird es sofort Dampf. Die Zahl steht auf dem Chip. Flüssiges Wasser und Dampf, der gerade aus dem Wurf entstand, nehmen die Hitze auf. Flüssiges Wasser wird dabei selbst zu Dampf. Übrige Wärme bleibt liegen. Liegen Wärme und Wasser schon auf dem Wärmetauscher, werden sie dort zu sauberem Dampf. Diesen Dampf trägst du selbst weiter. Wärme auf dem Kühlturm und Drehzahl auf der Bremse bleiben liegen, bis du sie fortträgst. Passt die Wärme nicht mehr auf die freien Plätze, schmilzt der Kern. Dasselbe gilt, sobald kein Wärmeplatz mehr frei ist. Es gibt keine Wärmewürfel, und Turbine und Kondensator ziehen keine Hitze ab.
+3. **Kern.** Uran in der Kammer wird gewürfelt: 1, 2 oder 3. Der Balken steigt um die Augenzahl jedes Urans und sinkt um jeden Absorptions-Chip auf dem Reaktor. Er geht nicht unter 0. Liegt kein Uran in der Kammer, fällt der Balken auf 0. Die Augenzahl des Urans bleibt, bis es die Kammer verlässt. Die Hitze dieser Runde ist der neue Balkenstand. Wasser liegt immer als Würfel und zeigt 1. Jede Hitze hebt einen Wasserwürfel in der Kammer um 1. Ab 2 wird daraus Dampf, und der Würfel bleibt liegen. Übrige Wärme bleibt liegen. Liegen Wärme und Wasser schon auf dem Wärmetauscher, hebt jede Wärme dort einen Wasserwürfel um 1, und ab 2 wird daraus sauberer Dampf. Diesen Dampf trägst du selbst weiter. Im Kondensator wird der Dampf wieder zu Wasser und zeigt wieder 1. Wärme auf dem Kühlturm und Drehzahl auf der Bremse bleiben liegen, bis du sie fortträgst. Passt die Wärme nicht mehr auf die freien Plätze, schmilzt der Kern. Dasselbe gilt, sobald kein Wärmeplatz mehr frei ist. Es gibt keine Wärmewürfel, und Turbine und Kondensator ziehen keine Hitze ab. Wasser wird nicht zufällig gewürfelt.
 4. **Netz.** Je Strom 1 Rubel in die Schichtkasse. Strom minus Bedarf verschiebt die Spannung. Liegt sie danach genau auf 0, gibt es 2 Rubel extra. Je 3 Chips im Fluss kosten 1 Rubel. Die Chips bleiben im Fluss, bis jemand Wasser nimmt oder aufräumt. Nach einem Blackout lädt niemand die Kammer; das tust du selbst.
 
-Beispiel: 3 Uran, keine Absorption. Der Balken steht auf 3, dann 6, dann 9. Die Kammer hat 6 Wärmeplätze.
+Beispiel: 3 Uran zeigen je 1, keine Absorption. Der Balken steht auf 3, dann 6, dann 9. Die Kammer hat 6 Wärmeplätze. Zeigt ein Uran 3, steigt der Balken um 3.
 
 Dampf in den Fluss zu blasen kostet das Wasser. Strahlender Dampf lässt dabei 1 grünen Chip im Fluss, und der kann mit dem nächsten Wasser zurückkommen. Der Kondensator gibt das Wasser zurück, solange dort Platz ist.
 
@@ -80,8 +80,8 @@ Die Zahl nennt die Plätze.
 | Feld | Regel | Wenn es fehlt |
 |---|---|---|
 | Fluss | Gibt immer Wasser und nimmt alles, auch Dampf und schwarze Chips. Strahlender Dampf lässt 1 grünen Chip zurück. Was drin schwimmt, kommt mit dem nächsten Wasser zurück. | fehlt nie |
-| Zwischenlager | Hier liegt das Uran und tut nichts. Trag es in die Kammer, und trag es zurück, wenn der Balken zu hoch steht. | fehlt nie |
-| Kammer (6 Uran, 6 Wasser, 6 Wärme) | Jedes Uran hebt am Rundenende den Balken um 1, jeder Absorptions-Chip auf dem Reaktor senkt ihn um 1. Die Hitze ist der neue Balkenstand. Wasser wird gewürfelt: 1 bleibt flüssig, 2 oder 3 wird sofort Dampf. Flüssiges Wasser nimmt die Hitze auf und wird zu Dampf. Ohne Uran fällt der Balken auf 0. Den Dampf trägst du selbst fort. Schwarze Chips bleiben liegen. Ist kein Wärmeplatz mehr frei, schmilzt der Kern. | fehlt nie |
+| Zwischenlager | Hier liegt das Uran als Würfel und tut nichts. Trag es in die Kammer, dort wird es gewürfelt. Trag es zurück, wenn der Balken zu hoch steht. | fehlt nie |
+| Kammer (6 Uran, 6 Wasser, 6 Wärme) | Uran wird gewürfelt. Seine Augenzahl hebt am Rundenende den Balken, jeder Absorptions-Chip auf dem Reaktor senkt ihn um 1. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Jede Hitze hebt einen Wasserwürfel um 1. Ab 2 wird daraus Dampf. Ohne Uran fällt der Balken auf 0. Den Dampf trägst du selbst fort. Schwarze Chips bleiben liegen. Ist kein Wärmeplatz mehr frei, schmilzt der Kern. | fehlt nie |
 | Dampftrommel (8) | Nimmt Dampf auf, den ein Spieler herträgt. Zur Turbine oder auf den Bypass trägt man ihn selbst. Was liegen bleibt, bleibt liegen. | Dampf geht direkt von der Kammer auf die Turbine. |
 | Turbine (6) | Nimmt Dampf auf, den ein Spieler herträgt. Am Rundenende wird frischer Dampf zu Drehzahl oder Strom und liegt danach als Abdampf auf der Turbine. Den Abdampf trägst du selbst zum Kondensator oder in den Fluss. Mehr als die freien Plätze nimmt sie nicht. | fehlt nie |
 | Generator (8) | Hier liegt der Stecker. Er liefert höchstens so viel Strom, wie Plätze frei sind. | fehlt nie |
@@ -100,7 +100,7 @@ Die Zahl nennt die Plätze.
 | Turbinenbremse (3) | Leg bis zu 3 Drehzahl von der Turbine hierher, solange sie nicht am Netz hängt. Danach trägst du die Drehzahl zurück auf die Turbine oder lässt sie ab. Dann ist sie weg. | Die Turbine läuft nur ohne frischen Dampf aus. |
 | Synchronautomatik (2) | Der Stecker passt ab Drehzahl 2 ohne Schaden. | Wer nicht genau 4 trifft, beschädigt den Generator. |
 | Notabschaltung (2) | Leg 1 Uran aus einer Kammer hierher: Alle Kammern sind sofort leer, das Feld nimmt 1 schwarzen Chip. | Es gibt keinen roten Knopf. |
-| Wärmetauscher (4) | Trag Wärme und Wasser selbst hierher. Wasser wird gewürfelt: 1 bleibt flüssig, 2 oder 3 wird sofort sauberer Dampf. Am Rundenende werden Wärme und übriges Wasser zu sauberem Dampf, der liegen bleibt. Diesen Dampf trägst du selbst zur Turbine. | Der Kammerdampf strahlt. |
+| Wärmetauscher (4) | Trag Wärme und Wasser selbst hierher. Wasser zeigt 1. Am Rundenende hebt jede Wärme einen Wasserwürfel um 1. Ab 2 wird daraus sauberer Dampf, der liegen bleibt. Diesen Dampf trägst du selbst zur Turbine. | Der Kammerdampf strahlt. |
 
 ## Regierungskontakte
 

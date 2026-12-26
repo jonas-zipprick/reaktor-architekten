@@ -37,9 +37,9 @@ export function Blatt({ titel, onZu, children, breit }: { titel: string; onZu: (
 }
 
 const LEGENDE: { chip: Chip | 'strom'; name: string; text: string }[] = [
-  { chip: 'wasser', name: 'Wasser', text: 'In Kammer und Wärmetauscher gewürfelt: 1 bleibt flüssig, 2 oder 3 wird sofort Dampf. Flüssiges Wasser nimmt die Hitze auf.' },
+  { chip: 'wasser', name: 'Wasser', text: 'Liegt immer als Würfel und zeigt 1. Jede Hitze hebt einen Wasserwürfel um 1. Ab 2 wird daraus Dampf.' },
   { chip: 'waerme', name: 'Wärme', text: 'So hoch steht der Balken. Zu viel davon schmilzt die Kammer.' },
-  { chip: 'uran', name: 'Uran', text: 'Im Zwischenlager tut es nichts. In der Kammer hebt es den Balken.' },
+  { chip: 'uran', name: 'Uran', text: 'Liegt als Würfel. Im Zwischenlager tut es nichts. In der Kammer wird 1, 2 oder 3 gewürfelt. Der Balken steigt um die Augenzahl.' },
   { chip: 'absorption', name: 'Absorption', text: 'Liegt auf dem Kontrollstab oder dem Reaktor. Auf dem Reaktor senkt jeder Chip den Balken.' },
   { chip: 'schwarz', name: 'Verschleiß', text: 'Nimmt auf jedem Feld einen Platz weg.' },
   { chip: 'dampf', name: 'Dampf', text: 'Wasser mit Wärme. Dreht die Turbine.' },
@@ -77,7 +77,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Turbine.</b> Frischer Dampf, den du hingelegt hast, wird am Netz zu Strom, sonst zu Drehzahl, und bleibt als Abdampf liegen. Den trägst du selbst zum Kondensator oder in den Fluss.
         </li>
         <li>
-          <b>Kern.</b> Der Balken steigt um jedes Uran in der Kammer und sinkt um jeden Absorptions-Chip auf dem Reaktor, nie unter 0. Ohne Uran fällt er auf 0. Die Hitze ist der neue Balkenstand. Wasser wird gewürfelt: 1 bleibt flüssig, 2 oder 3 wird sofort Dampf. Die Zahl steht auf dem Chip. Flüssiges Wasser und dieser frische Dampf nehmen die Hitze auf, solange sie in der Kammer liegen. Wärme und übriges Wasser auf dem Wärmetauscher werden dort zu sauberem Dampf.
+          <b>Kern.</b> Uran in der Kammer wird gewürfelt. Der Balken steigt um die Augenzahl und sinkt um jeden Absorptions-Chip auf dem Reaktor, nie unter 0. Ohne Uran fällt er auf 0. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Jede Hitze hebt einen Wasserwürfel um 1. Ab 2 wird daraus Dampf, der Würfel bleibt. Übrige Wärme bleibt liegen. Wärme und Wasser auf dem Wärmetauscher werden dort zu sauberem Dampf.
         </li>
         <li>
           <b>Netz.</b> Strom minus Bedarf verschiebt die Spannung. Über +5 fliegt das Werk aus dem Netz und der Generator nimmt 2 schwarze Chips. Unter −5 ist Blackout: 5 Rubel Strafe. Die Kammer lädst du selbst. Genau 0 bringt 2 Rubel extra.
@@ -92,7 +92,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
       <ul className="legende">
         {LEGENDE.map((l) => (
           <li key={l.name}>
-            <ChipSvg chip={l.chip} groesse={34} />
+            <ChipSvg chip={l.chip} groesse={34} wurf={l.chip === 'wasser' ? 1 : l.chip === 'uran' ? 2 : l.chip === 'dampf' ? 2 : 0} />
             <span>
               <b>{l.name}</b> {l.text}
             </span>

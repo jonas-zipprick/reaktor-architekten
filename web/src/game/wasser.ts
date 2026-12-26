@@ -3,20 +3,30 @@ import { nextInt } from './rng.ts'
 import type { Chip, GameState, Tile } from './types.ts'
 
 const WASSER: Chip[] = ['wasser', 'strahl', 'schmutz']
-const DAMPF: Chip[] = ['strahldampf', 'dampf']
+const DAMPF: Chip[] = ['strahldampf', 'dampf', 'strahlabdampf', 'abdampf']
+const URAN: Chip[] = ['uran', 'xenon']
 
-export const kocht = (t: Tile): boolean => t.kind === 'kammer' || t.kind === 'tauscher'
+export const istWasserChip = (chip: Chip | null): boolean => chip === 'wasser' || chip === 'strahl' || chip === 'schmutz'
+export const istDampfChip = (chip: Chip | null): boolean =>
+  chip === 'dampf' || chip === 'strahldampf' || chip === 'abdampf' || chip === 'strahlabdampf'
+export const istUranChip = (chip: Chip | null): boolean => chip === 'uran' || chip === 'xenon'
+export const istWuerfelChip = (chip: Chip | null): boolean => istWasserChip(chip) || istDampfChip(chip) || istUranChip(chip)
 
-/** Hält die gewürfelten Augenzahlen so lang wie die liegenden Chips. Fehlende Würfe zählen als ungewürfelt. */
+/** Hält die Augenzahlen so lang wie die liegenden Würfel. Wasser startet bei 1, Dampf bei 2, Uran ungewürfelt bei 0. */
 export function gleicheWuerfe(t: Tile): void {
-  t.wurf = passe(t.wurf, wasser(t))
-  t.dampfWurf = passe(t.dampfWurf, n(t, 'dampf') + n(t, 'strahldampf'))
+  t.wurf = passe(t.wurf, wasser(t), 1)
+  t.dampfWurf = passe(t.dampfWurf, dampfZahl(t), 2)
+  t.uranWurf = passe(t.uranWurf, n(t, 'uran') + n(t, 'xenon'), 0)
 }
 
-function passe(liste: number[] | undefined, laenge: number): number[] {
+function dampfZahl(t: Tile): number {
+  return n(t, 'dampf') + n(t, 'strahldampf') + n(t, 'abdampf') + n(t, 'strahlabdampf')
+}
+
+function passe(liste: number[] | undefined, laenge: number, fuell: number): number[] {
   const out = (liste ?? []).slice(0, Math.max(0, laenge))
-  while (out.length < laenge) out.push(0)
-  return out
+  while (out.length < laenge) out.push(fuell)
+  return out.map((w) => (Number.isFinite(w) ? w : fuell))
 }
 
 function indexVon(t: Tile, sorte: Chip, ordnung: Chip[]): number {
@@ -28,120 +38,165 @@ function indexVon(t: Tile, sorte: Chip, ordnung: Chip[]): number {
   return -1
 }
 
-/** Nimmt den nächsten Wasserchip dieser Sorte und seine Augenzahl. */
-export function nimmWasserChip(t: Tile, sorte: Chip): number {
+function nimm(t: Tile, sorte: Chip, ordnung: Chip[], liste: 'wurf' | 'dampfWurf' | 'uranWurf', fuell: number): number {
   gleicheWuerfe(t)
-  const i = indexVon(t, sorte, WASSER)
-  const wurf = i >= 0 ? (t.wurf?.[i] ?? 0) : 0
-  if (i >= 0) t.wurf?.splice(i, 1)
+  const i = indexVon(t, sorte, ordnung)
+  const wurf = i >= 0 ? (t[liste]?.[i] ?? fuell) : fuell
+  if (i >= 0) t[liste]?.splice(i, 1)
   add(t, sorte, -1)
   gleicheWuerfe(t)
   return wurf
 }
 
-/** Legt einen Wasserchip ab. Die Augenzahl 0 heißt: noch nicht gewürfelt. */
-export function legeWasserChip(t: Tile, sorte: Chip, wurf = 0): void {
+function lege(t: Tile, sorte: Chip, ordnung: Chip[], liste: 'wurf' | 'dampfWurf' | 'uranWurf', wurf: number): void {
   gleicheWuerfe(t)
-  const i = indexVon(t, sorte, WASSER) + n(t, sorte)
+  const i = indexVon(t, sorte, ordnung) + n(t, sorte)
   add(t, sorte, 1)
-  t.wurf = t.wurf ?? []
-  t.wurf.splice(Math.max(0, i), 0, wurf)
+  t[liste] = t[liste] ?? []
+  t[liste]!.splice(Math.max(0, i), 0, wurf)
   gleicheWuerfe(t)
+}
+
+/** Nimmt den nächsten Wasserwürfel dieser Sorte und seine Augenzahl. */
+export function nimmWasserChip(t: Tile, sorte: Chip): number {
+  return nimm(t, sorte, WASSER, 'wurf', 1)
+}
+
+/** Legt einen Wasserwürfel ab. Frisches Wasser zeigt 1. */
+export function legeWasserChip(t: Tile, sorte: Chip, wurf = 1): void {
+  lege(t, sorte, WASSER, 'wurf', Math.max(1, wurf))
 }
 
 export function nimmDampfChip(t: Tile, sorte: Chip): number {
-  gleicheWuerfe(t)
-  const i = DAMPF.includes(sorte) ? indexVon(t, sorte, DAMPF) : -1
-  const wurf = i >= 0 ? (t.dampfWurf?.[i] ?? 0) : 0
-  if (i >= 0) t.dampfWurf?.splice(i, 1)
-  add(t, sorte, -1)
-  gleicheWuerfe(t)
-  return wurf
+  if (!DAMPF.includes(sorte)) {
+    add(t, sorte, -1)
+    return 2
+  }
+  return nimm(t, sorte, DAMPF, 'dampfWurf', 2)
 }
 
-export function legeDampfChip(t: Tile, sorte: Chip, wurf = 0): void {
+export function legeDampfChip(t: Tile, sorte: Chip, wurf = 2): void {
   if (!DAMPF.includes(sorte)) {
     add(t, sorte, 1)
     return
   }
-  gleicheWuerfe(t)
-  const i = indexVon(t, sorte, DAMPF) + n(t, sorte)
-  add(t, sorte, 1)
-  t.dampfWurf = t.dampfWurf ?? []
-  t.dampfWurf.splice(Math.max(0, i), 0, wurf)
-  gleicheWuerfe(t)
+  lege(t, sorte, DAMPF, 'dampfWurf', Math.max(1, wurf))
 }
 
-export interface WurfErgebnis {
-  fluessig: number
+export function nimmUranChip(t: Tile, sorte: Chip = 'uran'): number {
+  return nimm(t, sorte, URAN, 'uranWurf', 0)
+}
+
+export function legeUranChip(t: Tile, sorte: Chip, wurf = 0): void {
+  lege(t, sorte, URAN, 'uranWurf', Math.max(0, wurf))
+}
+
+/** Summe der Uran-Augenzahlen auf diesem Feld. Ungewürfeltes zählt noch nicht. */
+export function uranAugen(t: Tile): number {
+  gleicheWuerfe(t)
+  return (t.uranWurf ?? []).reduce((a, w) => a + Math.max(0, w), 0)
+}
+
+/** Würfelt jedes noch ungewürfelte Uran in der Kammer mit 1, 2 oder 3. */
+export function wuerfleUran(s: GameState, t: Tile): number[] {
+  if (t.kind !== 'kammer') return []
+  gleicheWuerfe(t)
+  const gewuerfelt: number[] = []
+  t.uranWurf = (t.uranWurf ?? []).map((w) => {
+    if (w > 0) return w
+    const wurf = nextInt(s, 3) + 1
+    gewuerfelt.push(wurf)
+    return wurf
+  })
+  return gewuerfelt
+}
+
+export interface HitzeErgebnis {
   dampf: number
-  wuerfe: number[]
+  stein: number
+  zahlen: number[]
 }
 
 /**
- * Würfelt ungewürfeltes Wasser in Kammer oder Wärmetauscher.
- * 1 bleibt flüssig. 2 oder 3 wird sofort Dampf. Die Zahl bleibt am Chip sichtbar.
+ * Jede Hitze hebt einen flüssigen Wasserwürfel um 1.
+ * Ab 2 wird daraus Dampf. Der Würfel bleibt und zeigt die neue Zahl.
  */
-export function wuerfleWasser(s: GameState, t: Tile): WurfErgebnis {
-  const leer = { fluessig: 0, dampf: 0, wuerfe: [] as number[] }
-  if (!kocht(t)) return leer
+export function hebeMitHitze(s: GameState, t: Tile): HitzeErgebnis {
   gleicheWuerfe(t)
-  const chips: { sorte: Chip; wurf: number }[] = []
-  let i = 0
-  for (const sorte of WASSER) {
-    for (let k = 0; k < n(t, sorte); k++) chips.push({ sorte, wurf: t.wurf?.[i++] ?? 0 })
-  }
-  if (chips.every((c) => c.wurf > 0)) return leer
-  for (const sorte of WASSER) t.chips[sorte] = 0
-  t.wurf = []
-  const out: WurfErgebnis = { fluessig: 0, dampf: 0, wuerfe: [] }
-  for (const chip of chips) {
-    const wurf = chip.wurf > 0 ? chip.wurf : nextInt(s, 3) + 1
-    out.wuerfe.push(wurf)
-    if (wurf === 1) {
-      legeWasserChip(t, chip.sorte === 'schmutz' ? 'wasser' : chip.sorte, 1)
-      out.fluessig++
-    } else {
-      legeDampfChip(t, t.kind === 'kammer' && s.mechanics.strahlung ? 'strahldampf' : 'dampf', wurf)
-      out.dampf++
-    }
+  const out: HitzeErgebnis = { dampf: 0, stein: 0, zahlen: [] }
+  while (n(t, 'waerme') > 0 && wasser(t) > 0) {
+    const sorte: Chip = n(t, 'strahl') > 0 ? 'strahl' : n(t, 'wasser') > 0 ? 'wasser' : 'schmutz'
+    const bisher = nimmWasserChip(t, sorte)
+    const zahl = Math.min(3, Math.max(1, bisher) + 1)
+    add(t, 'waerme', -1)
+    const dampf: Chip = t.kind === 'kammer' && s.mechanics.strahlung ? 'strahldampf' : sorte === 'strahl' && s.mechanics.strahlung ? 'strahldampf' : 'dampf'
+    legeDampfChip(t, dampf, zahl)
+    out.dampf++
+    out.zahlen.push(zahl)
+    if (sorte === 'schmutz') out.stein++
   }
   gleicheWuerfe(t)
   return out
 }
 
-export function wurfText(ziel: string, w: WurfErgebnis): string {
-  if (w.wuerfe.length === 0) return ''
-  const zahlen = w.wuerfe.join(', ')
-  if (w.dampf === 0) return `Wasser gewürfelt: ${zahlen}. Es bleibt flüssig.`
-  if (w.fluessig === 0) return `Wasser gewürfelt: ${zahlen}. Es wird sofort Dampf in ${ziel}.`
-  return `Wasser gewürfelt: ${zahlen}. 1 bleibt flüssig, 2 oder 3 wird Dampf in ${ziel}.`
-}
-
-/** Dampf, der gerade erst aus dem Wasserwurf entstand und die Kammer noch kühlen muss. */
-export function frischerDampf(t: Tile): number {
+/** Frischer Dampf auf der Turbine wird Abdampf und behält seine Augenzahl. */
+export function frischZuAbdampf(t: Tile): void {
   gleicheWuerfe(t)
-  return (t.dampfWurf ?? []).filter((w) => w > 0).length
-}
-
-/** Nach dem Kühlen ist der Würfeldampf gewöhnlicher Dampf und darf fort. */
-export function kuehlungFertig(t: Tile): void {
+  const frisch = n(t, 'strahldampf') + n(t, 'dampf')
+  const zahlen = (t.dampfWurf ?? []).slice(0, frisch)
+  const rest = (t.dampfWurf ?? []).slice(frisch)
+  const sauber = n(t, 'dampf')
+  const strahlend = n(t, 'strahldampf')
+  t.chips.dampf = 0
+  t.chips.strahldampf = 0
+  add(t, 'strahlabdampf', strahlend)
+  add(t, 'abdampf', sauber)
+  t.dampfWurf = [...zahlen, ...rest]
   gleicheWuerfe(t)
-  t.dampfWurf = (t.dampfWurf ?? []).map(() => 0)
 }
 
-/** Augenzahl des Chips an diesem Anzeigeplatz, sonst 0. */
-export function wurfAmPlatz(t: Tile, chip: Chip | null, gesehen: { wasser: number; dampf: number }): number {
+/** Augenzahl des Würfels an diesem Anzeigeplatz. */
+export function wurfAmPlatz(t: Tile, chip: Chip | null, gesehen: { wasser: number; dampf: number; uran: number }): number {
   if (!chip) return 0
-  if (chip === 'wasser' || chip === 'strahl' || chip === 'schmutz') {
-    const wurf = t.wurf?.[gesehen.wasser] ?? 0
+  gleicheWuerfe(t)
+  if (istWasserChip(chip)) {
+    const wurf = t.wurf?.[gesehen.wasser] ?? 1
     gesehen.wasser++
     return wurf
   }
-  if (chip === 'dampf' || chip === 'strahldampf') {
-    const wurf = t.dampfWurf?.[gesehen.dampf] ?? 0
+  if (istDampfChip(chip)) {
+    const wurf = t.dampfWurf?.[gesehen.dampf] ?? 2
     gesehen.dampf++
     return wurf
   }
+  if (istUranChip(chip)) {
+    const wurf = t.uranWurf?.[gesehen.uran] ?? 0
+    gesehen.uran++
+    return wurf
+  }
   return 0
+}
+
+/** Augenzahlen der Würfel, in derselben Reihenfolge wie die Chips in der Hand. */
+export function handWuerfe(t: Tile, chips: Chip[]): number[] {
+  gleicheWuerfe(t)
+  if (t.kind === 'fluss') return chips.map((c) => (istWasserChip(c) ? 1 : 0))
+  const nehmen = (ordnung: Chip[], zahlen: number[] | undefined, fuell: number) => {
+    const rest: Partial<Record<Chip, number[]>> = {}
+    let i = 0
+    for (const sorte of ordnung) {
+      rest[sorte] = []
+      for (let k = 0; k < n(t, sorte); k++) rest[sorte]!.push(zahlen?.[i++] ?? fuell)
+    }
+    return rest
+  }
+  const wasserRest = nehmen(WASSER, t.wurf, 1)
+  const dampfRest = nehmen(DAMPF, t.dampfWurf, 2)
+  const uranRest = nehmen(URAN, t.uranWurf, 0)
+  return chips.map((chip) => {
+    if (istWasserChip(chip)) return wasserRest[chip]?.shift() ?? 1
+    if (istDampfChip(chip)) return dampfRest[chip]?.shift() ?? 2
+    if (istUranChip(chip)) return uranRest[chip]?.shift() ?? 0
+    return 0
+  })
 }

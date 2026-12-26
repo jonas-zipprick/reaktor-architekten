@@ -1,6 +1,7 @@
 import { abdampf, add, alle, amNetz, cloneState, dampf, eins, feld, freiDampf, freiWasser, heil, kaputt, n, plaetze, uranAuf, wasser } from './anlage.ts'
 import type { Chip, Fam, GameState, Move, Result, Tile } from './types.ts'
-import { gleicheWuerfe, kocht, legeDampfChip, legeWasserChip, nimmDampfChip, nimmWasserChip, wuerfleWasser, wurfText } from './wasser.ts'
+import { gleicheWuerfe, legeDampfChip, legeUranChip, legeWasserChip, nimmDampfChip, nimmUranChip, nimmWasserChip } from './wasser.ts'
+import { nextInt } from './rng.ts'
 
 export interface Griff {
   fam: Fam
@@ -353,8 +354,8 @@ export function giesse(s: GameState, from: Tile, to: Tile, k: number): { stein: 
       const da = ordnung.find((c) => n(from, c) > 0)
       if (!da) break
       sorte = da
-      nimmWasserChip(from, da)
     }
+    const zahl = from.kind === 'fluss' ? 1 : nimmWasserChip(from, sorte)
     if (to.kind === 'fluss') {
       if (sorte === 'strahl' && s.mechanics.strahlung) {
         add(to, 'gruen', 1)
@@ -363,8 +364,8 @@ export function giesse(s: GameState, from: Tile, to: Tile, k: number): { stein: 
       if (sorte === 'schmutz') add(to, 'schwarz', 1)
     } else if (sorte === 'schmutz' && (to.kind === 'kammer' || to.kind === 'tauscher')) {
       stein++
-      legeWasserChip(to, 'wasser')
-    } else legeWasserChip(to, sorte)
+      legeWasserChip(to, 'wasser', zahl)
+    } else legeWasserChip(to, sorte, zahl)
   }
   if (stein > 0) {
     add(to, 'schwarz', Math.min(stein, heil(s, to)))
@@ -393,11 +394,8 @@ export function fuehreAus(s: GameState, m: Move): string {
   switch (m.fam) {
     case 'wasser': {
       const { stein, gruen } = giesse(s, from, to, m.n)
-      const wurf = kocht(to) ? wuerfleWasser(s, to) : { fluessig: 0, dampf: 0, wuerfe: [] }
-      const gewuerfelt = wurfText(to.name, wurf)
-      if (stein > 0) return `${stein} Kesselstein auf ${to.name}: Das Flusswasser war dreckig.${gewuerfelt ? ` ${gewuerfelt}` : ''}`
+      if (stein > 0) return `${stein} Kesselstein auf ${to.name}: Das Flusswasser war dreckig.`
       if (gruen > 0) return `${gruen} strahlendes Wasser im Fluss. Kommt wieder.`
-      if (gewuerfelt) return `${m.n} Wasser: ${from.name} → ${to.name}. ${gewuerfelt}`
       return `${m.n} Wasser: ${from.name} → ${to.name}.`
     }
     case 'uran': {
@@ -405,12 +403,21 @@ export function fuehreAus(s: GameState, m: Move): string {
         for (const k of alle(s, 'kammer')) {
           k.chips.uran = 0
           k.chips.xenon = 0
+          k.uranWurf = []
         }
         add(to, 'schwarz', 1)
         return 'Notabschaltung. Alle Kammern sind leer.'
       }
-      add(from, 'uran', -m.n)
-      add(to, 'uran', m.n)
+      const augen: number[] = []
+      for (let i = 0; i < m.n; i++) {
+        const bisher = n(from, 'uran') > 0 ? nimmUranChip(from, 'uran') : nimmUranChip(from, 'xenon')
+        if (to.kind === 'kammer') {
+          const wurf = bisher > 0 ? bisher : nextInt(s, 3) + 1
+          legeUranChip(to, 'uran', wurf)
+          augen.push(wurf)
+        } else legeUranChip(to, 'uran', 0)
+      }
+      if (augen.length > 0) return `${m.n} Uran: ${from.name} → ${to.name}. Gewürfelt: ${augen.join(', ')}.`
       return `${m.n} Uran: ${from.name} → ${to.name}.`
     }
     case 'absorption':
@@ -422,15 +429,15 @@ export function fuehreAus(s: GameState, m: Move): string {
       for (let i = 0; i < m.n; i++) {
         const sorte = naechsterDampf(from, to.kind === 'fluss' || to.kind === 'sicherheit')
         if (!sorte) break
-        nimmDampfChip(from, sorte)
+        const zahl = nimmDampfChip(from, sorte)
         const strahlend = sorte === 'strahldampf' || sorte === 'strahlabdampf'
-        if (to.kind === 'kondensator') legeWasserChip(to, strahlend && s.mechanics.strahlung ? 'strahl' : 'wasser')
+        if (to.kind === 'kondensator') legeWasserChip(to, strahlend && s.mechanics.strahlung ? 'strahl' : 'wasser', 1)
         else if (to.kind === 'fluss' || to.kind === 'sicherheit') {
           if (strahlend && s.mechanics.strahlung) {
             add(eins(s, 'fluss'), 'gruen', 1)
             gruen++
           }
-        } else legeDampfChip(to, sorte)
+        } else legeDampfChip(to, sorte, zahl)
       }
       if (gruen > 0) return `${m.n} Dampf in den Fluss. ${gruen} grüne${gruen === 1 ? 'r Chip bleibt' : ' Chips bleiben'} zurück.`
       if (to.kind === 'fluss' || to.kind === 'sicherheit') return `${m.n} Dampf in den Fluss. Das Wasser ist verloren.`

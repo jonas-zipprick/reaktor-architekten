@@ -3,6 +3,7 @@ import { dampf, feld, n } from '../game/anlage.ts'
 import { CARD_INFO } from '../game/karten.ts'
 import { gratisReparatur, pruefe } from '../game/moves.ts'
 import type { Fam, GameState } from '../game/types.ts'
+import { handWuerfe } from '../game/wasser.ts'
 import { handChips, Faecher } from './Brett.tsx'
 import type { Tipp } from './einfuehrung.ts'
 import type { Spiel } from './useSpiel.ts'
@@ -152,7 +153,7 @@ export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: 
     if (!t) return null
     return (
       <div className="ansage hand">
-        <Faecher chips={handChips(t, hand.fam, hand.n)} groesse={30} />
+        <Faecher chips={handChips(t, hand.fam, hand.n)} wuerfe={handWuerfe(t, handChips(t, hand.fam, hand.n))} groesse={30} />
         <span className="satz">
           <b>
             {`${hand.n} ${WORT[hand.fam][hand.n === 1 ? 0 : 1]}`}

@@ -2,13 +2,13 @@ import { alle, amNetz, benennen, cloneState, eins, feld, freiWasser, handgriffeF
 import { DEFAULT_BALANCE, DEFAULT_MECHANICS, cloneBalance } from './config.ts'
 import { ALLE_KARTEN, CARD_INFO } from './karten.ts'
 import { synchronisiere } from './moves.ts'
-import { legeWasserChip, wuerfleWasser } from './wasser.ts'
+import { gleicheWuerfe, legeWasserChip } from './wasser.ts'
 import { hashSeed, nextInt, shuffled } from './rng.ts'
 import { anlageLaeuft, mischeVerschleiss, zieheBedarf } from './round.ts'
 import { EXTRAS, TILE_INFO } from './tiles.ts'
 import type { Balance, CardId, GameState, Mechanics, Player, Result, Step, Tile, TileKind } from './types.ts'
 
-export const VERSION = 8
+export const VERSION = 9
 
 export type Szenario = 'lehre' | 'zufall'
 
@@ -45,6 +45,7 @@ function neuesFeld(s: { balance: Balance }, kind: TileKind, id: string): Tile {
   if (kind === 'lager') t.chips.uran = s.balance.lagerUran
   if (kind === 'fluss') t.chips.schwarz = s.balance.flussStart
   if (kind === 'generator') t.chips.stecker = 1
+  gleicheWuerfe(t)
   return t
 }
 
@@ -314,7 +315,6 @@ export function spieleKarte(s: GameState, index: number, zielId?: string, leise 
         const strahl = n(ziel, 'uran') > 0 && next.mechanics.strahlung
         const menge = freiWasser(next, ziel)
         for (let i = 0; i < menge; i++) legeWasserChip(ziel, strahl ? 'strahl' : 'wasser')
-        if (ziel.kind === 'kammer' || ziel.kind === 'tauscher') wuerfleWasser(next, ziel)
         text = `${ziel.name} ist voll. Der See ist jetzt eine Wiese.`
       }
       break

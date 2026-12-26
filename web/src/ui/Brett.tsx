@@ -5,6 +5,7 @@ import { anlagenWege } from '../game/wege.ts'
 import type { Chip, Fam, GameState, Tile } from '../game/types.ts'
 import { aufbau, naechsteFam } from './aufbau.ts'
 import { leitung, nachbarn, weg } from './leitungen.ts'
+import { handWuerfe } from '../game/wasser.ts'
 import { ChipSvg } from './Chip.tsx'
 import { Feld, FeldDefs } from './Feld.tsx'
 import { besteLage, type Lage } from './layout.ts'
@@ -200,6 +201,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
 
   const quelle = hand && s ? feld(s, hand.from) : undefined
   const chips = hand && quelle ? handChips(quelle, hand.fam, hand.n) : []
+  const wuerfe = hand && quelle ? handWuerfe(quelle, chips) : []
   const schritt = film ? film.steps[film.i] : undefined
   const treffer = film ? (film.fliegt ? [] : (schritt?.treffer ?? [])) : neu
   const aktivZiel = hand && ueber && ziele.has(ueber) && s ? pruefe(s, hand.fam, hand.from, ueber) : null
@@ -282,12 +284,12 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
       {film?.fliegt && schritt && <Flug key={`${film.i}-${schritt.titel}`} schritt={schritt} ort={ort} w={lage.w} />}
       {hand && chips.length > 0 && (maus ? (
         <div ref={geist} className="geist" style={{ transform: 'translate(-300px, -300px)' }}>
-          <Faecher chips={chips} groesse={Math.max(30, lage.w * 0.2)} />
+          <Faecher chips={chips} wuerfe={wuerfe} groesse={Math.max(30, lage.w * 0.2)} />
         </div>
       ) : (
         ort(hand.from) && (
           <div className="schweb" style={{ transform: `translate(${ort(hand.from).x}px, ${ort(hand.from).y - lage.w * 0.42}px)` }}>
-            <Faecher chips={chips} groesse={Math.max(30, lage.w * 0.24)} />
+            <Faecher chips={chips} wuerfe={wuerfe} groesse={Math.max(30, lage.w * 0.24)} />
           </div>
         )
       ))}
@@ -295,11 +297,11 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
   )
 }
 
-export function Faecher({ chips, groesse }: { chips: Chip[]; groesse: number }) {
+export function Faecher({ chips, groesse, wuerfe }: { chips: Chip[]; groesse: number; wuerfe?: number[] }) {
   return (
     <span className="faecher" style={{ '--g': `${groesse}px` } as React.CSSProperties}>
       {chips.map((c, i) => (
-        <ChipSvg key={i} chip={c} groesse={groesse} />
+        <ChipSvg key={i} chip={c} groesse={groesse} wurf={wuerfe?.[i] ?? 0} />
       ))}
     </span>
   )

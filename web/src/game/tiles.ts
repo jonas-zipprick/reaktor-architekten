@@ -20,13 +20,13 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   lager: {
     name: 'Zwischenlager',
-    regel: 'Hier liegt das Uran und tut nichts. Trag es in die Kammer, und trag es zurück, wenn der Balken zu hoch steht.',
+    regel: 'Hier liegt das Uran als Würfel und tut nichts. Trag es in die Kammer, dort wird es gewürfelt. Trag es zurück, wenn der Balken zu hoch steht.',
     schwarz: 'Rostet nicht. Fragen Sie nicht, warum.',
     zone: 'kern',
   },
   kammer: {
     name: 'Kammer',
-    regel: 'Jedes Uran hebt am Rundenende den Balken um 1, jeder Absorptions-Chip auf dem Reaktor senkt ihn um 1. Die Hitze ist der neue Balkenstand. Wasser wird gewürfelt: 1 bleibt flüssig, 2 oder 3 wird sofort Dampf. Flüssiges Wasser und frischer Würfeldampf nehmen die Hitze auf. Ohne Uran fällt der Balken auf 0.',
+    regel: 'Uran in der Kammer wird gewürfelt. Seine Augenzahl hebt am Rundenende den Balken, jeder Absorptions-Chip auf dem Reaktor senkt ihn um 1. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Jede Hitze hebt einen Wasserwürfel um 1. Ab 2 wird daraus Dampf. Ohne Uran fällt der Balken auf 0.',
     schwarz: 'Schwarze Chips bleiben liegen. Niemand geht in die Kammer. Ist kein Wärmeplatz mehr frei, schmilzt der Kern.',
     zone: 'kern',
   },
@@ -154,7 +154,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   tauscher: {
     name: 'Wärmetauscher',
-    regel: 'Trag Wärme und Wasser selbst hierher. Wasser wird gewürfelt: 1 bleibt flüssig, 2 oder 3 wird sofort sauberer Dampf. Am Rundenende werden Wärme und übriges Wasser zu sauberem Dampf.',
+    regel: 'Trag Wärme und Wasser selbst hierher. Wasser zeigt 1. Jede Wärme hebt einen Wasserwürfel um 1. Ab 2 wird daraus sauberer Dampf, der liegen bleibt.',
     schwarz: 'Fällt er aus, bleibt nur der strahlende Dampf aus der Kammer.',
     ohne: 'Der Dampf aus der Kammer strahlt.',
     zone: 'wasser',

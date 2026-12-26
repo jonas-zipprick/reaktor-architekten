@@ -58,10 +58,11 @@ const mal = (t: Tile, c: Chip): Chip[] => Array.from({ length: n(t, c) }, () => 
 const wasserChips = (t: Tile): Chip[] => [...mal(t, 'wasser'), ...mal(t, 'strahl'), ...mal(t, 'schmutz')]
 
 function mitWurf(t: Tile, plaetzeListe: Platz[]): Platz[] {
-  const gesehen = { wasser: 0, dampf: 0 }
+  const gesehen = { wasser: 0, dampf: 0, uran: 0 }
   return plaetzeListe.map((p) => {
+    if (!p.chip) return p
     const wurf = wurfAmPlatz(t, p.chip, gesehen)
-    return wurf > 0 ? { ...p, wurf } : p
+    return { ...p, wurf }
   })
 }
 

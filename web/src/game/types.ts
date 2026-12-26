@@ -49,10 +49,12 @@ export interface Tile {
   id: string
   kind: TileKind
   chips: Chips
-  /** Augenzahl jedes Wasserchips, Reihenfolge Wasser, strahlend, schmutzig. 0 heißt ungewürfelt. */
+  /** Augenzahl jedes Wasserwürfels, Reihenfolge Wasser, strahlend, schmutzig. Frisches Wasser zeigt 1. */
   wurf?: number[]
-  /** Augenzahl des Dampfs, der aus gewürfeltem Wasser entstand. */
+  /** Augenzahl jedes Dampfwürfels, Reihenfolge strahlend, sauber, strahlender Abdampf, Abdampf. */
   dampfWurf?: number[]
+  /** Augenzahl jedes Uranwürfels, Reihenfolge Uran, verbrauchtes Uran. 0 heißt noch nicht gewürfelt. */
+  uranWurf?: number[]
   /** Fertige Beschriftung, z. B. „Kammer 2“. */
   name: string
 }
@@ -223,7 +225,7 @@ export interface GameState {
   verschleissFrei: boolean
   verschleissStapel: string[]
   verschleissStufe: number
-  /** Kritikalitätsbalken. Steigt um jedes Uran in der Kammer, sinkt um jeden Absorptions-Chip auf dem Reaktor. */
+  /** Kritikalitätsbalken. Steigt um die Augenzahl jedes Urans in der Kammer, sinkt um jeden Absorptions-Chip auf dem Reaktor. */
   kritikalitaet: number
   kartenStapel: CardId[]
   balance: Balance

@@ -1,10 +1,10 @@
 import {
-  abdampf, add, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, feld, frisch, heil, karteZahl, kaputt, n, naechsteKritikalitaet, plaetze, uranAuf, uranInKammern, wasser,
+  abdampf, add, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, feld, frisch, heil, karteZahl, kaputt, n, naechsteKritikalitaet, plaetze, uranAuf, uranAugenInKammern, uranInKammern, wasser,
 } from './anlage.ts'
 import { giesse, trenne } from './moves.ts'
 import { nextInt, shuffled } from './rng.ts'
-import type { Chip, Flow, GameState, LogEntry, Step, Tile } from './types.ts'
-import { frischerDampf, kuehlungFertig, legeDampfChip, nimmDampfChip, nimmWasserChip, wuerfleWasser } from './wasser.ts'
+import type { Flow, GameState, LogEntry, Step, Tile } from './types.ts'
+import { frischZuAbdampf, hebeMitHitze, nimmDampfChip, nimmWasserChip, wuerfleUran } from './wasser.ts'
 
 type Ton = LogEntry['ton']
 
@@ -123,13 +123,7 @@ function dampfPhase(l: Lauf): void {
       sag(l, 'Ohne Turbine kein Netz.', 'schlimm')
     }
   } else if (d > 0) {
-    const sauber = n(turbine, 'dampf')
-    const strahlend = n(turbine, 'strahldampf')
-    turbine.chips.dampf = 0
-    turbine.chips.strahldampf = 0
-    turbine.dampfWurf = []
-    add(turbine, 'abdampf', sauber)
-    add(turbine, 'strahlabdampf', strahlend)
+    frischZuAbdampf(turbine)
     const zuviel = dampf(turbine) - heil(s, turbine)
     if (amNetz(s)) {
       l.strom = Math.min(d, heil(s, generator))
@@ -181,72 +175,42 @@ function kern(l: Lauf, extra = 0): string | null {
   const trommel = alle(s, 'trommel')[0]
   const kammern = alle(s, 'kammer')
   const vorher = s.kritikalitaet
+  for (const k of kammern) {
+    const gewuerfelt = wuerfleUran(s, k)
+    if (gewuerfelt.length > 0) sag(l, `${k.name}: Uran gewürfelt ${gewuerfelt.join(', ')}.`)
+  }
   s.kritikalitaet = naechsteKritikalitaet(s, extra)
   legeHitze(s, s.kritikalitaet)
   if (uranInKammern(s) <= 0) {
     if (vorher > 0) sag(l, 'Kein Uran in der Kammer. Der Balken fällt auf 0.')
     else sag(l, 'Ohne Uran bleibt der Balken auf 0.')
   } else {
-    const uran = uranInKammern(s)
+    const augen = uranAugenInKammern(s)
     const abs = kammern.reduce((a, k) => a + n(k, 'absorption'), 0)
-    sag(l, `Balken ${vorher} → ${s.kritikalitaet}: ${uran} Uran, ${abs} Absorption. Hitze ${s.kritikalitaet}.`, s.kritikalitaet > vorher ? 'warn' : 'info')
+    sag(l, `Balken ${vorher} → ${s.kritikalitaet}: Uran ${augen}, ${abs} Absorption. Hitze ${s.kritikalitaet}.`, s.kritikalitaet > vorher ? 'warn' : 'info')
     for (const k of kammern) l.treffer.add(k.id)
   }
   let imTauscher = 0
   for (const t of alle(s, 'tauscher')) {
     if (kaputt(s, t)) continue
-    const gewuerfelt = wuerfleWasser(s, t)
-    if (gewuerfelt.dampf > 0) {
-      imTauscher += gewuerfelt.dampf
-      l.treffer.add(t.id)
-      sag(l, `${t.name}: Wasser ${gewuerfelt.wuerfe.join(', ')}. ${gewuerfelt.dampf} wird sofort Dampf.`)
-    } else if (gewuerfelt.fluessig > 0) sag(l, `${t.name}: Wasser ${gewuerfelt.wuerfe.join(', ')} bleibt flüssig.`)
-    let kraft = Math.min(n(t, 'waerme'), wasser(t), Math.max(0, heil(s, t) - dampf(t)))
-    let sauber = 0
-    let strahlend = 0
-    let stein = 0
-    while (kraft-- > 0) {
-      add(t, 'waerme', -1)
-      const sorte: Chip = n(t, 'wasser') > 0 ? 'wasser' : n(t, 'strahl') > 0 ? 'strahl' : 'schmutz'
-      nimmWasserChip(t, sorte)
-      if (sorte === 'strahl') strahlend++
-      else sauber++
-      if (sorte === 'schmutz') stein++
-    }
-    if (sauber > 0) for (let i = 0; i < sauber; i++) legeDampfChip(t, 'dampf')
-    if (strahlend > 0) for (let i = 0; i < strahlend; i++) legeDampfChip(t, 'strahldampf')
-    imTauscher += sauber + strahlend
-    if (sauber + strahlend > 0) {
+    const gehoben = hebeMitHitze(s, t)
+    imTauscher += gehoben.dampf
+    if (gehoben.dampf > 0) {
       s.stats.nutzung.tauscher = (s.stats.nutzung.tauscher ?? 0) + 1
       l.treffer.add(t.id)
+      sag(l, `${t.name}: Hitze hebt das Wasser auf ${gehoben.zahlen.join(', ')}. Daraus wird Dampf.`)
     }
-    if (stein > 0) schaden(l, t, stein)
+    if (gehoben.stein > 0) schaden(l, t, gehoben.stein)
   }
   let inKammer = 0
   for (const k of kammern) {
-    const gewuerfelt = wuerfleWasser(s, k)
-    if (gewuerfelt.dampf > 0) {
-      inKammer += gewuerfelt.dampf
+    const gehoben = hebeMitHitze(s, k)
+    inKammer += gehoben.dampf
+    if (gehoben.dampf > 0) {
       l.treffer.add(k.id)
-      sag(l, `${k.name}: Wasser ${gewuerfelt.wuerfe.join(', ')}. ${gewuerfelt.dampf} wird sofort Dampf.`)
-    } else if (gewuerfelt.fluessig > 0) sag(l, `${k.name}: Wasser ${gewuerfelt.wuerfe.join(', ')} bleibt flüssig.`)
-    const kuehl = wasser(k) + frischerDampf(k)
-    const m = Math.min(n(k, 'waerme'), kuehl)
-    if (m > 0) {
-      add(k, 'waerme', -m)
-      const ausWasser = Math.min(wasser(k), m)
-      let rest = ausWasser
-      for (const sorte of ['strahl', 'wasser', 'schmutz'] as const) {
-        const nimm = Math.min(rest, n(k, sorte))
-        for (let i = 0; i < nimm; i++) nimmWasserChip(k, sorte)
-        rest -= nimm
-      }
-      const dampfSorte = s.mechanics.strahlung ? 'strahldampf' : 'dampf'
-      for (let i = 0; i < ausWasser; i++) legeDampfChip(k, dampfSorte)
-      inKammer += ausWasser
-      l.treffer.add(k.id)
+      sag(l, `${k.name}: Hitze hebt das Wasser auf ${gehoben.zahlen.join(', ')}. Daraus wird Dampf.`)
     }
-    kuehlungFertig(k)
+    if (gehoben.stein > 0) schaden(l, k, gehoben.stein)
   }
   if (inKammer > 0) sag(l, `${inKammer} Dampf ${inKammer === 1 ? 'liegt' : 'liegen'} in ${kammern.length === 1 ? 'der Kammer' : 'den Kammern'}. Trag ihn selbst zur Turbine.`)
   if (imTauscher > 0) sag(l, `${imTauscher} Dampf ${imTauscher === 1 ? 'liegt' : 'liegen'} im Wärmetauscher. Trag ihn selbst zur Turbine.`)
