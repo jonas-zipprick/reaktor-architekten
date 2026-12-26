@@ -36,6 +36,20 @@ function alteKammer(balance: Balance, roh: unknown): Balance {
   return balance
 }
 
+/** Der Fünfjahresplan hatte 9 gezogene Felder, weil die Trommel fest dazugehörte. */
+function alteZusatzfelder(balance: Balance, roh: unknown): Balance {
+  const wert = roh && typeof roh === 'object' ? (roh as { zusatzfelder?: unknown }).zusatzfelder : undefined
+  if (wert === 9) balance.zusatzfelder = DEFAULT_BALANCE.zusatzfelder
+  return balance
+}
+
+/** Zwei ruhige Nächte waren die Werkzahl, solange Trommel und Becken mit im Stapel lagen. */
+function alteRuhe(balance: Balance, roh: unknown): Balance {
+  const wert = roh && typeof roh === 'object' ? (roh as { ruheKarten?: unknown }).ruheKarten : undefined
+  if (wert === 2) balance.ruheKarten = DEFAULT_BALANCE.ruheKarten
+  return balance
+}
+
 function lies(key: string): unknown {
   try {
     const text = localStorage.getItem(key)
@@ -76,7 +90,7 @@ export function alsPartie(x: unknown): GameState | null {
   if (s.phase === 'ende' && !s.ende) return null
   return {
     ...s,
-    balance: alteKammer(mergeBalance(s.balance), s.balance),
+    balance: alteRuhe(alteZusatzfelder(alteKammer(mergeBalance(s.balance), s.balance), s.balance), s.balance),
     mechanics: mergeMechanics(s.mechanics),
     players: s.players.map((p) => ({ ...p, hand: p.hand.filter((c) => c in CARD_INFO) })),
     log: Array.isArray(s.log) ? s.log : [],
@@ -100,7 +114,7 @@ export function sicherePartie(s: GameState | null): void {
 export function ladeEinstellungen(): Einstellungen {
   const x = lies(EINSTELLUNGEN) as Partial<Einstellungen> | null
   return {
-    balance: alteKammer(mergeBalance(x?.balance), x?.balance),
+    balance: alteRuhe(alteZusatzfelder(alteKammer(mergeBalance(x?.balance), x?.balance), x?.balance), x?.balance),
     mechanics: mergeMechanics(x?.mechanics),
     tempo: x?.tempo === 'flott' || x?.tempo === 'aus' ? x.tempo : 'ruhig',
     ton: x?.ton !== false,

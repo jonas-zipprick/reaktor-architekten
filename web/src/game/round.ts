@@ -63,10 +63,11 @@ function schaden(l: Lauf, t: Tile, k: number): number {
     t.chips.dampf = 0
     t.chips.strahldampf = 0
     l.treffer.add(t.id)
-    sag(l, `${t.name} platzt. Zwei schwarze Chips fliegen in die Dampftrommel.`, 'schlimm')
+    const ziel = alle(s, 'trommel').find((t) => !kaputt(s, t)) ?? eins(s, 'turbine')
+    sag(l, `${t.name} platzt. Zwei schwarze Chips fliegen ${ziel.kind === 'trommel' ? 'in die Dampftrommel' : 'auf die Turbine'}.`, 'schlimm')
     merke(l, `${t.name} platzt mit vollem Druck.`)
     s.stats.ueberdruck += 1
-    schaden(l, eins(s, 'trommel'), 2)
+    schaden(l, ziel, 2)
     return passt
   }
   add(t, 'schwarz', passt)
@@ -102,13 +103,13 @@ function schaden(l: Lauf, t: Tile, k: number): number {
 
 function dampfPhase(l: Lauf): void {
   const s = l.s
-  const trommel = eins(s, 'trommel')
+  const trommel = alle(s, 'trommel')[0]
   const turbine = eins(s, 'turbine')
   const generator = eins(s, 'generator')
   const netz = eins(s, 'netz')
   const d = frisch(turbine)
   const steht = kaputt(s, turbine)
-  if (dampf(trommel) > 0) sag(l, `${dampf(trommel)} Dampf ${dampf(trommel) === 1 ? 'bleibt' : 'bleiben'} in der Trommel. Trag ihn selbst zur Turbine oder am Bypass vorbei.`)
+  if (trommel && dampf(trommel) > 0) sag(l, `${dampf(trommel)} Dampf ${dampf(trommel) === 1 ? 'bleibt' : 'bleiben'} in der Trommel. Trag ihn selbst zur Turbine oder am Bypass vorbei.`)
   if (abdampf(turbine) > 0) sag(l, `${abdampf(turbine)} Abdampf ${abdampf(turbine) === 1 ? 'liegt' : 'liegen'} auf der Turbine. Trag ihn selbst zum Kondensator oder in den Fluss.`)
   if (steht) {
     if (d > 0) sag(l, 'Die Turbine ist kaputt. Der Dampf bleibt liegen.', 'schlimm')
@@ -161,7 +162,7 @@ function dampfPhase(l: Lauf): void {
 
 function kern(l: Lauf): string | null {
   const s = l.s
-  const trommel = eins(s, 'trommel')
+  const trommel = alle(s, 'trommel')[0]
   const kammern = alle(s, 'kammer')
   const schiebe = (k: Tile, warum: string) => {
     if (n(k, 'uran') <= 0) return
@@ -192,51 +193,49 @@ function kern(l: Lauf): string | null {
     sag(l, `${k.name}: kein frisches Uran mehr. Das verbrauchte Uran gibt 1 Wärme ab.`, 'warn')
   }
   for (const k of kammern) schiebe(k, '')
-  const trommelKaputt = kaputt(s, trommel)
-  if (!trommelKaputt) {
-    let imTauscher = 0
-    for (const t of alle(s, 'tauscher')) {
-      if (kaputt(s, t)) continue
-      let kraft = Math.min(n(t, 'waerme'), wasser(t), Math.max(0, heil(s, t) - dampf(t)))
-      let sauber = 0
-      let strahlend = 0
-      let stein = 0
-      while (kraft-- > 0) {
-        add(t, 'waerme', -1)
-        const sorte: Chip = n(t, 'wasser') > 0 ? 'wasser' : n(t, 'strahl') > 0 ? 'strahl' : 'schmutz'
-        add(t, sorte, -1)
-        if (sorte === 'strahl') strahlend++
-        else sauber++
-        if (sorte === 'schmutz') stein++
-      }
-      if (sauber > 0) add(t, 'dampf', sauber)
-      if (strahlend > 0) add(t, 'strahldampf', strahlend)
-      imTauscher += sauber + strahlend
-      if (sauber + strahlend > 0) {
-        s.stats.nutzung.tauscher = (s.stats.nutzung.tauscher ?? 0) + 1
-        l.treffer.add(t.id)
-      }
-      if (stein > 0) schaden(l, t, stein)
+  let imTauscher = 0
+  for (const t of alle(s, 'tauscher')) {
+    if (kaputt(s, t)) continue
+    let kraft = Math.min(n(t, 'waerme'), wasser(t), Math.max(0, heil(s, t) - dampf(t)))
+    let sauber = 0
+    let strahlend = 0
+    let stein = 0
+    while (kraft-- > 0) {
+      add(t, 'waerme', -1)
+      const sorte: Chip = n(t, 'wasser') > 0 ? 'wasser' : n(t, 'strahl') > 0 ? 'strahl' : 'schmutz'
+      add(t, sorte, -1)
+      if (sorte === 'strahl') strahlend++
+      else sauber++
+      if (sorte === 'schmutz') stein++
     }
-    let inKammer = 0
-    for (const k of kammern) {
-      const m = Math.min(n(k, 'waerme'), wasser(k))
-      if (m <= 0) continue
-      add(k, 'waerme', -m)
-      let rest = m
-      for (const sorte of ['strahl', 'wasser', 'schmutz'] as const) {
-        const nimm = Math.min(rest, n(k, sorte))
-        add(k, sorte, -nimm)
-        rest -= nimm
-      }
-      add(k, s.mechanics.strahlung ? 'strahldampf' : 'dampf', m)
-      inKammer += m
-      l.treffer.add(k.id)
+    if (sauber > 0) add(t, 'dampf', sauber)
+    if (strahlend > 0) add(t, 'strahldampf', strahlend)
+    imTauscher += sauber + strahlend
+    if (sauber + strahlend > 0) {
+      s.stats.nutzung.tauscher = (s.stats.nutzung.tauscher ?? 0) + 1
+      l.treffer.add(t.id)
     }
-    if (inKammer > 0) sag(l, `${inKammer} Dampf ${inKammer === 1 ? 'liegt' : 'liegen'} in ${kammern.length === 1 ? 'der Kammer' : 'den Kammern'}. Trag ihn selbst zur Trommel.`)
-    if (imTauscher > 0) sag(l, `${imTauscher} Dampf ${imTauscher === 1 ? 'liegt' : 'liegen'} im Wärmetauscher. Trag ihn selbst zur Trommel.`)
-  } else if (kammern.some((k) => n(k, 'waerme') > 0 || n(k, 'uran') > 0)) {
-    sag(l, 'Die Trommel ist kaputt. Die Wärme bleibt in der Kammer.', 'schlimm')
+    if (stein > 0) schaden(l, t, stein)
+  }
+  let inKammer = 0
+  for (const k of kammern) {
+    const m = Math.min(n(k, 'waerme'), wasser(k))
+    if (m <= 0) continue
+    add(k, 'waerme', -m)
+    let rest = m
+    for (const sorte of ['strahl', 'wasser', 'schmutz'] as const) {
+      const nimm = Math.min(rest, n(k, sorte))
+      add(k, sorte, -nimm)
+      rest -= nimm
+    }
+    add(k, s.mechanics.strahlung ? 'strahldampf' : 'dampf', m)
+    inKammer += m
+    l.treffer.add(k.id)
+  }
+  if (inKammer > 0) sag(l, `${inKammer} Dampf ${inKammer === 1 ? 'liegt' : 'liegen'} in ${kammern.length === 1 ? 'der Kammer' : 'den Kammern'}. Trag ihn selbst zur Turbine.`)
+  if (imTauscher > 0) sag(l, `${imTauscher} Dampf ${imTauscher === 1 ? 'liegt' : 'liegen'} im Wärmetauscher. Trag ihn selbst zur Turbine.`)
+  if (trommel && kaputt(s, trommel) && kammern.some((k) => dampf(k) > 0)) {
+    sag(l, 'Die Trommel ist kaputt. Den Dampf trägst du direkt zur Turbine.')
   }
   let geschmolzen: string | null = null
   for (const k of kammern) {

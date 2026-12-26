@@ -58,7 +58,6 @@ export function griffe(s: GameState, t: Tile): Griff[] {
       push('waerme', n(t, 'waerme'))
       push('uran', uranAuf(t))
       push('wasser', wasser(t))
-      push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
     case 'stab':
       push('uran', uranAuf(t))

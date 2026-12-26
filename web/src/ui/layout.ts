@@ -27,13 +27,13 @@ interface Zelle {
 }
 
 const PARTNER: Partial<Record<TileKind, TileKind[]>> = {
-  kammer: ['stab', 'trommel', 'becken', 'kondensator', 'tauscher', 'kuehlturm', 'notaus', 'fluss'],
+  kammer: ['stab', 'turbine', 'trommel', 'becken', 'kondensator', 'tauscher', 'kuehlturm', 'notaus', 'fluss'],
   stab: ['kammer', 'lager'],
   lager: ['stab'],
   notaus: ['kammer', 'stab'],
   kuehlturm: ['kammer', 'tauscher'],
   trommel: ['kammer', 'turbine', 'bypass', 'druck', 'tauscher', 'sicherheit', 'entgaser'],
-  turbine: ['trommel', 'generator', 'kondensator', 'bremse', 'bypass'],
+  turbine: ['kammer', 'trommel', 'generator', 'kondensator', 'bremse', 'bypass'],
   generator: ['turbine', 'netz', 'automatik'],
   netz: ['generator', 'automatik'],
   automatik: ['generator', 'netz'],
@@ -55,6 +55,7 @@ const PARTNER: Partial<Record<TileKind, TileKind[]>> = {
 const KETTE: [TileKind, TileKind][] = [
   ['lager', 'stab'],
   ['stab', 'kammer'],
+  ['kammer', 'turbine'],
   ['kammer', 'trommel'],
   ['trommel', 'turbine'],
   ['turbine', 'generator'],
@@ -71,13 +72,11 @@ const LEHRE_LAGE: Record<string, Zelle> = {
   'lager-1': { q: -2, r: 1 },
   'stab-1': { q: -1, r: 0 },
   'kammer-1': { q: 0, r: 0 },
-  'trommel-1': { q: 1, r: 0 },
-  'turbine-1': { q: 2, r: 0 },
-  'generator-1': { q: 3, r: 0 },
-  'netz-1': { q: 4, r: 0 },
-  'becken-1': { q: 0, r: -1 },
-  'fluss-1': { q: 1, r: -1 },
-  'kondensator-1': { q: 2, r: -1 },
+  'turbine-1': { q: 1, r: 0 },
+  'generator-1': { q: 2, r: 0 },
+  'netz-1': { q: 3, r: 0 },
+  'fluss-1': { q: 0, r: -1 },
+  'kondensator-1': { q: 1, r: -1 },
 }
 
 const REIHENFOLGE: TileKind[] = [
@@ -142,6 +141,7 @@ function partnerZahl(kind: TileKind, zelle: Zelle, belegt: Map<string, string>, 
 const KETTENGEWICHT: Record<string, number> = {
   'lager,stab': 5,
   'stab,kammer': 8,
+  'kammer,turbine': 8,
   'kammer,trommel': 6,
   'trommel,turbine': 6,
   'turbine,generator': 6,
@@ -232,7 +232,7 @@ function halteKetten(tiles: Pick<Tile, 'id' | 'kind'>[], lage: Map<string, Zelle
 export function legeFelder(tiles: Pick<Tile, 'id' | 'kind'>[], quer = false): Map<string, Zelle> {
   const lage = new Map<string, Zelle>()
   if (tiles.length === 0) return lage
-  if (tiles.length === 10 && tiles.every((t) => LEHRE_LAGE[t.id])) {
+  if (tiles.length === 8 && tiles.every((t) => LEHRE_LAGE[t.id])) {
     for (const t of tiles) lage.set(t.id, { ...LEHRE_LAGE[t.id] })
     return lage
   }

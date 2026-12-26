@@ -114,6 +114,10 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
 
 /** Welche Chipsorte liegt am nächsten an diesem Punkt? Nur Sorten, die man aufnehmen kann. */
 export function naechsteFam(plaetzeListe: Platz[], x: number, y: number, erlaubt: Fam[], dreh: boolean, fluss = false): Fam | null {
+  for (const p of plaetzeListe) {
+    // Ein Chip, den man nicht nehmen darf, bleibt liegen. Der Tipp nimmt dann auch keinen Nachbarn.
+    if (p.chip && p.fam && !erlaubt.includes(p.fam) && Math.hypot(p.x - x, p.y - y) <= p.r + 2) return null
+  }
   let best: { fam: Fam; d: number } | null = null
   for (const p of plaetzeListe) {
     if (!p.fam || !erlaubt.includes(p.fam)) continue

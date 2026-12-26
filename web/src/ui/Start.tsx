@@ -94,7 +94,7 @@ export function StartBild({ offen, namen, erstes, onWeiter, onNeu, onRegeln, onB
           <label className={szenario === 'lehre' ? 'an' : ''}>
             <input type="radio" name="szenario" checked={szenario === 'lehre'} onChange={() => setSzenario('lehre')} />
             <b>Lehranlage</b>
-            <span>10 Felder, Wassili erklärt die ersten Runden</span>
+            <span>8 Felder, Wassili erklärt die ersten Runden</span>
           </label>
           <label className={szenario === 'zufall' ? 'an' : ''}>
             <input type="radio" name="szenario" checked={szenario === 'zufall'} onChange={() => setSzenario('zufall')} />

@@ -78,14 +78,14 @@ export function bewerte(s: GameState, g: Gewicht): number {
   v -= abdampf(eins(lauf, 'turbine')) * 0.8
   for (const k of alle(lauf, 'kammer')) v -= dampf(k) * 0.45
   for (const t of alle(lauf, 'tauscher')) v -= dampf(t) * 0.45
-  v -= dampf(eins(lauf, 'trommel')) * 0.2
+  for (const t of alle(lauf, 'trommel')) v -= dampf(t) * 0.2
   return v
 }
 
-/** Schafft Abdampf von der Turbine, dann frischen Dampf zur Trommel und so viel auf die Turbine, wie Drehzahl oder Bedarf brauchen. */
+/** Schafft Abdampf von der Turbine, dann frischen Dampf auf die Turbine. Eine Trommel nimmt Dampf nur auf, wenn sie da ist. */
 function trageDampf(s: GameState, wege?: Move[]): void {
-  const trommel = eins(s, 'trommel')
   const turbine = eins(s, 'turbine')
+  const trommel = alle(s, 'trommel').find((t) => !kaputt(s, t))
   while (s.handgriffe > 0 && abdampf(turbine) > 0) {
     const kond = alle(s, 'kondensator').find((k) => freiWasser(s, k) > 0)
     const ziel = kond ?? eins(s, 'fluss')
@@ -97,32 +97,37 @@ function trageDampf(s: GameState, wege?: Move[]): void {
     wege?.push(m)
   }
   const knapp = () => alle(s, 'kammer').some((k) => n(k, 'uran') > 0 && wasser(k) < n(k, 'uran'))
-  for (const quelle of [...alle(s, 'kammer'), ...alle(s, 'tauscher')]) {
-    while (s.handgriffe > (knapp() ? 1 : 0) && dampf(quelle) > 0 && freiDampf(s, trommel) <= 0 && dampf(trommel) > 0 && freiDampf(s, turbine) > 0) {
-      const frei = legalMoves(s)
-        .filter((x) => x.fam === 'dampf' && x.from === trommel.id && x.to === turbine.id)
-        .sort((a, b) => b.n - a.n)[0]
-      if (!frei) break
-      fuehreAus(s, frei)
-      wege?.push(frei)
+  const quellen = () => [...alle(s, 'kammer'), ...alle(s, 'tauscher'), ...(trommel ? [trommel] : [])]
+  if (trommel) {
+    for (const quelle of [...alle(s, 'kammer'), ...alle(s, 'tauscher')]) {
+      while (s.handgriffe > (knapp() ? 1 : 0) && dampf(quelle) > 0 && freiDampf(s, trommel) <= 0 && dampf(trommel) > 0 && freiDampf(s, turbine) > 0) {
+        const frei = legalMoves(s)
+          .filter((x) => x.fam === 'dampf' && x.from === trommel.id && x.to === turbine.id)
+          .sort((a, b) => b.n - a.n)[0]
+        if (!frei) break
+        fuehreAus(s, frei)
+        wege?.push(frei)
+      }
+      while (s.handgriffe > (knapp() ? 1 : 0) && dampf(quelle) > 0 && freiDampf(s, trommel) > 0) {
+        const m = legalMoves(s)
+          .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === trommel.id)
+          .sort((a, b) => b.n - a.n)[0]
+        if (!m) break
+        fuehreAus(s, m)
+        wege?.push(m)
+      }
     }
-    while (s.handgriffe > (knapp() ? 1 : 0) && dampf(quelle) > 0 && freiDampf(s, trommel) > 0) {
+  }
+  const ziel = amNetz(s) ? bedarfJetzt(s) : Math.max(0, s.balance.syncDrehzahl - n(turbine, 'dreh'))
+  for (const quelle of quellen()) {
+    while (s.handgriffe > (knapp() ? 1 : 0) && dampf(quelle) > 0 && dampf(turbine) < ziel && freiDampf(s, turbine) > 0) {
       const m = legalMoves(s)
-        .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === trommel.id)
+        .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === turbine.id && dampf(turbine) + x.n <= ziel)
         .sort((a, b) => b.n - a.n)[0]
       if (!m) break
       fuehreAus(s, m)
       wege?.push(m)
     }
-  }
-  const ziel = amNetz(s) ? bedarfJetzt(s) : Math.max(0, s.balance.syncDrehzahl - n(turbine, 'dreh'))
-  while (s.handgriffe > (knapp() ? 1 : 0) && dampf(trommel) > 0 && dampf(turbine) < ziel && freiDampf(s, turbine) > 0) {
-    const m = legalMoves(s)
-      .filter((x) => x.fam === 'dampf' && x.from === trommel.id && x.to === turbine.id && dampf(turbine) + x.n <= ziel)
-      .sort((a, b) => b.n - a.n)[0]
-    if (!m) break
-    fuehreAus(s, m)
-    wege?.push(m)
   }
 }
 
@@ -253,7 +258,7 @@ function raeumeNebenfelder(s: GameState): void {
   }
   if (s.handgriffe > 0) {
     const entgaser = alle(s, 'entgaser').find((t) => !kaputt(s, t) && (t.chips.dampf ?? 0) + (t.chips.strahldampf ?? 0) === 0)
-    const quelle = alle(s, 'trommel').find((t) => (t.chips.dampf ?? 0) + (t.chips.strahldampf ?? 0) > 1)
+    const quelle = [...alle(s, 'trommel'), ...alle(s, 'kammer')].find((t) => (t.chips.dampf ?? 0) + (t.chips.strahldampf ?? 0) > 1)
     if (entgaser && quelle) {
       const m = legalMoves(s).find((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === entgaser.id && x.n === 1)
       if (m) fuehreAus(s, m)
@@ -362,7 +367,7 @@ function versucheKarte(s: GameState, art: BotArt): GameState {
   let bestWert = basis + (p.hand.length >= s.balance.kartenMax ? 0.4 : 1.6)
   p.hand.forEach((karte, i) => {
     if (karte === 'sitzung' || karte === 'ueberstunden') return
-    if (karte === 'moskau' && dampf(eins(s, 'trommel')) === 0) return
+    if (karte === 'moskau' && ![eins(s, 'turbine'), ...alle(s, 'kammer'), ...alle(s, 'trommel'), ...alle(s, 'tauscher')].some((t) => dampf(t) > 0)) return
     if (!karteSpielbar(s, karte).ok) return
     const ziele = kartenZiele(s, karte)
     for (const z of ziele === 'tisch' ? [undefined] : ziele) {
@@ -388,7 +393,7 @@ export function willUebergeben(s: GameState, art: BotArt): boolean {
     const holder = { rng: (s.rng ^ (s.runde * 7919)) >>> 0 }
     return nextInt(holder, 6) === 0
   }
-  if (art === 'wechselnd') return s.rundenInSchicht >= 1 && s.schichtkasse >= 0
+  if (art === 'wechselnd') return amNetz(s) && s.rundenInSchicht >= 1 && s.schichtkasse >= 0
   const weg = plane(s, art)
   let z = s
   for (const m of weg) z = wendeAn(z, m)

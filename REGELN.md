@@ -31,13 +31,13 @@ Dazu Münzen, eine Spannungsleiste von −5 bis +5, Bedarfskarten (1, 1, 1, 1, 1
 
 ## Aufbau
 
-**Lehranlage, 10 Felder:** Fluss, Uranlager, Kammer, Dampftrommel, Turbine, Generator, Netz, dazu Kontrollstab, Kondensator und Kühlbecken.
+**Lehranlage, 8 Felder:** Fluss, Uranlager, Kammer, Turbine, Generator, Netz, dazu Kontrollstab und Kondensator. Wasser kommt aus Fluss oder Kondensator direkt in die Kammer. Dampf geht direkt von der Kammer auf die Turbine.
 
-**Fünfjahresplan, 16 Felder:** die ersten sieben Felder von oben, dazu 9 blind gezogene. Im Beutel liegen je 3 Kontrollstäbe, Kondensatoren, Kühlbecken und Bypässe, je 2 Kammern, Druckbehälter, Kühltürme, Sicherheitsventile, Entgaser, Wasserfilter, Werkstätten, Endlager, Turbinenbremsen und Wärmetauscher, je 1 Synchronautomatik und Notabschaltung. Was fehlt, fehlt.
+**Fünfjahresplan, 16 Felder:** die sechs Grundfelder, dazu 10 blind gezogene. Im Beutel liegen je 3 Kontrollstäbe, Kondensatoren, Kühlbecken und Bypässe, je 2 Kammern, Dampftrommeln, Druckbehälter, Kühltürme, Sicherheitsventile, Entgaser, Wasserfilter, Werkstätten, Endlager, Turbinenbremsen und Wärmetauscher, je 1 Synchronautomatik und Notabschaltung. Was fehlt, fehlt. Ohne Trommel geht der Dampf direkt auf die Turbine. Ohne Becken kommt das Wasser aus Fluss oder Kondensator.
 
-Startbestand: Kühlbecken 6 Wasser, Kondensator 4 Wasser, Kontrollstab 4 Uran, Fluss 2 schwarze Chips, Generator der Stecker. Jeder bekommt 10 Rubel und 2 Regierungskontakte.
+Startbestand: Kühlbecken 6 Wasser, falls eines gezogen wurde. Kondensator 4 Wasser, Kontrollstab 4 Uran, Fluss 2 schwarze Chips, Generator der Stecker. Jeder bekommt 10 Rubel und 2 Regierungskontakte.
 
-**Verschleißstapel:** eine Karte je Feld außer Fluss, Uranlager und Netz, dazu 2 Abbrand, 2 ruhige Nacht, 1 Zwischenfall.
+**Verschleißstapel:** eine Karte je Feld außer Fluss, Uranlager und Netz, dazu 2 Abbrand, 4 ruhige Nacht, 1 Zwischenfall. Die ruhigen Nächte halten die kleinere Lehranlage etwa so lange wie zuvor.
 
 ## Eine Runde
 
@@ -52,7 +52,7 @@ Dampf in den Fluss zu blasen kostet das Wasser. Strahlender Dampf lässt dabei 1
 
 ## Anfahren
 
-Das Netz will Drehzahl 4. Jeder frische Dampf auf der Turbine dreht sie um 1 hoch. Du kannst Dampf in der Trommel sammeln und mehrere auf einmal legen. Bei 4 trägst du den Stecker vom Generator ins Netz: Das kostet einen Handgriff und bringt beim ersten Mal 5 Rubel. Jede Stufe daneben legt 1 schwarzen Chip auf den Generator. Über Drehzahl 6 nimmt die Turbine je Stufe 1 schwarzen Chip. Ohne frischen Dampf läuft sie um 2 je Runde aus.
+Das Netz will Drehzahl 4. Jeder frische Dampf auf der Turbine dreht sie um 1 hoch. Du kannst Dampf in der Kammer oder, wenn sie da ist, in der Trommel sammeln und mehrere auf einmal legen. Bei 4 trägst du den Stecker vom Generator ins Netz: Das kostet einen Handgriff und bringt beim ersten Mal 5 Rubel. Jede Stufe daneben legt 1 schwarzen Chip auf den Generator. Über Drehzahl 6 nimmt die Turbine je Stufe 1 schwarzen Chip. Ohne frischen Dampf läuft sie um 2 je Runde aus.
 
 Der Bedarf zählt, sobald das Werk einmal am Netz war. Die Bedarfskarten sind 1, 1, 1, 1, 1, 2, 2, 2. Je weiterer Kammer verlangt das Netz 1 Strom mehr.
 
@@ -81,15 +81,15 @@ Die Zahl nennt die Plätze.
 | Fluss | Gibt immer Wasser und nimmt alles, auch Dampf und schwarze Chips. Strahlender Dampf lässt 1 grünen Chip zurück. Was drin schwimmt, kommt mit dem nächsten Wasser zurück. | fehlt nie |
 | Uranlager | Gibt immer Uran. In eine Kammer kippt der Kran nur bis zur vollen Ladung von 4, auf den Kontrollstab legt er einzelne Stücke. | fehlt nie |
 | Kammer (6 Uran, 6 Wasser, 6 Wärme) | Je Runde rutscht 1 frisches Uran nach unten. Ein Wasser wird zu strahlendem Dampf, das Uran liegt umgedreht und ist verbraucht. Ohne Wasser bleibt 1 Wärme. Liegt nur noch verbrauchtes Uran, gibt die Kammer jede Runde 1 Wärme ab. Übrige Wärme und Wasser werden ebenfalls Dampf in der Kammer. Den Dampf und das verbrauchte Uran trägst du selbst fort. Geht das letzte Uran heraus, bleibt 1 Nachwärme zurück. Schwarze Chips bleiben liegen. Ist kein Wärmeplatz mehr frei, schmilzt der Kern. | fehlt nie |
-| Dampftrommel (8) | Nimmt Dampf auf, den ein Spieler herträgt. Zur Turbine oder auf den Bypass trägt man ihn selbst. Was liegen bleibt, bleibt liegen. | fehlt nie |
+| Dampftrommel (8) | Nimmt Dampf auf, den ein Spieler herträgt. Zur Turbine oder auf den Bypass trägt man ihn selbst. Was liegen bleibt, bleibt liegen. | Dampf geht direkt von der Kammer auf die Turbine. |
 | Turbine (6) | Nimmt Dampf auf, den ein Spieler herträgt. Am Rundenende wird frischer Dampf zu Drehzahl oder Strom und liegt danach als Abdampf auf der Turbine. Den Abdampf trägst du selbst zum Kondensator oder in den Fluss. Mehr als die freien Plätze nimmt sie nicht. | fehlt nie |
 | Generator (8) | Hier liegt der Stecker. Er liefert höchstens so viel Strom, wie Plätze frei sind. | fehlt nie |
 | Netz | Steckt der Stecker hier, wird Dampf zu Strom. | fehlt nie |
 | Kontrollstab (4) | Frisches Uran liegt hier still. Verbrauchtes Uran kommt aus der Kammer hierher, geht nicht wieder hinein und wandert von hier zurück ins Lager. Nur von hier und nach hier lässt sich Uran stückweise schieben. | Uran kommt nur als volle Ladung und nicht wieder heraus. Verbrauchtes Uran bleibt in der Kammer und belegt Plätze. |
 | Kondensator (6) | Dampf, den du herträgst, wird sofort zu Wasser, solange Plätze frei sind. | Das Wasser aus dem Dampf ist verloren. Nimm neues aus dem Fluss. |
-| Kühlbecken (6) | Lagert 6 Wasser, beginnt voll. Das Wasser trägst du selbst weiter. | Reserve kommt nur aus dem Fluss. |
+| Kühlbecken (6) | Lagert 6 Wasser, beginnt voll. Das Wasser trägst du selbst weiter. | Wasser kommt aus Fluss oder Kondensator. |
 | Bypass (4) | Dampf, den du hier ablegst, dreht die Turbine nicht. Danach trägst du ihn selbst zum Kondensator oder in den Fluss. | Was auf der Turbine liegt, muss durch sie hindurch. |
-| Druckbehälter (4) | Hält bis zu 4 Dampf zurück, so lange du willst. Bekommt er randvoll einen schwarzen Chip, platzt er, und die Trommel nimmt 2. | Dampf lässt sich nicht aufheben. |
+| Druckbehälter (4) | Hält bis zu 4 Dampf zurück, so lange du willst. Bekommt er randvoll einen schwarzen Chip, platzt er. Die Trommel nimmt 2 schwarze Chips, ohne Trommel die Turbine. | Dampf lässt sich nicht aufheben. |
 | Kühlturm (3) | Leg Wärme aus einer Kammer hierher. Von hier trägst du sie zum Wärmetauscher oder gibst sie in den Fluss ab. Dann ist sie weg. | Wärme verlässt die Kammer nur als Dampf. |
 | Sicherheitsventil (4) | Dampf, den du hineinlegst, ist sofort weg und landet im Fluss. Strahlender Dampf lässt 1 grünen Chip zurück. | Überschüssigen Dampf bläst du direkt in den Fluss oder trägst ihn fort. |
 | Entgaser (2) | Leg 1 Dampf hinein: Am Rundenende wird 1 Verschleißkarte weniger gezogen. Der Dampf ist dann verbraucht. | Der Rost arbeitet jede Runde voll. |
@@ -99,7 +99,7 @@ Die Zahl nennt die Plätze.
 | Turbinenbremse (3) | Leg bis zu 3 Drehzahl von der Turbine hierher, solange sie nicht am Netz hängt. Danach trägst du die Drehzahl zurück auf die Turbine oder lässt sie ab. Dann ist sie weg. | Die Turbine läuft nur ohne frischen Dampf aus. |
 | Synchronautomatik (2) | Der Stecker passt ab Drehzahl 2 ohne Schaden. | Wer nicht genau 4 trifft, beschädigt den Generator. |
 | Notabschaltung (2) | Leg 1 Uran aus einer Kammer hierher: Alle Kammern sind sofort leer, das Feld nimmt 1 schwarzen Chip. | Es gibt keinen roten Knopf. |
-| Wärmetauscher (4) | Trag Wärme und Wasser selbst hierher. Am Rundenende werden sie zu sauberem Dampf, der liegen bleibt. Diesen Dampf trägst du selbst zur Trommel. | Der Kammerdampf strahlt. |
+| Wärmetauscher (4) | Trag Wärme und Wasser selbst hierher. Am Rundenende werden sie zu sauberem Dampf, der liegen bleibt. Diesen Dampf trägst du selbst zur Turbine. | Der Kammerdampf strahlt. |
 
 ## Regierungskontakte
 

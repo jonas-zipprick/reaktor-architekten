@@ -65,7 +65,6 @@ export function ursache(s: GameState): string {
   const p = s.balance.plaetze
   const schwarz = (kind: keyof typeof p) => s.tiles.filter((t) => t.kind === kind)
   const alleKaputt = (kind: keyof typeof p) => schwarz(kind).length > 0 && schwarz(kind).every((t) => (t.chips.schwarz ?? 0) >= p[kind])
-  if (alleKaputt('trommel')) return 'Dampftrommel zerstört'
   if ((k.chips.schwarz ?? 0) >= 4) return 'Kammer verschlissen'
   if (alleKaputt('kondensator')) return 'Kondensator ausgefallen'
   return 'trocken gelaufen'

@@ -21,8 +21,8 @@ export interface Start {
   felder?: TileKind[]
 }
 
-const GRUND: TileKind[] = ['fluss', 'lager', 'kammer', 'trommel', 'turbine', 'generator', 'netz']
-const LEHRE: TileKind[] = ['stab', 'kondensator', 'becken']
+const GRUND: TileKind[] = ['fluss', 'lager', 'kammer', 'turbine', 'generator', 'netz']
+const LEHRE: TileKind[] = ['stab', 'kondensator']
 
 const ORDNUNG: TileKind[] = [
   'fluss', 'filter', 'becken', 'kondensator', 'tauscher',

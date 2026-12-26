@@ -32,7 +32,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   trommel: {
     name: 'Dampftrommel',
-    regel: 'Nimmt den Dampf auf, den du aus der Kammer herträgst. Zur Turbine oder am Bypass vorbei trägst du ihn selbst.',
+    regel: 'Nimmt Dampf auf, den du herträgst. Zur Turbine oder am Bypass vorbei trägst du ihn selbst. Ohne Trommel geht der Dampf direkt auf die Turbine.',
     schwarz: 'Passt Dampf nicht hinein, reißt die Trommel: Der Dampf ist weg, dazu 1 schwarzer Chip.',
     zone: 'dampf',
   },
@@ -70,7 +70,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   becken: {
     name: 'Kühlbecken',
-    regel: 'Lagert 6 Wasser und beginnt voll. Von hier trägst du das Wasser selbst weiter.',
+    regel: 'Lagert 6 Wasser und beginnt voll. Von hier trägst du das Wasser selbst weiter. Ohne Becken kommt das Wasser aus Fluss oder Kondensator.',
     schwarz: 'Je schwarzer Chip passt 1 Wasser weniger hinein.',
     ohne: 'Keine Reserve. Was fehlt, kommt aus dem Fluss.',
     zone: 'wasser',
@@ -84,8 +84,8 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   druck: {
     name: 'Druckbehälter',
-    regel: 'Hält bis zu 4 Dampf zurück, so lange du willst. Zurück geht es nur über die Trommel.',
-    schwarz: 'Bekommt er randvoll einen schwarzen Chip, platzt er und beschädigt die Trommel um 2.',
+    regel: 'Hält bis zu 4 Dampf zurück, so lange du willst. Zurück trägst du ihn selbst zur Turbine oder, wenn sie da ist, zur Trommel.',
+    schwarz: 'Bekommt er randvoll einen schwarzen Chip, platzt er. Die Trommel nimmt 2 schwarze Chips, ohne Trommel die Turbine.',
     ohne: 'Dampf lässt sich nicht aufheben.',
     zone: 'dampf',
   },
@@ -100,7 +100,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
     name: 'Sicherheitsventil',
     regel: 'Dampf, den du hineinlegst, ist sofort weg und landet im Fluss. Strahlender Dampf lässt 1 grünen Chip zurück.',
     schwarz: 'Je schwarzer Chip 1 Dampf weniger. Das Wasser ist verloren und landet im Fluss.',
-    ohne: 'Läuft die Trommel über, reißt sie.',
+    ohne: 'Überschüssigen Dampf bläst du direkt in den Fluss.',
     zone: 'dampf',
   },
   entgaser: {
@@ -154,14 +154,14 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   tauscher: {
     name: 'Wärmetauscher',
-    regel: 'Trag Wärme und Wasser selbst hierher. Am Rundenende werden sie zu sauberem Dampf, der liegen bleibt. Diesen Dampf trägst du selbst zur Trommel.',
+    regel: 'Trag Wärme und Wasser selbst hierher. Am Rundenende werden sie zu sauberem Dampf, der liegen bleibt. Diesen Dampf trägst du selbst zur Turbine.',
     schwarz: 'Fällt er aus, bleibt nur der strahlende Dampf aus der Kammer.',
     ohne: 'Der Dampf aus der Kammer strahlt.',
     zone: 'wasser',
   },
 }
 
-export const KERN: TileKind[] = ['fluss', 'lager', 'kammer', 'trommel', 'turbine', 'generator', 'netz']
+export const KERN: TileKind[] = ['fluss', 'lager', 'kammer', 'turbine', 'generator', 'netz']
 
 export const ALLE: TileKind[] = Object.keys(TILE_INFO) as TileKind[]
 
