@@ -62,9 +62,10 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
       const uran = Math.max(s.balance.kammerUran, n(t, 'uran') + n(t, 'xenon'))
       const heiss = n(t, 'waerme')
       const r = klein ? 15 : 14
+      const breit = klein ? 188 : 180
       return [
-        ...fuelle(reihe(uran, klein ? -28 : -24, 190, r), [...mal(t, 'uran'), ...mal(t, 'xenon')], 0, 'uran'),
-        ...fuelle(reihe(s.balance.kammerWasser, klein ? 7 : 9, 190, r), wasserChips(t), 0, 'wasser'),
+        ...fuelle(reihe(uran, klein ? -28 : -24, breit, r), [...mal(t, 'uran'), ...mal(t, 'xenon')], 0, 'uran'),
+        ...fuelle(reihe(s.balance.kammerWasser, klein ? 7 : 9, breit, r), wasserChips(t), 0, 'wasser'),
         ...fuelle(reihe(Math.max(p, heiss + schwarz), klein ? 43 : 43, 180, klein ? 17 : 16), mal(t, 'waerme'), schwarz, 'waerme'),
       ]
     }
@@ -86,10 +87,11 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
     case 'endlager':
       return fuelle(block(p, klein), mal(t, 'schwarz'), 0, 'maschine')
     case 'turbine':
-      return fuelle(reihe(p, 64, 150, 11), [], schwarz, 'maschine')
+      return fuelle(reihe(p, 62, 132, 10.5), [], schwarz, 'maschine')
     case 'generator': {
-      const orte = reihe(p, 54, 184, 11)
-      const stecker: Platz[] = n(t, 'stecker') > 0 ? [{ x: 0, y: 6, r: 25, chip: 'stecker', fam: 'stecker', ring: 'keiner' }] : [{ x: 0, y: 6, r: 25, chip: null, fam: null, ring: 'keiner' }]
+      const oben = Math.ceil(p / 2)
+      const orte = [...reihe(oben, 41, 170, 11), ...reihe(p - oben, 65, 116, 11)]
+      const stecker: Platz[] = n(t, 'stecker') > 0 ? [{ x: 0, y: -4, r: 23, chip: 'stecker', fam: 'stecker', ring: 'keiner' }] : [{ x: 0, y: -4, r: 23, chip: null, fam: null, ring: 'keiner' }]
       return [...stecker, ...fuelle(orte, [], schwarz, 'maschine')]
     }
     case 'netz':
@@ -110,11 +112,13 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
 }
 
 /** Welche Chipsorte liegt am nächsten an diesem Punkt? Nur Sorten, die man aufnehmen kann. */
-export function naechsteFam(plaetzeListe: Platz[], x: number, y: number, erlaubt: Fam[], dreh: boolean): Fam | null {
+export function naechsteFam(plaetzeListe: Platz[], x: number, y: number, erlaubt: Fam[], dreh: boolean, fluss = false): Fam | null {
   let best: { fam: Fam; d: number } | null = null
   for (const p of plaetzeListe) {
     if (!p.fam || !erlaubt.includes(p.fam)) continue
-    const d = Math.hypot((p.x - x) * 0.6, p.y - y) - p.r
+    let d = Math.hypot((p.x - x) * 0.6, p.y - y) - p.r
+    // Der Fluss dient fast immer als Wasserquelle. Altlasten bekommt nur, wer sie wirklich antippt.
+    if (fluss && p.fam === 'schwarz' && Math.hypot(p.x - x, p.y - y) > p.r + 3) d += 60
     if (!best || d < best.d) best = { fam: p.fam, d }
   }
   if (dreh && erlaubt.includes('dreh')) {

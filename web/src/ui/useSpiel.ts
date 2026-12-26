@@ -8,7 +8,7 @@ import { risiko } from '../game/risiko.ts'
 import { sicherePartie, trageRekordEin, type Einstellungen } from '../game/storage.ts'
 import type { Fam, GameState, Step } from '../game/types.ts'
 import { vorschau } from '../game/vorschau.ts'
-import type { Lektion } from './einfuehrung.ts'
+import { istEingefuehrt } from './einfuehrung.ts'
 import { TON } from './ton.ts'
 
 export interface Hand {
@@ -51,7 +51,6 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   const [zuletzt, setZuletzt] = useState<Step[]>([])
   const [verlauf, setVerlauf] = useState<GameState[]>([])
   const [runden, setRunden] = useState<GameState[]>([])
-  const [lektionen, setLektionen] = useState<Lektion[]>([])
   const [rekord, setRekord] = useState(false)
   const nr = useRef(0)
 
@@ -147,7 +146,6 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       setRunden([])
       setNeu([])
       setZuletzt([])
-      setLektionen([])
       setRekord(false)
       setFilm(null)
       setze({ ...neuePartie(opt), begonnen: Date.now() })
@@ -197,8 +195,6 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     setKarte(null)
   }, [])
 
-  const lektion = useCallback((l: Lektion) => setLektionen((x) => (x.includes(l) ? x : [...x, l])), [])
-
   /** Legt die Chips aus der Hand auf ein Feld. Gibt zurück, ob es geklappt hat. */
   const lege = useCallback(
     (to: string, h: Hand | null = hand): boolean => {
@@ -213,8 +209,6 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       setze(r.state)
       setHand(null)
       setNeu([])
-      if (h.fam === 'schwarz') lektion('rost')
-      if (h.fam === 'uran' && s.warAmNetz) lektion('risiko')
       if (h.fam === 'stecker' && to === 'netz-1') TON.geld()
       else TON.legen()
       const spaeter = feld(r.state, to)
@@ -223,7 +217,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       if (rost > 0 || h.fam === 'stecker') melde(r.text ?? '', rost > 0, to)
       return true
     },
-    [s, hand, film, melde, setze, lektion],
+    [s, hand, film, melde, setze],
   )
 
   const beendeRunde = useCallback(() => {
@@ -233,12 +227,12 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       return
     }
     TON.hebel()
-    if (s.warAmNetz) lektion('netz')
+    if (s.szenario === 'lehre' && !einst.einfuehrungFertig && istEingefuehrt(s)) setEinst({ ...einst, einfuehrungFertig: true })
     const a = rundeBeenden(s)
     setRunden((r) => [...r.slice(-60), verlauf[0] ?? s])
     setVerlauf([])
     starteFilm(a.state, a.steps, false)
-  }, [s, film, verlauf, melde, starteFilm, lektion])
+  }, [s, film, verlauf, einst, setEinst, melde, starteFilm])
 
   const uebergib = useCallback(() => {
     if (!s || film) return
@@ -250,13 +244,11 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     }
     const r = uebergeben(s)
     if (!r.ok) return
-    lektion('kasse')
-    if (s.szenario === 'lehre' && !einst.einfuehrungFertig) setEinst({ ...einst, einfuehrungFertig: true })
     TON.geld()
     setRunden((x) => [...x.slice(-60), s])
     setVerlauf([])
     starteFilm(r.state, r.steps ?? [], s.solo)
-  }, [s, film, einst, setEinst, melde, starteFilm, lektion])
+  }, [s, film, melde, starteFilm])
 
   const waehleKarte = useCallback(
     (i: number | null) => {
@@ -359,7 +351,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   }, [s, film, hand, karte])
 
   return {
-    s, zeige, film, hand, karte, meldung, neu, zuletzt, ziele, blick, gefahr, lektionen, rekord,
+    s, zeige, film, hand, karte, meldung, neu, zuletzt, ziele, blick, gefahr, rekord,
     kannZurueck: verlauf.length > 0 && !film, kannRundeZurueck: runden.length > 0,
     beginne, lade, nimm, menge, legZurueck, lege, beendeRunde, uebergib, waehleKarte, spiele, zurueck, rundeZurueck, antritt, beendePartie, aendere,
     weiter, ueberspringen, melde,

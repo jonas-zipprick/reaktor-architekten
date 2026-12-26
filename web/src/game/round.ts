@@ -331,8 +331,10 @@ function kern(l: Lauf): string | null {
       geschmolzen = geschmolzen ?? k.id
       l.treffer.add(k.id)
       sag(l, `${k.name}: ${heiss} Wärme auf ${platz} Plätzen.`, 'schlimm')
+      merke(l, `${k.name} hat ${n(k, 'uran')} Uran, ${heiss} Wärme und ${plural(platz, 'freien Platz', 'freie Plätze')}.`)
     } else if (erzeugt.has(k.id) || heiss > 0) {
       sag(l, `${k.name}: ${heiss} Wärme bleibt liegen, ${platz} passen.`, 'warn')
+      if (heiss >= 2) merke(l, `Das Wasser reicht nicht. ${heiss} Wärme bleiben in ${k.name === 'Kammer' ? 'der Kammer' : k.name} liegen.`)
     }
   }
   schritt(l, geschmolzen ? 'Kernschmelze' : 'Kern')

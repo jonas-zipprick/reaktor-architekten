@@ -77,6 +77,9 @@ function Handgriffe({ s }: { s: GameState }) {
   )
 }
 
+/** Lange Amtswörter brechen auf der schmalen Karte an der richtigen Fuge um. */
+const mitFugen = (name: string) => name.replace(/(Wasser|Unbedenklichkeits|Festbe|Strom)(ministerium|bescheinigung|leuchtung|ausfall)/, '$1\u00ad$2')
+
 const WORT: Record<Fam, [string, string]> = {
   wasser: ['Wasser', 'Wasser'],
   dampf: ['Dampf', 'Dampf'],
@@ -183,6 +186,7 @@ export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: 
       <div className="ansage tipp" role="status">
         <span className="wer">Wassili:</span>
         <span className="satz">{tipp.text}</span>
+        {gefahr >= 0.08 && <Gefahr wert={gefahr} />}
       </div>
     )
   }
@@ -266,11 +270,11 @@ export function Handkarten({ spiel }: { spiel: Spiel }) {
           <button
             key={`${id}-${i}`}
             className={`karte ${karte === i ? 'gewaehlt' : ''} ${spielbar ? '' : 'matt'}`}
-            style={{ '--dreh': `${dreh}deg` } as React.CSSProperties}
+            style={{ '--dreh': `${dreh}deg`, '--anzahl': hand.length } as React.CSSProperties}
             disabled={Boolean(film)}
             onClick={() => spiel.waehleKarte(i)}
           >
-            <span className="karte-name">{info.name}</span>
+            <span className="karte-name">{mitFugen(info.name)}</span>
             <span className="karte-stempel">{info.stempel}</span>
           </button>
         )

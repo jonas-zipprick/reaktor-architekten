@@ -334,6 +334,9 @@ export function fuehreAus(s: GameState, m: Move): string {
       }
       if (from.kind !== 'lager') add(from, 'uran', -m.n)
       if (to.kind !== 'lager') add(to, 'uran', m.n)
+      if (to.kind === 'kammer' && n(to, 'uran') > s.balance.volleLadung) {
+        s.kette.push(`Runde ${s.runde}: ${spieler.name} schiebt das ${n(to, 'uran')}. Uran in ${to.name === 'Kammer' ? 'die Kammer' : to.name}.`)
+      }
       if (from.kind === 'kammer') {
         if (s.mechanics.xenon) add(from, 'xenon', 1)
         nachwaerme(s, from)

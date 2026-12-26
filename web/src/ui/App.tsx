@@ -35,7 +35,7 @@ export function App() {
   const [amTisch, setAmTisch] = useState(false)
   const [offen, setOffen] = useState<Offen>(null)
   const [vorschauAn, setVorschauAn] = useState(false)
-  const { s, zeige, film, lektionen } = spiel
+  const { s, zeige, film } = spiel
 
   const beginne = (szenario: Szenario, spieler: string[], seed: string) => {
     setEinst({ ...einst, namen: spieler })
@@ -46,7 +46,7 @@ export function App() {
   }
 
   const lehrt = Boolean(s && s.szenario === 'lehre' && !einst.einfuehrungFertig && s.phase === 'spiel')
-  const tipp = useMemo(() => (lehrt && s && !film ? naechsterTipp(s, lektionen) : null), [lehrt, s, film, lektionen])
+  const tipp = useMemo(() => (lehrt && s && !film ? naechsterTipp(s) : null), [lehrt, s, film])
 
   const { hand, karte, weiter, legZurueck, zurueck, beendeRunde } = spiel
   useEffect(() => {

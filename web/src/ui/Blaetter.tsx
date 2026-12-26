@@ -242,10 +242,10 @@ export function Ende({ spiel, onNochmal, onStart }: { spiel: Spiel; onNochmal: (
               </p>
             ) : (
               <p>
-                {kammer ? `${kammer.name} hat in Runde ${s.runde} die Kammer verlassen.` : `In Runde ${s.runde} ging das Licht aus.`}{' '}
+                {kammer ? `Der Kern${kammer.name === 'Kammer' ? '' : ` aus ${kammer.name}`} hat in Runde ${s.runde} das Gebäude verlassen.` : `In Runde ${s.runde} ging das Licht aus.`}{' '}
                 {e.wassili
                   ? 'Am Schalter saß Genosse Wassili. Er hat nach eigener Aussage nichts angefasst. Das war das Problem.'
-                  : `Am Schalter saß ${e.spieler}. Verloren sind die Schichtkasse mit ${Math.max(0, e.verloren)} Rubel und weitere ${e.strafe} Rubel aus dem Privatvermögen.`}
+                  : `Am Schalter saß ${e.spieler}. Verloren sind die Schichtkasse mit ${Math.max(0, e.verloren)} Rubel und ${e.strafe} Rubel Privatvermögen.`}
               </p>
             )}
             {e.kette.length > 0 && !frei && (

@@ -85,7 +85,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
       if (!s) return null
       const echt = feld(s, t.id)
       if (!echt) return null
-      return naechsteFam(aufbau(s, echt, klein), x, y, griffe(s, echt).map((q) => q.fam), t.kind === 'turbine')
+      return naechsteFam(aufbau(s, echt, klein), x, y, griffe(s, echt).map((q) => q.fam), t.kind === 'turbine', t.kind === 'fluss')
     },
     [s, klein],
   )

@@ -102,19 +102,19 @@ function Netz({ s }: { s: GameState }) {
           {dann}
         </text>
       </g>
-      <g transform="translate(0 46)">
+      <g transform="translate(0 39)">
         {Array.from({ length: felder }, (_, i) => {
           const wert = i - g
           const farbe = Math.abs(wert) >= g ? '#c5402d' : Math.abs(wert) >= g - 1 ? '#e2a72e' : wert === 0 ? '#7ba23f' : '#fbf4e2'
           return <rect key={i} x={(i - g) * w - w / 2 + 0.7} y="-9" width={w - 1.4} height="18" rx="2" fill={farbe} stroke="#2b2420" strokeWidth="1.3" />
         })}
-        <text x={-g * w} y="25" className="f-klein" fontSize="12" textAnchor="middle">
+        <text x={-g * w - 6} y="24" className="f-klein" fontSize="13">
           −{g}
         </text>
-        <text y="25" className="f-klein" fontSize="12" textAnchor="middle">
+        <text y="25" className="f-klein" fontSize="13" textAnchor="middle">
           Spannung
         </text>
-        <text x={g * w} y="25" className="f-klein" fontSize="12" textAnchor="middle">
+        <text x={g * w + 6} y="24" className="f-klein" fontSize="13" textAnchor="end">
           +{g}
         </text>
         <g className="f-marke" style={{ transform: `translateX(${v * w}px)` }}>

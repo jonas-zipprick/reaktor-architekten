@@ -11,7 +11,7 @@ export default defineConfig({
       manifest: {
         name: 'Reaktor-Architekten – Bei mir lief er noch!',
         short_name: 'Reaktor',
-        description: 'Spielbarer Prototyp eines Schichtleiter-Brettspiels im sowjetischen Versuchskraftwerk.',
+        description: 'Ein Brettspiel über gierige Schichtleiter in einem fiktiven sowjetischen Kernkraftwerk.',
         lang: 'de',
         start_url: '/',
         scope: '/',

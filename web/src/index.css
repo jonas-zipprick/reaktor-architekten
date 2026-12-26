@@ -355,6 +355,7 @@ p {
   width: 100%;
   height: 100%;
   overflow: visible;
+  fill: var(--tinte);
   filter: drop-shadow(0 5px 5px rgb(10 20 18 / 0.42));
   transition: filter 0.18s, transform 0.18s, opacity 0.18s;
 }
@@ -381,20 +382,14 @@ p {
   transform: scale(1.035);
 }
 
-.f-titel {
-  font-family: var(--titel);
-  fill: var(--tinte);
-}
-
+.f-titel,
 .f-zahl {
   font-family: var(--titel);
-  fill: var(--tinte);
 }
 
 .f-klein {
   font-family: var(--schmal);
   font-weight: 700;
-  fill: #4e4338;
 }
 
 .f-zeiger,
@@ -695,6 +690,8 @@ p {
 }
 
 .handkarten {
+  container-type: inline-size;
+  --kw: 108px;
   display: flex;
   align-items: flex-end;
   height: 84px;
@@ -703,10 +700,10 @@ p {
 
 .karte {
   position: relative;
-  width: 96px;
+  width: var(--kw);
   height: 118px;
   flex: none;
-  margin: 0 -24px -46px 0;
+  margin: 0 min(-18px, (100cqw - var(--kw) - 8px) / max(1, var(--anzahl) - 1) - var(--kw)) -46px 0;
   padding: 8px 8px 30px;
   display: flex;
   flex-direction: column;
@@ -766,10 +763,13 @@ p {
   align-self: center;
 }
 
+/* Feste Höhe, damit das Brett nicht springt, wenn die Ansage wechselt. */
 .mitte {
   display: grid;
+  align-content: end;
   gap: 6px;
   min-width: 0;
+  height: 138px;
 }
 
 .ansage {
@@ -812,7 +812,7 @@ p {
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
-  min-height: 96px;
+  height: 96px;
   cursor: pointer;
 }
 
@@ -849,7 +849,6 @@ p {
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 92px;
   overflow: auto;
 }
 
@@ -1511,7 +1510,12 @@ select,
 
 .kette {
   margin: 0;
-  padding-left: 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.kette li {
+  padding: 3px 0;
 }
 
 .zeitung .rubel {
@@ -1757,7 +1761,7 @@ td {
 
 /* Foldable aufgeklappt und kleinere Fenster */
 
-@media (max-width: 1040px) {
+@media (max-width: 1040px) and (max-aspect-ratio: 5/4) {
   .fuss {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px 16px;
@@ -1789,13 +1793,49 @@ td {
 
   .plakat {
     position: static;
-    height: 34dvh;
+    height: 40dvh;
   }
 
   .start-karte {
     justify-self: center;
     align-self: start;
     width: 100%;
+  }
+}
+
+/* Quer gehaltenes Telefon und flache Fenster */
+
+@media (max-width: 1040px) and (min-aspect-ratio: 5/4) {
+  .fuss {
+    grid-template-columns: minmax(0, 150px) minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+
+  .start {
+    grid-template-columns: minmax(0, 0.7fr) minmax(360px, 1fr);
+  }
+}
+
+@media (max-height: 560px) {
+  .kopf {
+    padding-top: 4px;
+    padding-bottom: 0;
+  }
+
+  .fuss {
+    padding-bottom: 8px;
+  }
+
+  .handkarten {
+    height: 62px;
+  }
+
+  .knopf.rund {
+    width: 70px;
+    height: 70px;
+    font-size: 13px;
+    padding: 4px;
+    box-shadow: 0 0 0 4px #d8d2c0, 0 0 0 6px #26211d, 0 5px 0 6px #26211d;
   }
 }
 
@@ -1860,8 +1900,8 @@ td {
     font-size: 15.5px;
   }
 
-  .ansage.film {
-    min-height: 84px;
+  .mitte {
+    height: 134px;
   }
 
   .ansage.hand .faecher {
@@ -1879,10 +1919,12 @@ td {
     height: 23px;
   }
 
+  .handkarten {
+    --kw: 78px;
+  }
+
   .karte {
-    width: 74px;
     height: 104px;
-    margin-right: -30px;
     padding: 6px 6px 24px;
   }
 
@@ -1942,14 +1984,6 @@ td {
 
   .wahl:not(.klein) {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-height: 640px) and (min-width: 1041px) {
-  .knopf.rund {
-    width: 88px;
-    height: 88px;
-    font-size: 15px;
   }
 }
 
