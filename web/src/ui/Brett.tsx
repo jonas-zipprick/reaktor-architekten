@@ -251,7 +251,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
             >
               <Feld s={zeige} t={t} klein={klein} rolle={rolle} gehoben={hand?.from === t.id ? { fam: hand.fam, n: hand.n } : undefined} />
               {warnung && (
-                <span className={`schild ${warnung.stufe}`} role="status">
+                <span className={`schild ${warnung.stufe} ${p.x < g.b * 0.16 ? 'links' : p.x > g.b * 0.84 ? 'rechts' : ''}`} role="status">
                   {warnung.text}
                 </span>
               )}

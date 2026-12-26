@@ -81,8 +81,65 @@ function wendeAn(s: GameState, m: Move): GameState {
   return next
 }
 
+function fuelleKammer(s: GameState, kammer: Tile, wege: Move[]): void {
+  while (s.handgriffe > 0 && wasser(kammer) < n(kammer, 'uran') + n(kammer, 'waerme') + 2) {
+    const quelle = [...alle(s, 'kondensator'), ...alle(s, 'becken')].sort((a, b) => wasser(b) - wasser(a))[0]
+    const von = quelle && wasser(quelle) >= 3 ? quelle : eins(s, 'fluss')
+    const m = legalMoves(s)
+      .filter((x) => x.fam === 'wasser' && x.from === von.id && x.to === kammer.id)
+      .sort((a, b) => b.n - a.n)[0]
+    if (!m) return
+    fuehreAus(s, m)
+    wege.push(m)
+  }
+}
+
+/**
+ * Anfahren mit Plan: Uranmenge wählen, Wasser nachtragen und durchrechnen, wann die Turbine
+ * auf Netzdrehzahl ist. Ohne Aussicht darauf entscheidet die allgemeine Suche.
+ */
+function fahreAn(s: GameState): Move[] | null {
+  if (amNetz(s) || heil(s, eins(s, 'generator')) <= 0 || heil(s, eins(s, 'turbine')) <= 0) return null
+  const stecker = legalMoves(s).find((m) => m.fam === 'stecker')
+  if (stecker && Math.abs(n(eins(s, 'turbine'), 'dreh') - s.balance.syncDrehzahl) <= 1) return [stecker]
+  let best: Move[] | null = null
+  let hoch = Infinity
+  const starts: (Move | null)[] = [null, ...legalMoves(s).filter((m) => m.fam === 'uran')]
+  for (const start of starts) {
+    const z = cloneState(s)
+    const weg: Move[] = []
+    if (start) {
+      fuehreAus(z, start)
+      weg.push(start)
+    }
+    for (const k of alle(z, 'kammer')) if (n(k, 'uran') > 0) fuelleKammer(z, k, weg)
+    if (risiko(z, 16) > 0.1) continue
+    let lauf = z
+    for (let r = 1; r <= 5; r++) {
+      const a = anlageLaeuft(lauf, 'leise')
+      if (a.geschmolzen || a.stillgelegt) break
+      lauf = a.state
+      const fehlt = Math.abs(n(eins(lauf, 'turbine'), 'dreh') - s.balance.syncDrehzahl)
+      const wert = r + fehlt * 1.5
+      if (fehlt <= 1 && wert < hoch) {
+        hoch = wert
+        best = weg
+      }
+      lauf.handgriffe = 3
+      for (const k of alle(lauf, 'kammer')) if (n(k, 'uran') > 0) fuelleKammer(lauf, k, [])
+    }
+  }
+  return best
+}
+
 /** Schmale Strahlsuche über die Handgriffe einer Runde. */
 export function plane(s: GameState, art: BotArt, breite = 3): Move[] {
+  const anfahrt = fahreAn(s)
+  if (anfahrt) {
+    // Nach dem Einstecken sind meist noch Handgriffe übrig, um Wasser nachzutragen.
+    const nach = anfahrt.reduce(wendeAn, s)
+    return amNetz(nach) ? [...anfahrt, ...plane(nach, art, breite)] : anfahrt
+  }
   const g = GEWICHT[art]
   type Ast = { s: GameState; wert: number; weg: Move[] }
   let best: Ast = { s, wert: bewerte(s, g), weg: [] }

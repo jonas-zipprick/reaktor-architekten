@@ -34,12 +34,12 @@ export function vorschau(s: GameState): Vorschau {
   for (const k of alle(s, 'kammer')) {
     const spaeter = nach.tiles.find((x) => x.id === k.id)
     if (!spaeter) continue
-    if (a.geschmolzen === k.id || n(spaeter, 'waerme') > heil(nach, spaeter)) warne(k.id, 'Gleich Kernschmelze', 'schlimm')
+    if (a.geschmolzen === k.id || n(spaeter, 'waerme') > heil(nach, spaeter)) warne(k.id, 'Schmilzt gleich', 'schlimm')
     else if (n(spaeter, 'waerme') > 0) warne(k.id, `${n(spaeter, 'waerme')} Wärme bleibt liegen`, 'warn')
   }
   if (!a.geschmolzen) {
     const b = anlageLaeuft(nach, 'leise')
-    if (b.geschmolzen) warne(b.geschmolzen, 'In 2 Runden Kernschmelze', 'schlimm')
+    if (b.geschmolzen) warne(b.geschmolzen, 'Schmilzt in 2 Runden', 'schlimm')
   }
   const d = dampf(eins(s, 'trommel'))
   const generator = eins(s, 'generator')

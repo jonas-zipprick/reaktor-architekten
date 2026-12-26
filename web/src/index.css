@@ -41,6 +41,7 @@ body {
   font: 16px/1.4 var(--text);
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button,
@@ -508,6 +509,17 @@ p {
   pointer-events: none;
 }
 
+.schild.links {
+  left: 2%;
+  translate: 0 0;
+}
+
+.schild.rechts {
+  left: auto;
+  right: 2%;
+  translate: 0 0;
+}
+
 .schild.schlimm {
   background: var(--rot);
   color: #fff;
@@ -767,6 +779,7 @@ p {
 /* Feste Höhe, damit das Brett nicht springt, wenn die Ansage wechselt. */
 .mitte {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: end;
   gap: 6px;
   min-width: 0;
@@ -1985,6 +1998,14 @@ td {
   .zeitung {
     padding: 18px 18px 22px;
     rotate: none;
+  }
+
+  .zeitung header {
+    justify-content: center;
+  }
+
+  .zeitung header span {
+    display: none;
   }
 
   .ende {
