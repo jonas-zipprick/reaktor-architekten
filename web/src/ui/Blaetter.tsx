@@ -63,6 +63,9 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
         <p>
           <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. Passt in einer Kammer die Wärme nicht mehr auf die freien Plätze, schmilzt der Kern.
         </p>
+        <p>
+          <b>Anfahren.</b> Ohne Netz dreht jeder Dampf die Turbine um 1 hoch. Mit 4 Uran steht sie auf 4, dann auf 8. Bei 8 trägst du den Stecker vom Generator ins Netz, ab da ist jeder Dampf 1 Strom und 1 Rubel.
+        </p>
       </section>
       <h3>Das passiert am Rundenende</h3>
       <ol className="ablauf">

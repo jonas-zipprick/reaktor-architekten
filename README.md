@@ -1,31 +1,37 @@
 # Reaktor-Architekten – Bei mir lief er noch!
 
-Spielbarer Browser-Prototyp eines Schichtleiter-Brettspiels. Keine Installation, kein Konto, kein Server.
+Ein Brettspiel im Browser: Alle bedienen nacheinander dasselbe sowjetische Kraftwerk, verdienen Rubel und übergeben, bevor es jemand merkt. Allein oder zu mehreren am selben Gerät, ohne Konto und ohne Server.
 
-## Starten
+Die vollständigen Regeln stehen in [REGELN.md](REGELN.md), in der App unter „Menü“ und „Regelheft“.
+
+## Bedienung
+
+- Chip antippen, dann ein leuchtendes Feld antippen. Ziehen geht auch.
+- Das Fragezeichen auf einem Feld, Rechtsklick oder langes Drücken erklärt das Feld.
+- „Gleich“ zeigt, was am Rundenende von selbst passiert.
+- Tasten: `E` beendet die Runde, `Strg+Z` nimmt einen Handgriff zurück, `Esc` legt Chips zurück.
+- Das Konstruktionsbüro im Menü enthält Balancewerte, optionale Mechaniken, Zustandseditor, Seeds, Spielstände und Playtest-Berichte.
+
+## Entwicklung
+
+Node 22 oder neuer.
 
 ```bash
 cd web
 npm install
 npm run dev
+npm test
+npm run build
 ```
 
-Die angezeigte Adresse im Browser öffnen. Für das Telefon dieselbe Seite im lokalen Netz oder nach der Veröffentlichung öffnen.
-
-## Tests
+- `web/src/game`: Regeln ohne Oberfläche, Zufall über Seeds
+- `web/src/ui`: Brett, Leisten, Regelheft, Konstruktionsbüro
+- `web/sim`: automatische Partien ohne Oberfläche
 
 ```bash
-cd web
-npm test
+npm run playtest -- 120                # vier Spielweisen auf beiden Anlagen
+npm run playtest -- 80 --hotseat       # drei Spielweisen gegeneinander
+npm run playtest -- 60 --felder-wert   # was jedes Zusatzfeld bringt
+npm run playtest -- 60 --b handgriffe=5,abbrand=false
+node sim/lehre.ts 1000                 # folgt nur den Hinweisen der Einführung
 ```
-
-## Bedienung
-
-- Anlage aufbauen, Plättchen antippen, Aktionen im unteren Menü wählen.
-- Wasser: Quelle antippen, „Wasser von hier bewegen“, dann das Ziel.
-- Spielfeld mit einem Finger verschieben, mit zwei Fingern zoomen.
-- Entwicklermodus, Regelannahmen und Playtest-Bericht sind in der Partie erreichbar.
-
-Die Spiellogik liegt in `web/src/game` und ist von der Oberfläche getrennt.
-
-Netzspannung, Bedarfskarten, Fluss und radioaktive Kreisläufe sind Teil der Partie. Alle neuen Zahlenwerte stehen im Entwicklermodus. Alte Spielstände werden beim Laden ergänzt.

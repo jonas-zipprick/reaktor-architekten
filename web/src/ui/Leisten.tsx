@@ -226,7 +226,7 @@ function keinZiel(s: GameState, fam: Fam, from: string): string {
 }
 
 function gleichText(s: GameState, b: NonNullable<Spiel['blick']>): string {
-  if (b.geschmolzen) return 'Kernschmelze, wenn nichts passiert.'
+  if (b.geschmolzen) return 'Kernschmelze, wenn du nichts tust.'
   if (!s.warAmNetz) {
     const jetzt = n(s.tiles.find((t) => t.kind === 'turbine')!, 'dreh')
     if (jetzt === s.balance.syncDrehzahl) return `Drehzahl ${jetzt} passt. Netzstecker jetzt ins Netz${b.drehzahl === jetzt ? '' : `, sonst sind es ${b.drehzahl}`}.`

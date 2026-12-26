@@ -326,6 +326,17 @@ describe('Robustheit', () => {
     }
   })
 
+  it('meldet eine sichere Schmelze nur, wenn keine Abbrandkarte mehr retten kann', () => {
+    const s = werk([], { mechanics: { ...DEFAULT_MECHANICS, kontakte: false } })
+    auf(s, 'kammer-1').chips = { uran: 5 }
+    s.verschleissStapel = ['ruhe', 'ruhe', 'abbrand', 'ruhe']
+    expect(risiko(s)).toBeCloseTo(0.75)
+    s.verschleissStufe = 2
+    expect(risiko(s)).toBeLessThan(1)
+    s.verschleissStapel = ['ruhe', 'ruhe', 'ruhe', 'ruhe']
+    expect(risiko(s)).toBe(1)
+  })
+
   it('verträgt kaputte Einstellungen', () => {
     expect(mergeBalance('quatsch')).toEqual(DEFAULT_BALANCE)
     expect(mergeBalance({ handgriffe: 'x', plaetze: { kammer: 9, unfug: 3 }, bedarfKarten: [] }).plaetze.kammer).toBe(9)
