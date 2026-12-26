@@ -111,7 +111,7 @@ function partnerZahl(kind: TileKind, zelle: Zelle, belegt: Map<string, string>, 
 }
 
 /** Legt zusammengehörige Felder aneinander. Der Kontrollstab kommt direkt neben eine Kammer. */
-export function legeFelder(tiles: Pick<Tile, 'id' | 'kind'>[]): Map<string, Zelle> {
+export function legeFelder(tiles: Pick<Tile, 'id' | 'kind'>[], quer = false): Map<string, Zelle> {
   const lage = new Map<string, Zelle>()
   if (tiles.length === 0) return lage
   const arten = new Map(tiles.map((t) => [t.id, t.kind]))
@@ -140,7 +140,7 @@ export function legeFelder(tiles: Pick<Tile, 'id' | 'kind'>[]): Map<string, Zell
         })
         if (kammerOhneStab) score += 8
       }
-      score -= 0.08 * (Math.abs(z.q) + Math.abs(z.r) + Math.abs(z.q + z.r))
+      score -= quer ? 0.55 * Math.abs(z.r) + 0.02 * Math.abs(z.q) : 0.08 * (Math.abs(z.q) + Math.abs(z.r) + Math.abs(z.q + z.r))
       if (score > wert) {
         wert = score
         best = z
@@ -219,19 +219,103 @@ function pixel(z: Zelle, w: number): { x: number; y: number } {
   return { x: w * (z.q + z.r / 2), y: radius * 1.5 * z.r }
 }
 
-/** Sucht die größte Feldgröße, bei der die gelegte Anlage in die Fläche passt. */
-export function besteLage(felder: Pick<Tile, 'id' | 'kind'>[] | number, breite: number, hoehe: number, maxW = 236): Lage {
+function drehe(z: Zelle, d: number): Zelle {
+  let q = z.q
+  let r = z.r
+  for (let i = 0; i < d; i++) {
+    const nq = -r
+    r = q + r
+    q = nq
+  }
+  return { q, r }
+}
+
+function spanne(zellen: Zelle[]): { spanX: number; spanY: number } {
+  const roh = zellen.map((z) => pixel(z, 1))
+  return {
+    spanX: Math.max(...roh.map((p) => p.x)) - Math.min(...roh.map((p) => p.x)) + 1.08,
+    spanY: Math.max(...roh.map((p) => p.y)) - Math.min(...roh.map((p) => p.y)) + (1 / W3) * 2.15,
+  }
+}
+
+function nachbarZelle(a: Zelle, b: Zelle): boolean {
+  return RICHTUNG.some(([dq, dr]) => a.q + dq === b.q && a.r + dr === b.r)
+}
+
+function alleBeruehrt(zellen: Zelle[]): boolean {
+  return zellen.every((z, i) => zellen.some((o, j) => i !== j && nachbarZelle(z, o)))
+}
+
+function stabNebenKammer(tiles: Pick<Tile, 'kind'>[], zellen: Zelle[]): boolean {
+  return tiles.every((t, i) => t.kind !== 'stab' || tiles.some((k, j) => k.kind === 'kammer' && nachbarZelle(zellen[i], zellen[j])))
+}
+
+function guete(zellen: Zelle[], breite: number, hoehe: number, maxW: number): { w: number; fill: number } {
+  const { spanX, spanY } = spanne(zellen)
+  const w = Math.min(maxW, (breite * 0.98) / spanX, (hoehe * 0.98) / spanY)
+  return { w, fill: (spanX * w) / breite }
+}
+
+/** Schiebt Felder auf freie Nachbarplätze, solange die Felder größer werden oder bei gleicher Größe die Breite besser füllen. */
+function weite(tiles: Pick<Tile, 'kind'>[], start: Zelle[], breite: number, hoehe: number, maxW: number): Zelle[] {
+  let zellen = start.map((z) => ({ ...z }))
+  let jetzt = guete(zellen, breite, hoehe, maxW)
+  for (let schritt = 0; schritt < 40; schritt++) {
+    let best: Zelle[] | null = null
+    let bestG = jetzt
+    for (let i = 0; i < zellen.length; i++) {
+      const belegt = new Set(zellen.map((z) => schluessel(z.q, z.r)))
+      const ziele = new Map<string, Zelle>()
+      for (const z of zellen) {
+        for (const nb of nachbarnVon(z)) {
+          const key = schluessel(nb.q, nb.r)
+          if (!belegt.has(key)) ziele.set(key, nb)
+        }
+      }
+      for (const ziel of ziele.values()) {
+        const probe = zellen.map((z, j) => (j === i ? ziel : z))
+        if (!alleBeruehrt(probe) || !stabNebenKammer(tiles, probe)) continue
+        const g = guete(probe, breite, hoehe, maxW)
+        if (g.w > bestG.w + 0.3 || (Math.abs(g.w - bestG.w) <= 0.3 && g.fill > bestG.fill + 0.005)) {
+          bestG = g
+          best = probe
+        }
+      }
+    }
+    if (!best) break
+    zellen = best
+    jetzt = bestG
+  }
+  return zellen
+}
+
+/** Sucht die größte Feldgröße, bei der die gelegte Anlage in die Fläche passt. Auf breiten Flächen gewinnt bei gleicher Größe die Lage, die die Breite füllt. */
+export function besteLage(felder: Pick<Tile, 'id' | 'kind'>[] | number, breite: number, hoehe: number, maxW = 320): Lage {
   const tiles = typeof felder === 'number' ? Array.from({ length: felder }, (_, i) => ({ id: `f-${i}`, kind: 'kammer' as TileKind })) : felder
   if (tiles.length === 0 || breite <= 0 || hoehe <= 0) return { w: 0, punkte: [], breite, hoehe }
-  const zellen = legeFelder(tiles)
-  const roh = tiles.map((t) => pixel(zellen.get(t.id) ?? { q: 0, r: 0 }, 1))
-  const xs = roh.map((p) => p.x)
-  const ys = roh.map((p) => p.y)
-  const halbH = 1 / W3
-  const spanX = Math.max(...xs) - Math.min(...xs) + 1.08
-  const spanY = Math.max(...ys) - Math.min(...ys) + halbH * 2.15
+  const quer = breite > hoehe * 1.05
+  const packs = quer ? [legeFelder(tiles, true), legeFelder(tiles, false)] : [legeFelder(tiles, false)]
+  const drehungen = quer ? 6 : 1
+  let beste: Zelle[] | null = null
+  let bestW = -1
+  let bestFill = -1
+  for (const zellen of packs) {
+    for (let d = 0; d < drehungen; d++) {
+      const gedreht = weite(tiles, tiles.map((t) => drehe(zellen.get(t.id) ?? { q: 0, r: 0 }, d)), breite, hoehe, maxW)
+      const { spanX, spanY } = spanne(gedreht)
+      const wD = Math.min(maxW, (breite * 0.98) / spanX, (hoehe * 0.98) / spanY)
+      const fill = (spanX * wD) / breite
+      if (wD > bestW + 0.4 || (Math.abs(wD - bestW) <= 0.4 && fill > bestFill)) {
+        bestW = wD
+        bestFill = fill
+        beste = gedreht
+      }
+    }
+  }
+  const gewaehlt = beste ?? tiles.map(() => ({ q: 0, r: 0 }))
+  const { spanX, spanY } = spanne(gewaehlt)
   const w = Math.min(maxW, (breite * 0.98) / spanX, (hoehe * 0.98) / spanY)
-  const punkteRoh = tiles.map((t) => pixel(zellen.get(t.id) ?? { q: 0, r: 0 }, w))
+  const punkteRoh = gewaehlt.map((z) => pixel(z, w))
   const minX = Math.min(...punkteRoh.map((p) => p.x))
   const maxX = Math.max(...punkteRoh.map((p) => p.x))
   const minY = Math.min(...punkteRoh.map((p) => p.y))

@@ -27,7 +27,7 @@ const VERTRETER: Record<Fam, Chip> = {
 export function handChips(t: Tile, fam: Fam, k: number): Chip[] {
   if (t.kind === 'fluss' || t.kind === 'lager') return Array.from({ length: k }, () => VERTRETER[fam])
   const sorten: Chip[] =
-    fam === 'wasser' ? ['strahl', 'wasser', 'schmutz'] : fam === 'dampf' ? ['strahldampf', 'dampf'] : [VERTRETER[fam]]
+    fam === 'wasser' ? ['strahl', 'wasser', 'schmutz'] : fam === 'dampf' ? ['strahlabdampf', 'abdampf', 'strahldampf', 'dampf'] : fam === 'uran' ? (t.kind === 'stab' ? ['uran', 'xenon'] : ['xenon', 'uran']) : [VERTRETER[fam]]
   const out: Chip[] = []
   for (const c of sorten) for (let i = 0; i < (t.chips[c] ?? 0) && out.length < k; i++) out.push(c)
   return out

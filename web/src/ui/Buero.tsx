@@ -67,15 +67,15 @@ const MECHANIK: Record<keyof Mechanics, [string, string]> = {
   alterung: ['Alterung', 'Am Rundenende werden Verschleißkarten gezogen.'],
   bedarf: ['Bedarf und Spannung', 'Das Netz verlangt jede Runde eine bestimmte Menge Strom.'],
   kontakte: ['Regierungskontakte', 'Handkarten im Spiel. Gilt ab der nächsten Partie.'],
-  befehl: ['Anruf aus dem Ministerium', 'Nach einem Blackout wird die leerste Kammer voll geladen.'],
+  befehl: ['Anruf aus dem Ministerium', 'Früher lud das Ministerium nach einem Blackout. Die Kammer lädt der Spieler selbst.'],
   muedigkeit: ['Müdigkeit', 'Ab der vierten Runde einer Schicht gibt es weniger Handgriffe.'],
   strahlung: ['Strahlendes Wasser', 'Kammerwasser strahlt und verseucht den Fluss.'],
   schmutz: ['Schmutziges Wasser', 'Dreck aus dem Fluss wird zu Kesselstein.'],
-  abbrand: ['Abbrand', 'Eigene Karten nehmen laufenden Kammern Uran.'],
+  abbrand: ['Abbrand', 'Eigene Karten schieben in jeder Kammer ein weiteres Uran nach unten.'],
   trockenlauf: ['Dampfblaseneffekt', 'Eine trockene Kammer macht zusätzliche Wärme.'],
   nachwaerme: ['Nachzerfallswärme', 'Das letzte Uran lässt Wärme zurück.'],
   ueberdrehzahl: ['Überdrehzahl', 'Die Turbine nimmt über der sicheren Drehzahl Schaden.'],
-  xenon: ['Xenonvergiftung', 'Wer Uran herausnimmt, bremst die Kammer für ein bis zwei Runden.'],
+  xenon: ['Verbrauchtes Uran', 'Das umgedrehte Uran nach dem Schieben. Es reagiert nicht mehr.'],
   handgriffLimit: ['Begrenzte Handgriffe', 'Aus: beliebig viele Bewegungen je Runde.'],
 }
 

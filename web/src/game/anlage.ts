@@ -28,7 +28,9 @@ export function add(t: Tile, c: Chip, k: number): void {
 }
 
 export const wasser = (t: Tile): number => n(t, 'wasser') + n(t, 'schmutz') + n(t, 'strahl')
-export const dampf = (t: Tile): number => n(t, 'dampf') + n(t, 'strahldampf')
+export const frisch = (t: Tile): number => n(t, 'dampf') + n(t, 'strahldampf')
+export const abdampf = (t: Tile): number => n(t, 'abdampf') + n(t, 'strahlabdampf')
+export const dampf = (t: Tile): number => frisch(t) + abdampf(t)
 export const uranAuf = (t: Tile): number => n(t, 'uran') + n(t, 'xenon')
 
 export function plaetze(s: GameState, t: Tile): number {

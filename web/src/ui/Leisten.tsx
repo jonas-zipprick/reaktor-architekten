@@ -235,8 +235,9 @@ function gleichText(s: GameState, b: NonNullable<Spiel['blick']>): string {
     const kammern = s.tiles.filter((t) => t.kind === 'kammer')
     if (kammern.every((t) => n(t, 'uran') === 0)) return 'Nichts. In der Kammer fehlt Uran.'
     if (dampf(s.tiles.find((t) => t.kind === 'turbine')!) > 0) return b.drehzahl === s.balance.syncDrehzahl ? `Drehzahl ${b.drehzahl}, bereit fürs Netz` : `Drehzahl ${b.drehzahl}, das Netz will ${s.balance.syncDrehzahl}`
+    if (s.tiles.some((t) => t.kind === 'turbine' && ((t.chips.abdampf ?? 0) + (t.chips.strahlabdampf ?? 0)) > 0)) return 'Abdampf liegt noch auf der Turbine. Trag ihn zum Kondensator oder in den Fluss.'
     if (s.tiles.some((t) => (t.kind === 'kammer' || t.kind === 'tauscher' || t.kind === 'trommel') && dampf(t) > 0)) return 'Dampf liegt noch nicht auf der Turbine. Trag ihn selbst hin, oder am Bypass vorbei.'
-    return 'Kein Dampf auf der Turbine. In der Kammer fehlt Wasser, oder der Dampf liegt noch dort.'
+    return 'Kein frischer Dampf auf der Turbine. In der Kammer fehlt Wasser, oder der Dampf liegt noch dort.'
   }
   const v = b.spannung
   const teile = [`${b.strom} Strom`, `Bedarf ${b.bedarf}`]

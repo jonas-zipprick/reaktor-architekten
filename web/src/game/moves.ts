@@ -1,4 +1,4 @@
-import { add, alle, amNetz, cloneState, dampf, eins, feld, freiDampf, freiWasser, heil, kaputt, n, plaetze, wasser } from './anlage.ts'
+import { abdampf, add, alle, amNetz, cloneState, dampf, eins, feld, freiDampf, freiWasser, heil, kaputt, n, plaetze, uranAuf, wasser } from './anlage.ts'
 import type { Chip, Fam, GameState, Move, Result, Tile } from './types.ts'
 
 export interface Griff {
@@ -56,12 +56,12 @@ export function griffe(s: GameState, t: Tile): Griff[] {
     case 'kammer':
       push('dampf', dampf(t))
       push('waerme', n(t, 'waerme'))
-      push('uran', n(t, 'uran'))
+      push('uran', uranAuf(t))
       push('wasser', wasser(t))
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
     case 'stab':
-      push('uran', n(t, 'uran'))
+      push('uran', uranAuf(t))
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
     case 'kondensator':
@@ -78,6 +78,8 @@ export function griffe(s: GameState, t: Tile): Griff[] {
     case 'trommel':
     case 'druck':
     case 'bypass':
+    case 'entgaser':
+    case 'sicherheit':
       push('dampf', dampf(t))
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
@@ -106,7 +108,7 @@ export function griffe(s: GameState, t: Tile): Griff[] {
 /** Schaden, den der Generator nimmt, wenn der Stecker jetzt ins Netz geht. */
 export function syncSchaden(s: GameState): number {
   const dreh = n(eins(s, 'turbine'), 'dreh')
-  if (alle(s, 'automatik').some((a) => !kaputt(s, a)) && dreh >= 4) return 0
+  if (alle(s, 'automatik').some((a) => !kaputt(s, a)) && dreh >= 2) return 0
   return Math.abs(s.balance.syncDrehzahl - dreh)
 }
 
@@ -142,19 +144,20 @@ export function flussDreck(s: GameState): number {
 function uranNach(s: GameState, from: Tile, to: Tile): Pruefung {
   if (to.kind === 'kammer') {
     if (from.kind === 'kammer') return nein('Von Kammer zu Kammer führt kein Weg, nur über den Kontrollstab.')
-    const frei = s.balance.kammerUran - n(to, 'uran')
+    const frei = s.balance.kammerUran - uranAuf(to)
     if (frei <= 0) return nein(`${to.name} fasst nur ${s.balance.kammerUran} Uran.`)
+    if (from.kind === 'stab' && n(from, 'uran') <= 0) return nein('Verbrauchtes Uran geht nicht zurück in die Kammer.')
     if (from.kind === 'lager') {
-      const ladung = s.balance.volleLadung - n(to, 'uran')
+      const ladung = s.balance.volleLadung - uranAuf(to)
       if (ladung <= 0) return nein(`Der Kran füllt nur bis ${s.balance.volleLadung}. Mehr geht über den Kontrollstab.`)
       return { max: ladung, grund: '', hinweis: ladung > 1 ? `Der Kran kippt die volle Ladung: ${ladung} Uran auf einmal.` : undefined }
     }
     if (kaputt(s, from)) return nein('Der Kontrollstab klemmt. Erst einen schwarzen Chip entfernen.')
-    return { max: frei, grund: '' }
+    return { max: Math.min(frei, n(from, 'uran')), grund: '' }
   }
   if (to.kind === 'stab') {
     if (kaputt(s, to)) return nein(`${to.name} klemmt. Erst einen schwarzen Chip entfernen.`)
-    const frei = heil(s, to) - n(to, 'uran')
+    const frei = heil(s, to) - uranAuf(to)
     if (frei <= 0) return nein(`${to.name} ist voll.`)
     return { max: frei, grund: '' }
   }
@@ -171,26 +174,44 @@ function uranNach(s: GameState, from: Tile, to: Tile): Pruefung {
   return nein(from.kind === 'kammer' ? 'Uran kommt nur auf den Kontrollstab heraus.' : 'Uran gehört in eine Kammer oder auf den Kontrollstab.')
 }
 
+function strahlt(from: Tile): boolean {
+  return n(from, 'strahldampf') + n(from, 'strahlabdampf') > 0
+}
+
 function dampfNach(s: GameState, from: Tile, to: Tile): Pruefung {
+  const abdampfZuerst = from.kind === 'turbine' && abdampf(from) > 0
+  if (abdampfZuerst && to.kind !== 'kondensator' && to.kind !== 'fluss' && to.kind !== 'sicherheit') {
+    return nein('Abdampf geht nur in den Kondensator oder in den Fluss.')
+  }
+  if (to.kind === 'kondensator') {
+    if (kaputt(s, to)) return nein(`${to.name} ist kaputt.`)
+    const frei = freiWasser(s, to)
+    if (frei <= 0) return nein(`${to.name} ist voll.`)
+    return { max: frei, grund: '', hinweis: 'Im Kondensator wird der Dampf zu Wasser.' }
+  }
+  if (to.kind === 'fluss' || to.kind === 'sicherheit') {
+    if (to.kind === 'sicherheit' && kaputt(s, to)) return nein(`${to.name} ist kaputt.`)
+    const strahlend = strahlt(from) && s.mechanics.strahlung
+    return {
+      max: to.kind === 'sicherheit' ? Math.max(1, heil(s, to)) : 99,
+      grund: '',
+      hinweis: strahlend ? 'Der Dampf ist weg. Strahlender Dampf lässt 1 grünen Chip im Fluss.' : 'Der Dampf ist weg. Nimm neues Wasser aus dem Fluss.',
+      gefahr: strahlend,
+    }
+  }
   switch (to.kind) {
-    case 'kondensator':
-      return nein('In den Kondensator geht es nur über Turbine oder Bypass.')
     case 'turbine':
     case 'trommel':
     case 'bypass':
     case 'druck':
-    case 'sicherheit':
     case 'entgaser': {
       if (kaputt(s, to)) return nein(`${to.name} ist kaputt.`)
       const frei = freiDampf(s, to)
       if (frei <= 0) return nein(to.kind === 'entgaser' ? 'Ein Dampf je Runde genügt dem Entgaser.' : `${to.name} ist voll.`)
-      if (to.kind === 'sicherheit' && n(from, 'strahldampf') > 0 && s.mechanics.strahlung) {
-        return { max: frei, grund: '', hinweis: 'Der Dampf ist weg und strahlt im Fluss weiter.' }
-      }
       return { max: frei, grund: '' }
     }
     default:
-      return nein('Dampf gehört in die Turbine, die Trommel, den Bypass, den Druckbehälter, den Entgaser oder das Sicherheitsventil.')
+      return nein('Dampf gehört in die Turbine, die Trommel, den Bypass, den Druckbehälter, den Entgaser, den Kondensator oder den Fluss.')
   }
 }
 
@@ -261,6 +282,17 @@ export function pruefe(s: GameState, fam: Fam, fromId: string, toId: string): Pr
   }
 }
 
+function naechsterDampf(from: Tile, sauberZuerst: boolean): Chip | null {
+  const ordnung: Chip[] = abdampf(from) > 0
+    ? sauberZuerst
+      ? ['abdampf', 'strahlabdampf']
+      : ['strahlabdampf', 'abdampf']
+    : sauberZuerst
+      ? ['dampf', 'strahldampf']
+      : ['strahldampf', 'dampf']
+  return ordnung.find((c) => n(from, c) > 0) ?? null
+}
+
 const REIHENFOLGE: Record<'kammer' | 'fluss' | 'sauber', Chip[]> = {
   kammer: ['strahl', 'wasser', 'schmutz'],
   fluss: ['wasser', 'schmutz', 'strahl'],
@@ -304,15 +336,19 @@ export function giesse(s: GameState, from: Tile, to: Tile, k: number): { stein: 
   if (stein > 0) {
     add(to, 'schwarz', Math.min(stein, heil(s, to)))
     if (to.kind === 'tauscher') {
-      let zuviel = wasser(to) - heil(s, to)
-      while (zuviel-- > 0) add(to, n(to, 'wasser') > 0 ? 'wasser' : 'strahl', -1)
+      let zuviel = wasser(to) + dampf(to) + n(to, 'waerme') - heil(s, to)
+      while (zuviel-- > 0) {
+        if (n(to, 'waerme') > 0) add(to, 'waerme', -1)
+        else if (wasser(to) > 0) add(to, n(to, 'wasser') > 0 ? 'wasser' : n(to, 'strahl') > 0 ? 'strahl' : 'schmutz', -1)
+        else add(to, n(to, 'strahldampf') > 0 ? 'strahldampf' : 'dampf', -1)
+      }
     }
   }
   return { stein, gruen }
 }
 
 function nachwaerme(s: GameState, kammer: Tile): void {
-  if (s.mechanics.nachwaerme && n(kammer, 'uran') === 0) add(kammer, 'waerme', s.balance.nachwaerme)
+  if (s.mechanics.nachwaerme && uranAuf(kammer) === 0) add(kammer, 'waerme', s.balance.nachwaerme)
 }
 
 /** Führt den Zug direkt auf s aus. Vorher prüfen. */
@@ -335,32 +371,50 @@ export function fuehreAus(s: GameState, m: Move): string {
     case 'uran': {
       if (to.kind === 'notaus') {
         for (const k of alle(s, 'kammer')) {
-          if (n(k, 'uran') > 0) {
+          if (uranAuf(k) > 0) {
             k.chips.uran = 0
+            k.chips.xenon = 0
             nachwaerme(s, k)
           }
         }
         add(to, 'schwarz', 1)
         return 'Notabschaltung. Alle Kammern sind leer.'
       }
-      if (from.kind !== 'lager') add(from, 'uran', -m.n)
-      if (to.kind !== 'lager') add(to, 'uran', m.n)
+      for (let i = 0; i < m.n; i++) {
+        const sorte = from.kind !== 'lager' && n(from, 'xenon') > 0 && (to.kind === 'lager' || n(from, 'uran') === 0 || from.kind === 'kammer') ? 'xenon' : 'uran'
+        if (from.kind === 'lager') {
+          if (to.kind !== 'lager') add(to, 'uran', 1)
+        } else {
+          const nimm = from.kind === 'stab' && to.kind === 'kammer' ? 'uran' : sorte
+          if (n(from, nimm) <= 0) break
+          add(from, nimm, -1)
+          if (to.kind !== 'lager') add(to, nimm, 1)
+        }
+      }
       if (to.kind === 'kammer' && n(to, 'uran') > s.balance.volleLadung) {
         s.kette.push(`Runde ${s.runde}: ${spieler.name} schiebt das ${n(to, 'uran')}. Uran in ${to.name === 'Kammer' ? 'die Kammer' : to.name}.`)
       }
-      if (from.kind === 'kammer') {
-        if (s.mechanics.xenon) add(from, 'xenon', 1)
-        nachwaerme(s, from)
-      }
+      if (from.kind === 'kammer') nachwaerme(s, from)
       return `${m.n} Uran: ${from.name} → ${to.name}.`
     }
     case 'dampf': {
+      let gruen = 0
       for (let i = 0; i < m.n; i++) {
-        // Entgaser und Turbine ist es gleich, der Fluss dankt es, wenn sauberer Dampf zuerst abgeblasen wird.
-        const sorte: Chip = n(from, 'dampf') > 0 && (to.kind === 'sicherheit' || n(from, 'strahldampf') === 0) ? 'dampf' : 'strahldampf'
+        const sorte = naechsterDampf(from, to.kind === 'fluss' || to.kind === 'sicherheit')
+        if (!sorte) break
         add(from, sorte, -1)
-        add(to, sorte, 1)
+        const strahlend = sorte === 'strahldampf' || sorte === 'strahlabdampf'
+        if (to.kind === 'kondensator') add(to, strahlend && s.mechanics.strahlung ? 'strahl' : 'wasser', 1)
+        else if (to.kind === 'fluss' || to.kind === 'sicherheit') {
+          if (strahlend && s.mechanics.strahlung) {
+            add(eins(s, 'fluss'), 'gruen', 1)
+            gruen++
+          }
+        } else add(to, sorte === 'abdampf' || sorte === 'strahlabdampf' ? sorte : sorte, 1)
       }
+      if (gruen > 0) return `${m.n} Dampf in den Fluss. ${gruen} grüne${gruen === 1 ? 'r Chip bleibt' : ' Chips bleiben'} zurück.`
+      if (to.kind === 'fluss' || to.kind === 'sicherheit') return `${m.n} Dampf in den Fluss. Das Wasser ist verloren.`
+      if (to.kind === 'kondensator') return `${m.n} Dampf: ${from.name} → ${to.name}, wieder Wasser.`
       return `${m.n} Dampf: ${from.name} → ${to.name}.`
     }
     case 'waerme':

@@ -32,7 +32,7 @@ export function risiko(s: GameState, proben = 120): number {
     probe.rng = nextInt(holder, 0x7fffffff)
     if (anlageLaeuft(probe, 'leise', true).geschmolzen) treffer++
   }
-  // Nur eine Abbrandkarte kann einen Kern noch retten. Solange eine kommen kann, ist nichts sicher.
-  if (treffer === proben && !(ohneKarten && !s.verschleissStapel.includes('abbrand') && s.verschleissStapel.length >= zahl)) return 0.99
+  // Eine Abbrandkarte schiebt ein weiteres Uran. Ohne Wasser kann das die Schmelze näher bringen, nicht retten.
+  if (treffer === proben && ohneKarten) return 0.99
   return treffer / proben
 }

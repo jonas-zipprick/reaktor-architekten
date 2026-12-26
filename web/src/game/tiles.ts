@@ -14,8 +14,8 @@ export interface TileInfo {
 export const TILE_INFO: Record<TileKind, TileInfo> = {
   fluss: {
     name: 'Fluss',
-    regel: 'Gibt immer Wasser und nimmt alles, auch schwarze Chips. Was drin schwimmt, kommt mit dem nächsten Wasser zurück.',
-    schwarz: 'Je 3 Chips im Fluss kosten jede Runde 1 Rubel Strafe. Danach treibt einer davon.',
+    regel: 'Gibt immer Wasser und nimmt alles, auch Dampf und schwarze Chips. Strahlender Dampf lässt 1 grünen Chip zurück. Was drin schwimmt, kommt mit dem nächsten Wasser zurück.',
+    schwarz: 'Je 3 Chips im Fluss kosten jede Runde 1 Rubel Strafe. Die Chips bleiben, bis jemand sie herausnimmt.',
     zone: 'wasser',
   },
   lager: {
@@ -26,8 +26,8 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   kammer: {
     name: 'Kammer',
-    regel: 'Jedes Uran erzeugt am Rundenende 1 Wärme. Je 1 Wärme und 1 Wasser werden zu 1 Dampf in der Kammer. Den Dampf trägst du selbst zur Trommel.',
-    schwarz: 'Schwarze Chips nehmen der Wärme Platz weg. Passt die Wärme nicht mehr hinein, schmilzt der Kern.',
+    regel: 'Je Runde rutscht 1 frisches Uran nach unten auf 1 Wasser. Das Wasser wird strahlender Dampf, das Uran liegt umgedreht. Liegt nur noch verbrauchtes Uran, gibt die Kammer jede Runde 1 Wärme ab. Dampf und verbrauchtes Uran trägst du selbst fort.',
+    schwarz: 'Schwarze Chips nehmen der Wärme Platz weg. Ist kein Platz mehr frei und liegt noch Uran oder Wärme darin, schmilzt der Kern.',
     zone: 'kern',
   },
   trommel: {
@@ -38,13 +38,13 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   turbine: {
     name: 'Turbine',
-    regel: 'Dampf, den du herträgst, dreht sie ohne Netz um 1 hoch, am Netz wird er zu Strom. Über Drehzahl 10 nimmt sie Schaden.',
+    regel: 'Frischer Dampf dreht sie ohne Netz um 1 hoch, am Netz wird er zu Strom. Danach liegt er als Abdampf und du trägst ihn selbst zum Kondensator oder in den Fluss.',
     schwarz: 'Mehr Dampf als freie Plätze geht durch, kostet aber je 1 schwarzen Chip.',
     zone: 'strom',
   },
   generator: {
     name: 'Generator',
-    regel: 'Hier liegt der Netzstecker. Steck ihn bei Drehzahl 8 ins Netz, jede Stufe daneben kostet 1 schwarzen Chip.',
+    regel: 'Hier liegt der Netzstecker. Steck ihn bei Drehzahl 4 ins Netz, jede Stufe daneben kostet 1 schwarzen Chip.',
     schwarz: 'Liefert je Runde höchstens so viel Strom, wie Plätze frei sind.',
     zone: 'strom',
   },
@@ -56,16 +56,16 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   stab: {
     name: 'Kontrollstab',
-    regel: 'Uran liegt hier still. Von hier und nach hier lässt es sich stückweise in die Kammern schieben.',
+    regel: 'Frisches Uran liegt hier still. Verbrauchtes Uran kommt aus der Kammer hierher und geht nicht wieder hinein.',
     schwarz: 'Je schwarzer Chip passt 1 Uran weniger zurück. Ist alles schwarz, klemmen die Stäbe.',
-    ohne: 'Uran kommt nur als volle Ladung und nicht wieder heraus. Jede Kammer läuft auf Volllast.',
+    ohne: 'Uran kommt nur als volle Ladung und nicht wieder heraus. Verbrauchtes Uran bleibt in der Kammer.',
     zone: 'kern',
   },
   kondensator: {
     name: 'Kondensator',
-    regel: 'Macht aus Dampf wieder Wasser, solange Plätze frei sind.',
-    schwarz: 'Was nicht hineinpasst, ist verloren und landet im Fluss.',
-    ohne: 'Aller Dampf geht nach der Turbine verloren und landet im Fluss.',
+    regel: 'Dampf, den du herträgst, wird sofort zu Wasser, solange Plätze frei sind.',
+    schwarz: 'Je schwarzer Chip passt 1 Wasser weniger hinein.',
+    ohne: 'Ohne Kondensator bläst du den Dampf in den Fluss und nimmst neues Wasser.',
     zone: 'wasser',
   },
   becken: {
@@ -77,7 +77,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   bypass: {
     name: 'Bypass',
-    regel: 'Dampf, der hier liegt, geht am Rundenende an der Turbine vorbei in den Kondensator.',
+    regel: 'Dampf, den du hier ablegst, dreht die Turbine nicht. Danach trägst du ihn selbst zum Kondensator oder in den Fluss.',
     schwarz: 'Je schwarzer Chip passt 1 Dampf weniger durch.',
     ohne: 'Jeder Dampf muss durch die Turbine, ob es passt oder nicht.',
     zone: 'dampf',
@@ -91,21 +91,21 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   kuehlturm: {
     name: 'Kühlturm',
-    regel: 'Leg Wärme aus einer Kammer hierher. Am Rundenende ist sie weg, und niemand hat etwas davon.',
+    regel: 'Leg Wärme aus einer Kammer hierher. Sie bleibt liegen und belegt den Turm.',
     schwarz: 'Je schwarzer Chip passt 1 Wärme weniger hinein.',
     ohne: 'Wärme verlässt die Kammer nur als Dampf.',
     zone: 'kern',
   },
   sicherheit: {
     name: 'Sicherheitsventil',
-    regel: 'Dampf, den du hier hineinlegst, ist am Rundenende weg und landet im Fluss. So schaffst du Dampf fort, der nicht durch die Turbine soll.',
+    regel: 'Dampf, den du hineinlegst, ist sofort weg und landet im Fluss. Strahlender Dampf lässt 1 grünen Chip zurück.',
     schwarz: 'Je schwarzer Chip 1 Dampf weniger. Das Wasser ist verloren und landet im Fluss.',
     ohne: 'Läuft die Trommel über, reißt sie.',
     zone: 'dampf',
   },
   entgaser: {
     name: 'Entgaser',
-    regel: 'Opfere 1 Dampf: Am Rundenende wird 1 Verschleißkarte weniger gezogen. Der Dampf wird zu Wasser.',
+    regel: 'Leg 1 Dampf hinein: Am Rundenende wird 1 Verschleißkarte weniger gezogen. Der Dampf bleibt liegen, bis du ihn fortträgst.',
     schwarz: 'Fällt aus, wenn beide Plätze schwarz sind.',
     ohne: 'Der Rost arbeitet jede Runde voll.',
     zone: 'dampf',
@@ -133,16 +133,16 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   bremse: {
     name: 'Turbinenbremse',
-    regel: 'Nimmt bis zu 3 Drehzahl von der Turbine, solange sie nicht am Netz hängt.',
+    regel: 'Nimmt bis zu 3 Drehzahl von der Turbine, solange sie nicht am Netz hängt. Die Drehzahl bleibt liegen.',
     schwarz: 'Je schwarzer Chip bremst sie 1 weniger.',
     ohne: 'Ohne Dampf läuft die Turbine nur um 2 je Runde aus.',
     zone: 'strom',
   },
   automatik: {
     name: 'Synchronautomatik',
-    regel: 'Der Netzstecker passt ab Drehzahl 4 immer, ohne Schaden.',
+    regel: 'Der Netzstecker passt ab Drehzahl 2 immer, ohne Schaden.',
     schwarz: 'Fällt aus, wenn beide Plätze schwarz sind.',
-    ohne: 'Wer nicht genau 8 trifft, beschädigt den Generator.',
+    ohne: 'Wer nicht genau 4 trifft, beschädigt den Generator.',
     zone: 'strom',
   },
   notaus: {
@@ -154,9 +154,9 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   tauscher: {
     name: 'Wärmetauscher',
-    regel: 'Liegt hier Wasser, nimmt er am Rundenende Wärme aus den Kammern und macht daraus Dampf, der nicht strahlt. Den Dampf trägst du selbst zur Trommel. Übrige Wärme darfst du auch selbst hierher legen.',
-    schwarz: 'Fällt er aus, kocht das saubere Wasser wieder in der Kammer und strahlt.',
-    ohne: 'Alles Wasser im Kreislauf strahlt.',
+    regel: 'Trag Wärme und Wasser selbst hierher. Am Rundenende werden sie zu sauberem Dampf, der liegen bleibt. Diesen Dampf trägst du selbst zur Trommel.',
+    schwarz: 'Fällt er aus, bleibt nur der strahlende Dampf aus der Kammer.',
+    ohne: 'Der Dampf aus der Kammer strahlt.',
     zone: 'wasser',
   },
 }

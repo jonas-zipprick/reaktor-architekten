@@ -7,7 +7,7 @@ import { anlageLaeuft, mischeVerschleiss, zieheBedarf } from './round.ts'
 import { EXTRAS, TILE_INFO } from './tiles.ts'
 import type { Balance, CardId, GameState, Mechanics, Player, Result, Step, Tile, TileKind } from './types.ts'
 
-export const VERSION = 5
+export const VERSION = 6
 
 export type Szenario = 'lehre' | 'zufall'
 

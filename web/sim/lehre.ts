@@ -27,7 +27,7 @@ for (let i = 0; i < partien; i++) {
     }
     if (t?.von && t.nach) {
       const von = feld(s, t.von)
-      const fam = von && griffe(s, von).map((g) => g.fam).find((f: Fam) => pruefe(s, f, t.von as string, t.nach as string).max > 0 && (f !== 'schwarz' || t.nach === 'fluss-1') && (t.nach !== 'fluss-1' || f === 'schwarz'))
+      const fam = von && griffe(s, von).map((g) => g.fam).find((f: Fam) => pruefe(s, f, t.von as string, t.nach as string).max > 0)
       const max = von && fam ? Math.min(griffe(s, von).find((g) => g.fam === fam)!.max, pruefe(s, fam, t.von, t.nach).max) : 0
       const r = fam ? ziehe(s, { fam, from: t.von, to: t.nach, n: Math.min(max, t.n ?? max) }) : { ok: false as const, grund: 'kein Griff' }
       if (r.ok) {

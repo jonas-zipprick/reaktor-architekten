@@ -39,7 +39,7 @@ function block(anzahl: number, klein: boolean): { x: number; y: number; r: numbe
 }
 
 const FAM: Record<Chip, Fam | null> = {
-  wasser: 'wasser', schmutz: 'wasser', strahl: 'wasser', dampf: 'dampf', strahldampf: 'dampf', uran: 'uran', xenon: null,
+  wasser: 'wasser', schmutz: 'wasser', strahl: 'wasser', dampf: 'dampf', strahldampf: 'dampf', abdampf: 'dampf', strahlabdampf: 'dampf', uran: 'uran', xenon: 'uran',
   waerme: 'waerme', schwarz: 'schwarz', gruen: null, dreh: 'dreh', stecker: 'stecker',
 }
 
@@ -70,7 +70,7 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
       ]
     }
     case 'stab':
-      return fuelle(block(p, klein), mal(t, 'uran'), schwarz, 'uran')
+      return fuelle(block(p, klein), [...mal(t, 'uran'), ...mal(t, 'xenon')], schwarz, 'uran')
     case 'kondensator':
     case 'becken':
       return fuelle(block(p, klein), wasserChips(t), schwarz, 'wasser')
@@ -81,14 +81,14 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
     case 'druck':
     case 'sicherheit':
     case 'entgaser':
-      return fuelle(block(p, klein), [...mal(t, 'dampf'), ...mal(t, 'strahldampf')], schwarz, 'dampf')
+      return fuelle(block(p, klein), [...mal(t, 'dampf'), ...mal(t, 'strahldampf'), ...mal(t, 'abdampf'), ...mal(t, 'strahlabdampf')], schwarz, 'dampf')
     case 'kuehlturm':
       return fuelle(block(p, klein), mal(t, 'waerme'), schwarz, 'waerme')
     case 'filter':
     case 'endlager':
       return fuelle(block(p, klein), mal(t, 'schwarz'), 0, 'maschine')
     case 'turbine':
-      return fuelle(reihe(p, 62, 132, 10.5), [...mal(t, 'dampf'), ...mal(t, 'strahldampf')], schwarz, 'dampf')
+      return fuelle(reihe(p, 62, 132, 10.5), [...mal(t, 'dampf'), ...mal(t, 'strahldampf'), ...mal(t, 'abdampf'), ...mal(t, 'strahlabdampf')], schwarz, 'dampf')
     case 'generator': {
       const oben = Math.ceil(p / 2)
       const orte = [...reihe(oben, 41, 170, 11), ...reihe(p - oben, 65, 116, 11)]

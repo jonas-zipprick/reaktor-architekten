@@ -37,9 +37,10 @@ export function Blatt({ titel, onZu, children, breit }: { titel: string; onZu: (
 }
 
 const LEGENDE: { chip: Chip | 'strom'; name: string; text: string }[] = [
-  { chip: 'wasser', name: 'Wasser', text: 'Kühlt und wird dabei zu Dampf.' },
+  { chip: 'wasser', name: 'Wasser', text: 'Ein Uran rutscht darauf und macht daraus Dampf.' },
   { chip: 'waerme', name: 'Wärme', text: 'Muss aus der Kammer, sonst schmilzt sie.' },
-  { chip: 'uran', name: 'Uran', text: 'Macht in der Kammer jede Runde 1 Wärme.' },
+  { chip: 'uran', name: 'Uran', text: 'Rutscht in der Kammer einmal nach unten und ist dann verbraucht.' },
+  { chip: 'xenon', name: 'Verbrauchtes Uran', text: 'Liegt umgedreht. Solange kein frisches Uran mehr da ist, gibt es jede Runde 1 Wärme ab.' },
   { chip: 'schwarz', name: 'Verschleiß', text: 'Nimmt auf jedem Feld einen Platz weg.' },
   { chip: 'dampf', name: 'Dampf', text: 'Wasser mit Wärme. Dreht die Turbine.' },
   { chip: 'strahl', name: 'Strahlendes Wasser', text: 'War in der Kammer. Im Fluss kostet es Strafe.' },
@@ -61,26 +62,25 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Du hast 6 je Runde. Ab der vierten Runde einer Schicht wird es weniger, aber nie unter 5. Übergeben darfst du nach der ersten Runde.
         </p>
         <p>
-          <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. Eine ganz schwarze Kammer läuft weiter, verträgt aber keine Restwärme mehr. Passt die Wärme nicht auf die freien Plätze, schmilzt der Kern.
+          <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. Eine Kammer ohne freien Wärmeplatz schmilzt, wenn noch Uran, verbrauchtes Uran oder Wärme darin liegt.
         </p>
         <p>
-          <b>Anfahren.</b> Ohne Netz dreht jeder Dampf die Turbine um 1 hoch. Mit 4 Uran steht sie auf 4, dann auf 8. Bei 8 trägst du den Stecker vom Generator ins Netz, ab da ist jeder Dampf 1 Strom und 1 Rubel.
+          <b>Anfahren.</b> Ohne Netz dreht jeder frische Dampf die Turbine um 1 hoch. Du kannst Dampf sammeln und mehrere auf einmal legen. Bei 4 trägst du den Stecker vom Generator ins Netz, ab da ist jeder Dampf 1 Strom und 1 Rubel.
         </p>
       </section>
       <h3>Das passiert am Rundenende</h3>
       <ol className="ablauf">
         <li>
-          <b>Verschleiß.</b> Karten ziehen, das genannte Feld bekommt einen schwarzen Chip. Ist der Stapel durch, wird neu gemischt und ab dann mehr gezogen.
+          <b>Verschleiß.</b> Karten ziehen, das genannte Feld bekommt einen schwarzen Chip. Abbrand schiebt in jeder Kammer ein weiteres Uran nach unten. Ist der Stapel durch, wird neu gemischt und ab dann mehr gezogen.
         </li>
         <li>
-          <b>Dampf.</b> Dampf auf der Turbine wird am Netz zu Strom, sonst zu Drehzahl, und geht in den Kondensator. Dampf in Kammer, Wärmetauscher und Trommel bleibt liegen, bis du ihn trägst.
+          <b>Turbine.</b> Frischer Dampf, den du hingelegt hast, wird am Netz zu Strom, sonst zu Drehzahl, und bleibt als Abdampf liegen. Den trägst du selbst zum Kondensator oder in den Fluss.
         </li>
         <li>
-          <b>Kern.</b> Jedes Uran macht 1 Wärme, eine trockene Kammer 1 mehr. Der Wärmetauscher nimmt Wärme, wenn Wasser darauf liegt, und lässt den Dampf dort. Sonst werden Wärme und Wasser in der Kammer zu Dampf. Übrige Wärme bleibt.
+          <b>Kern.</b> In jeder Kammer rutscht 1 Uran nach unten. Ein Wasser wird zu Dampf, das Uran ist verbraucht. Ohne Wasser bleibt Wärme. Liegt nur noch verbrauchtes Uran, gibt die Kammer jede Runde 1 Wärme ab. Wärme und Wasser, die du auf den Wärmetauscher gelegt hast, werden dort zu sauberem Dampf.
         </li>
         <li>
-          <b>Netz.</b> Strom minus Bedarf verschiebt die Spannung. Über +5 fliegt das Werk aus dem Netz und der Generator nimmt 2 schwarze Chips. Unter −5 ist Blackout: 5 Rubel Strafe, und das Ministerium lässt eine
-          Kammer voll laden. Genau 0 bringt 2 Rubel extra.
+          <b>Netz.</b> Strom minus Bedarf verschiebt die Spannung. Über +5 fliegt das Werk aus dem Netz und der Generator nimmt 2 schwarze Chips. Unter −5 ist Blackout: 5 Rubel Strafe. Die Kammer lädst du selbst. Genau 0 bringt 2 Rubel extra.
         </li>
       </ol>
       <h3>Schicht übergeben</h3>

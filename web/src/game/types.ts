@@ -29,6 +29,8 @@ export type Chip =
   | 'strahl'
   | 'dampf'
   | 'strahldampf'
+  | 'abdampf'
+  | 'strahlabdampf'
   | 'uran'
   | 'xenon'
   | 'waerme'
