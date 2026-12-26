@@ -91,6 +91,7 @@ export function neuePartie(start: Start): GameState {
     handgriffe: balance.handgriffe,
     angefasst: false,
     karteGespielt: false,
+    werkstattBenutzt: false,
     schichtkasse: 0,
     spannung: 0,
     warAmNetz: false,
@@ -176,6 +177,7 @@ function neueRunde(s: GameState): void {
   s.runde += 1
   s.angefasst = false
   s.karteGespielt = false
+  s.werkstattBenutzt = false
   s.handgriffe = handgriffeFuer(s, s.rundenInSchicht)
 }
 
@@ -208,6 +210,7 @@ function neueSchicht(s: GameState): void {
   s.ueberstunden = false
   s.angefasst = false
   s.karteGespielt = false
+  s.werkstattBenutzt = false
   s.handgriffe = handgriffeFuer(s, 0)
 }
 

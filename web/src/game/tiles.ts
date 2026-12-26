@@ -126,7 +126,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   werkstatt: {
     name: 'Werkstatt',
-    regel: 'Mit ihr entfernt ein Handgriff bis zu 3 schwarze Chips statt nur einem.',
+    regel: 'Einmal je Runde kostet Reparieren keinen Handgriff. Und du schaffst bis zu 3 schwarze Chips auf einmal.',
     schwarz: 'Je schwarzer Chip repariert sie 1 weniger.',
     ohne: 'Repariert wird mit bloßer Hand, 1 schwarzer Chip je Handgriff.',
     zone: 'hof',

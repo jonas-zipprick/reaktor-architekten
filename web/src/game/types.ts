@@ -133,7 +133,7 @@ export interface Mechanics {
   alterung: boolean
   bedarf: boolean
   kontakte: boolean
-  /** Nach einem Blackout lädt das Ministerium alle Kammern voll. */
+  /** Nach einem Blackout lädt das Ministerium die leerste Kammer voll. */
   befehl: boolean
   muedigkeit: boolean
   strahlung: boolean
@@ -201,6 +201,8 @@ export interface GameState {
   /** true, sobald in dieser Runde etwas bewegt oder gespielt wurde. */
   angefasst: boolean
   karteGespielt: boolean
+  /** Die Werkstatt hat ihre Gratisreparatur dieser Runde verbraucht. */
+  werkstattBenutzt: boolean
   schichtkasse: number
   spannung: number
   warAmNetz: boolean

@@ -88,7 +88,7 @@ export function plane(s: GameState, art: BotArt, breite = 3): Move[] {
   let best: Ast = { s, wert: bewerte(s, g), weg: [] }
   let strahl: Ast[] = [best]
   const kandidaten: Ast[] = [best]
-  while (true) {
+  while (strahl[0].weg.length < 9) {
     const neu: Ast[] = []
     for (const ast of strahl) {
       for (const m of legalMoves(ast.s)) {
@@ -100,7 +100,6 @@ export function plane(s: GameState, art: BotArt, breite = 3): Move[] {
     neu.sort((a, b) => b.wert - a.wert)
     strahl = neu.slice(0, breite)
     kandidaten.push(...strahl)
-    if (strahl[0].s.handgriffe <= 0 || strahl[0].weg.length >= 8) break
   }
   kandidaten.sort((a, b) => b.wert - a.wert)
   let hoch = -Infinity

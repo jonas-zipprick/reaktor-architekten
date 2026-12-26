@@ -197,7 +197,7 @@ describe('Ende', () => {
     expect(risiko(s)).toBeCloseTo(0.25)
   })
 
-  it('lädt nach einem Blackout alle Kammern voll', () => {
+  it('lädt nach einem Blackout die Kammer voll', () => {
     const s = werk(['stab', 'kondensator'])
     s.warAmNetz = true
     s.spannung = -5
@@ -319,7 +319,7 @@ describe('Robustheit', () => {
         } else s = rundeBeenden(s, true).state
         for (const t of s.tiles) {
           for (const [chip, v] of Object.entries(t.chips)) expect(Number.isInteger(v) && (v as number) >= 0, `${t.id} ${chip}`).toBe(true)
-          if (t.kind === 'kondensator' || t.kind === 'becken' || t.kind === 'tauscher') expect(wasser(t) + n(t, 'schwarz')).toBeLessThanOrEqual(6)
+          if (t.kind === 'kondensator' || t.kind === 'becken' || t.kind === 'tauscher') expect(wasser(t) + n(t, 'schwarz')).toBeLessThanOrEqual(t.kind === 'tauscher' ? 4 : 6)
         }
       }
     }

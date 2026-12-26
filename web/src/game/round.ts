@@ -377,16 +377,14 @@ function netzPhase(l: Lauf): void {
       merke(l, `Blackout Nummer ${s.stats.blackout}.`)
       if (max > 0 && s.stats.blackout >= max) l.stillgelegt = true
       else if (s.mechanics.befehl) {
-        let geladen = 0
-        for (const k of alle(s, 'kammer')) {
-          const fehlt = s.balance.volleLadung - n(k, 'uran')
-          if (fehlt <= 0) continue
+        const k = alle(s, 'kammer').reduce((a, b) => (n(b, 'uran') < n(a, 'uran') ? b : a))
+        const fehlt = s.balance.volleLadung - n(k, 'uran')
+        if (fehlt > 0) {
           add(k, 'uran', fehlt)
           fliesse(l, eins(s, 'lager').id, k.id, 'uran', fehlt)
           l.treffer.add(k.id)
-          geladen += fehlt
+          sag(l, `Das Ministerium ruft an: ${k.name} wird voll geladen. Sofort.`, 'schlimm')
         }
-        if (geladen > 0) sag(l, 'Das Ministerium ruft an: Alle Kammern werden voll geladen. Sofort.', 'schlimm')
       }
     } else {
       sag(l, `Bedarf ${l.bedarf}, geliefert ${l.strom}. Spannung ${s.spannung > 0 ? '+' : ''}${s.spannung}.`, Math.abs(s.spannung) >= g - 1 ? 'warn' : 'info')

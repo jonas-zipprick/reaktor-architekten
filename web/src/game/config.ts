@@ -49,7 +49,7 @@ export const DEFAULT_BALANCE: Balance = {
   stillstandKarten: 1,
   zwischenfallKarten: 1,
   bedarfKarten: [1, 2, 2, 3, 3, 3, 4, 4],
-  bedarfProKammer: 2,
+  bedarfProKammer: 1,
   bedarfZuwachs: 1,
   bedarfMaxZuwachs: 0,
   flussStart: 2,

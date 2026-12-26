@@ -26,6 +26,19 @@ export function werkstattKraft(s: GameState): number {
   return kraft
 }
 
+/** Mit einer heilen Werkstatt kostet die erste Reparatur der Runde keinen Handgriff. */
+export function gratisReparatur(s: GameState): boolean {
+  return !s.werkstattBenutzt && alle(s, 'werkstatt').some((w) => !kaputt(s, w))
+}
+
+/** Kostet dieser Zug einen Handgriff? */
+export function kostet(s: GameState, fam: Fam, from: Tile): boolean {
+  if (!s.mechanics.handgriffLimit) return false
+  return !(fam === 'schwarz' && istMaschine(from) && gratisReparatur(s))
+}
+
+const istMaschine = (t: Tile): boolean => t.kind !== 'fluss' && t.kind !== 'filter' && t.kind !== 'endlager'
+
 export function griffe(s: GameState, t: Tile): Griff[] {
   const hand = s.balance.handgroesse
   const out: Griff[] = []
@@ -277,7 +290,13 @@ export function giesse(s: GameState, from: Tile, to: Tile, k: number): { stein: 
       add(to, 'wasser', 1)
     } else add(to, sorte, 1)
   }
-  if (stein > 0) add(to, 'schwarz', Math.min(stein, heil(s, to)))
+  if (stein > 0) {
+    add(to, 'schwarz', Math.min(stein, heil(s, to)))
+    if (to.kind === 'tauscher') {
+      let zuviel = wasser(to) - heil(s, to)
+      while (zuviel-- > 0) add(to, n(to, 'wasser') > 0 ? 'wasser' : 'strahl', -1)
+    }
+  }
   return { stein, gruen }
 }
 
@@ -291,7 +310,8 @@ export function fuehreAus(s: GameState, m: Move): string {
   const to = feld(s, m.to) as Tile
   const spieler = s.players[s.aktiv]
   s.angefasst = true
-  if (s.mechanics.handgriffLimit) s.handgriffe -= 1
+  if (kostet(s, m.fam, from)) s.handgriffe -= 1
+  else if (m.fam === 'schwarz' && istMaschine(from)) s.werkstattBenutzt = true
   s.stats.nutzung[to.kind] = (s.stats.nutzung[to.kind] ?? 0) + 1
   if (from.kind !== to.kind) s.stats.nutzung[from.kind] = (s.stats.nutzung[from.kind] ?? 0) + 1
   switch (m.fam) {
@@ -401,7 +421,8 @@ export function begrenze(s: GameState, m: Move): number {
 
 export function ziehe(s: GameState, m: Move): Result & { text?: string } {
   if (s.phase !== 'spiel') return { ok: false, grund: 'Hier wird gerade nicht gearbeitet.' }
-  if (s.mechanics.handgriffLimit && s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Beende die Runde.' }
+  const quelle = feld(s, m.from)
+  if (quelle && s.handgriffe <= 0 && kostet(s, m.fam, quelle)) return { ok: false, grund: 'Keine Handgriffe mehr. Beende die Runde.' }
   const p = pruefe(s, m.fam, m.from, m.to)
   if (p.max <= 0) return { ok: false, grund: p.grund }
   const k = begrenze(s, m)
@@ -414,9 +435,10 @@ export function ziehe(s: GameState, m: Move): Result & { text?: string } {
 /** Alle sinnvoll verschiedenen Züge. Für Bots und Tests. */
 export function legalMoves(s: GameState): Move[] {
   const out: Move[] = []
-  if (s.mechanics.handgriffLimit && s.handgriffe <= 0) return out
+  const leer = s.mechanics.handgriffLimit && s.handgriffe <= 0
   for (const from of s.tiles) {
     for (const g of griffe(s, from)) {
+      if (leer && kostet(s, g.fam, from)) continue
       for (const to of s.tiles) {
         if (to === from) continue
         const p = pruefe(s, g.fam, from.id, to.id)
