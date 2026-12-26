@@ -108,13 +108,14 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
 
   const wasserSoll = n(kammer, 'waerme') > 0 || verbraucht > 0 ? 2 : 1
   if ((uran > 0 || verbraucht > 0 || n(kammer, 'waerme') > 0) && blau < wasserSoll && s.handgriffe > 0 && quelle) {
-    return { text: n(kammer, 'waerme') > 0 ? 'In der Kammer liegt noch Wärme. Trag Wasser nach, sonst bleibt sie liegen.' : verbraucht > 0 && uran === 0 ? 'Das verbrauchte Uran gibt noch Wärme ab. Trag Wasser hinein, bis es fort ist.' : 'In der Kammer fehlt Wasser. Ohne Wasser rutscht das Uran trotzdem und lässt Wärme zurück. Trag Wasser hinein.', von: quelle.id, nach: kammer.id, n: Math.min(wasserSoll - blau, pruefe(s, 'wasser', quelle.id, kammer.id).max) }
+    const woher = quelle.kind === 'fluss' ? 'Im Kondensator ist kein Wasser mehr. Nimm es aus dem Fluss. Was dort schwimmt, kommt mit.' : quelle.kind === 'kondensator' ? 'Nimm das Wasser aus dem Kondensator.' : 'Trag Wasser nach.'
+    return { text: n(kammer, 'waerme') > 0 ? `In der Kammer liegt noch Wärme. ${woher} Sonst bleibt die Wärme liegen.` : verbraucht > 0 && uran === 0 ? `Das verbrauchte Uran gibt noch Wärme ab. ${woher}` : `In der Kammer fehlt Wasser. Ohne Wasser rutscht das Uran trotzdem und lässt Wärme zurück. ${woher}`, von: quelle.id, nach: kammer.id, n: Math.min(wasserSoll - blau, pruefe(s, 'wasser', quelle.id, kammer.id).max) }
   }
 
 
   if (!amNetz(s)) {
     if (s.runde === 1) {
-      if (blau < 1) return { text: 'Erst Wasser: Tippe auf das Wasser, dann auf die Kammer. Ein Wasser reicht für eine Runde.', von: quelle?.id, nach: kammer.id, n: 1 }
+      if (blau < 1) return { text: quelle?.kind === 'kondensator' ? 'Im Kondensator liegt sauberes Wasser. Nimm 1 und trag es in die Kammer. Ein Wasser reicht für eine Runde.' : 'Erst Wasser: Tippe auf das Wasser, dann auf die Kammer. Ein Wasser reicht für eine Runde.', von: quelle?.id, nach: kammer.id, n: 1 }
       if (uran === 0) return { text: 'Jetzt Uran vom Kontrollstab in die Kammer. Ein Stück genügt, jede Runde rutscht eines nach unten.', von: 'stab-1', nach: kammer.id, n: 1 }
       return { text: 'Mehr brauchst du nicht zu tun. Beende die Runde. Danach trägst du den Dampf selbst weiter.', knopf: 'runde' }
     }
@@ -130,7 +131,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
     return { text: 'Jeder Dampf auf der Turbine ist jetzt 1 Strom und 1 Rubel. Der Abdampf bleibt liegen, bis du ihn fortträgst. Danach Wasser nachfüllen.', knopf: 'runde' }
   }
   if (s.handgriffe > 0 && gefahr >= 0.05 && blau === 0 && quelle) {
-    return { text: `Schmelzgefahr ${Math.round(gefahr * 100)} %. Ohne Wasser bleibt Wärme liegen. Trag Wasser in die Kammer.`, von: quelle.id, nach: kammer.id, n: 1 }
+    return { text: `Schmelzgefahr ${Math.round(gefahr * 100)} %. Ohne Wasser bleibt Wärme liegen. ${quelle.kind === 'fluss' ? 'Im Kondensator ist kein Wasser mehr. Nimm es aus dem Fluss.' : 'Trag Wasser aus dem Kondensator in die Kammer.'}`, von: quelle.id, nach: kammer.id, n: 1 }
   }
   const kond = feld(s, 'kondensator-1')
   if (kond && n(kond, 'schwarz') > 0 && s.handgriffe > 0 && pruefe(s, 'schwarz', kond.id, 'fluss-1').max > 0 && wasser(kond) + n(kond, 'schwarz') >= s.balance.plaetze.kondensator) {
@@ -146,7 +147,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   if (s.handgriffe > 0 && uran === 0 && stab && n(stab, 'uran') > 0 && pruefe(s, 'uran', stab.id, kammer.id).max > 0) {
     return { text: 'Die Kammer hat kein frisches Uran. Leg 1 vom Kontrollstab hinein und denk an das Wasser.', von: stab.id, nach: kammer.id, n: 1 }
   }
-  return { text: 'Trag Abdampf zum Kondensator, Wasser aus Fluss oder Kondensator in die Kammer und Dampf auf die Turbine. Was die Runde nicht schafft, bleibt liegen.', knopf: 'runde' }
+  return { text: 'Trag Abdampf zum Kondensator, Wasser aus dem Kondensator in die Kammer und Dampf auf die Turbine. Was die Runde nicht schafft, bleibt liegen.', knopf: 'runde' }
 }
 
 function stabId(s: GameState): string {

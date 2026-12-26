@@ -8,6 +8,7 @@ import { leitung, nachbarn, weg } from './leitungen.ts'
 import { ChipSvg } from './Chip.tsx'
 import { Feld, FeldDefs } from './Feld.tsx'
 import { besteLage, type Lage } from './layout.ts'
+import { feldUnter } from './treffer.ts'
 import type { Spiel } from './useSpiel.ts'
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
   zeige: GameState
   onInfo: (tileId: string) => void
   /** Felder, auf die die Einführung zeigt. */
-  zeigt: { von?: string; nach?: string; n?: number }
+  zeigt: { von?: string; nach?: string; n?: number; fam?: Fam }
   vorschauAn: boolean
 }
 
@@ -53,7 +54,6 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
   const [ref, g] = useGroesse()
   const lage: Lage = useMemo(() => besteLage(zeige.tiles, g.b, g.h), [zeige.tiles, g.b, g.h])
   const klein = lage.w < 150
-  const k = lage.w / 200
   const [ueber, setUeber] = useState<string | null>(null)
   const [maus, setMaus] = useState(false)
   /** Chip unter der Maus, solange noch nichts aufgenommen ist. */
@@ -68,20 +68,11 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
     (clientX: number, clientY: number): { t: Tile; x: number; y: number } | null => {
       const r = ref.current?.getBoundingClientRect()
       if (!r || lage.w === 0) return null
-      const px = clientX - r.left
-      const py = clientY - r.top
-      let best: { t: Tile; x: number; y: number; d: number } | null = null
-      lage.punkte.forEach((p, i) => {
-        const t = zeige.tiles[i]
-        if (!t) return
-        const x = (px - p.x) / k
-        const y = (py - p.y) / k
-        const d = Math.hypot(x, y)
-        if (d < 114 && Math.abs(x) <= 100 && (!best || d < best.d)) best = { t, x, y, d }
-      })
-      return best
+      const treffer = feldUnter(zeige.tiles, lage, clientX - r.left, clientY - r.top)
+      const t = treffer ? zeige.tiles[treffer.index] : undefined
+      return treffer && t ? { t, x: treffer.x, y: treffer.y } : null
     },
-    [ref, lage, zeige.tiles, k],
+    [ref, lage, zeige.tiles],
   )
 
   const famBei = useCallback(
@@ -89,16 +80,17 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
       if (!s) return null
       const echt = feld(s, t.id)
       if (!echt) return null
-      return naechsteFam(aufbau(s, echt, klein), x, y, griffe(s, echt).map((q) => q.fam), t.kind === 'turbine', t.kind === 'fluss')
+      const vorgabe = zeigt.von === t.id ? (zeigt.fam ?? null) : null
+      return naechsteFam(aufbau(s, echt, klein), x, y, griffe(s, echt).map((q) => q.fam), t.kind === 'turbine', t.kind === 'fluss', vorgabe)
     },
-    [s, klein],
+    [s, klein, zeigt.von, zeigt.fam],
   )
 
   const bewegeGeist = (x: number, y: number) => {
     if (geist.current) geist.current.style.transform = `translate(${x}px, ${y}px)`
   }
 
-  const wunsch = (id: string, fam: Fam) => (fam === 'uran' && zeigt.von === id ? zeigt.n : undefined)
+  const wunsch = (id: string, fam: Fam) => (zeigt.von === id && zeigt.n && (!zeigt.fam || zeigt.fam === fam) ? zeigt.n : undefined)
 
   const tippe = (t: Tile, fam: Fam | null) => {
     if (karte !== null) {
@@ -337,7 +329,7 @@ function zieleVon(s: GameState, from: string, fam: Fam): string[] {
   return s.tiles.filter((t) => t.id !== from && pruefe(s, fam, from, t.id).max > 0).map((t) => t.id)
 }
 
-function famZwischen(s: GameState, von: string, nach: string): Fam | null {
+export function famZwischen(s: GameState, von: string, nach: string): Fam | null {
   const t = feld(s, von)
   if (!t) return null
   for (const g of griffe(s, t)) if (pruefe(s, g.fam, von, nach).max > 0) return g.fam

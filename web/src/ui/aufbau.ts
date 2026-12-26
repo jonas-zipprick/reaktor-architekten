@@ -112,12 +112,23 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
   }
 }
 
-/** Welche Chipsorte liegt am nächsten an diesem Punkt? Nur Sorten, die man aufnehmen kann. */
-export function naechsteFam(plaetzeListe: Platz[], x: number, y: number, erlaubt: Fam[], dreh: boolean, fluss = false): Fam | null {
+/**
+ * Der Chip unter dem Tipp. Liegt der Punkt auf einem Chip, gilt genau dieser.
+ * Ohne klare Wahl gilt die Vorgabe, sonst der nächste Chip, den man nehmen darf.
+ */
+export function naechsteFam(plaetzeListe: Platz[], x: number, y: number, erlaubt: Fam[], dreh: boolean, fluss = false, vorgabe: Fam | null = null): Fam | null {
+  let klar: Platz | null = null
+  let klarD = Infinity
   for (const p of plaetzeListe) {
-    // Ein Chip, den man nicht nehmen darf, bleibt liegen. Der Tipp nimmt dann auch keinen Nachbarn.
-    if (p.chip && p.fam && !erlaubt.includes(p.fam) && Math.hypot(p.x - x, p.y - y) <= p.r + 2) return null
+    if (!p.chip) continue
+    const d = Math.hypot(p.x - x, p.y - y)
+    if (d <= p.r + 1 && d < klarD) {
+      klar = p
+      klarD = d
+    }
   }
+  if (klar) return klar.fam && erlaubt.includes(klar.fam) ? klar.fam : null
+  if (vorgabe && erlaubt.includes(vorgabe)) return vorgabe
   let best: { fam: Fam; d: number } | null = null
   for (const p of plaetzeListe) {
     if (!p.fam || !erlaubt.includes(p.fam)) continue

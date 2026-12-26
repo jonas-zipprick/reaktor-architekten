@@ -9,8 +9,10 @@ import type { Fam, GameState, TileKind } from './types.ts'
 import { vorschau } from './vorschau.ts'
 import { tipp } from '../ui/einfuehrung.ts'
 import { anlagenWege } from './wege.ts'
+import { aufbau, naechsteFam } from '../ui/aufbau.ts'
 import { besteLage, legeFelder } from '../ui/layout.ts'
 import { leitung, luftZurLeitung, nachbarn, weg } from '../ui/leitungen.ts'
+import { feldPunkt, feldUnter } from '../ui/treffer.ts'
 
 const ohneRost = { ...DEFAULT_MECHANICS, alterung: false, kontakte: false }
 
@@ -545,5 +547,66 @@ describe('Robustheit', () => {
       }
       expect(amNetz(s), `lehre${i}`).toBe(true)
     }
+  })
+
+  it('nennt im ersten Wasserzug den Kondensator und noch nicht den Fluss', () => {
+    const s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'wasser' })
+    const t = tipp(s)
+    expect(t?.von).toBe('kondensator-1')
+    expect(t?.n).toBe(1)
+    expect(t?.text).toContain('Kondensator')
+    expect(t?.text).not.toContain('Fluss')
+  })
+})
+
+describe('Tippen', () => {
+  it('nimmt den Chip, auf den man tippt, und sonst den Hinweis', () => {
+    const s = werk(['stab', 'kondensator', 'tauscher', 'trommel', 'becken', 'kuehlturm', 'bremse'])
+    const faelle: [string, Record<string, number>][] = [
+      ['kammer-1', { uran: 1, strahldampf: 1, wasser: 1, waerme: 1, schwarz: 1 }],
+      ['stab-1', { uran: 1, schwarz: 1 }],
+      ['kondensator-1', { wasser: 1, schwarz: 1 }],
+      ['becken-1', { wasser: 1, schwarz: 1 }],
+      ['tauscher-1', { wasser: 1, dampf: 1, waerme: 1, schwarz: 1 }],
+      ['trommel-1', { dampf: 1, schwarz: 1 }],
+      ['turbine-1', { dampf: 1, dreh: 2, schwarz: 1 }],
+      ['generator-1', { stecker: 1, schwarz: 1 }],
+      ['kuehlturm-1', { waerme: 1, schwarz: 1 }],
+      ['bremse-1', { dreh: 1, schwarz: 1 }],
+      ['fluss-1', { schwarz: 2 }],
+    ]
+    for (const [id, chips] of faelle) {
+      const t = auf(s, id)
+      t.chips = { ...chips }
+      const plaetze = aufbau(s, t, false)
+      const erlaubt = griffe(s, t).map((g) => g.fam)
+      for (const p of plaetze) {
+        if (!p.chip || !p.fam) continue
+        const fam = naechsteFam(plaetze, p.x, p.y, erlaubt, t.kind === 'turbine', t.kind === 'fluss')
+        if (erlaubt.includes(p.fam)) expect(fam, `${id} ${p.chip}`).toBe(p.fam)
+        else expect(fam, `${id} ${p.chip}`).toBeNull()
+      }
+    }
+    const kammer = auf(s, 'kammer-1')
+    kammer.chips = { uran: 1, strahldampf: 1 }
+    const plaetze = aufbau(s, kammer, false)
+    const erlaubt = griffe(s, kammer).map((g) => g.fam)
+    expect(naechsteFam(plaetze, 0, -70, erlaubt, false, false, 'dampf')).toBe('dampf')
+    expect(naechsteFam(plaetze, 0, -70, erlaubt, false, false)).toBe('uran')
+  })
+
+  it('trifft das sichtbare Sechseck, auch wenn die Flussfläche darüberliegt', () => {
+    const s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'klick' })
+    const lage = besteLage(s.tiles, 1366, 640)
+    const kammer = s.tiles.findIndex((t) => t.id === 'kammer-1')
+    const fluss = s.tiles.findIndex((t) => t.id === 'fluss-1')
+    const mitte = feldPunkt(lage, kammer, lage.punkte[kammer].x, lage.punkte[kammer].y)!
+    expect(feldUnter(s.tiles, lage, lage.punkte[kammer].x, lage.punkte[kammer].y)?.index).toBe(kammer)
+    // Ein Punkt knapp unter dem oberen Kammerrand, dort wo das Flussrechteck noch liegt.
+    const oben = { x: lage.punkte[kammer].x, y: lage.punkte[kammer].y - lage.w * 0.42 }
+    const treffer = feldUnter(s.tiles, lage, oben.x, oben.y)
+    expect(treffer?.index).toBe(kammer)
+    expect(feldUnter(s.tiles, lage, lage.punkte[fluss].x, lage.punkte[fluss].y)?.index).toBe(fluss)
+    expect(mitte.x).toBeCloseTo(0, 0)
   })
 })

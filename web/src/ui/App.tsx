@@ -3,7 +3,7 @@ import { meldeLage, standText, zurueckAnDenTisch } from '../aktualitaet.ts'
 import type { Szenario } from '../game/ablauf.ts'
 import { ladeEinstellungen, ladePartie, raeumeAltesAuf, sichereEinstellungen, type Einstellungen } from '../game/storage.ts'
 import { Blatt, Ende, FeldBlatt, Lieferschein, Regelheft, Schichtbuch, Uebergabe } from './Blaetter.tsx'
-import { Brett } from './Brett.tsx'
+import { Brett, famZwischen } from './Brett.tsx'
 import { Buero } from './Buero.tsx'
 import { tipp as naechsterTipp } from './einfuehrung.ts'
 import { Fuss, Kopf } from './Leisten.tsx'
@@ -180,7 +180,7 @@ export function App() {
   return (
     <div className={`tisch ${gefahr >= 0.34 && !film ? 'alarm' : ''} ${film?.steps[film.i]?.titel === 'Kernschmelze' ? 'schmilzt' : ''}`}>
       <Kopf s={kopfstand} onMenue={() => setOffen('menue')} />
-      <Brett spiel={spiel} zeige={zeige} onInfo={(id) => setOffen({ feld: id })} zeigt={{ von: tipp?.von, nach: tipp?.nach, n: tipp?.n }} vorschauAn={vorschauAn || zeigt} />
+      <Brett spiel={spiel} zeige={zeige} onInfo={(id) => setOffen({ feld: id })} zeigt={{ von: tipp?.von, nach: tipp?.nach, n: tipp?.n, fam: tipp?.von && tipp.nach && s ? famZwischen(s, tipp.von, tipp.nach) ?? undefined : undefined }} vorschauAn={vorschauAn || zeigt} />
       <Fuss spiel={spiel} tipp={tipp} vorschauAn={vorschauAn} onVorschau={setVorschauAn} onZeig={setZeigt} onLog={() => setOffen('log')} />
       {s.phase === 'uebergabe' && !film && <Uebergabe s={s} onAntritt={spiel.antritt} />}
       {blaetter}
