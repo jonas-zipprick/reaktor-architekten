@@ -95,6 +95,7 @@ const CHIPS_FUER: Partial<Record<TileKind, Chip[]>> = {
 }
 
 function Zahl({ wert, onWert, label }: { wert: number; onWert: (n: number) => void; label: string }) {
+  const [entwurf, setEntwurf] = useState<string | null>(null)
   return (
     <span className="zahl">
       <button onClick={() => onWert(wert - 1)} aria-label={`${label} verringern`}>
@@ -102,12 +103,13 @@ function Zahl({ wert, onWert, label }: { wert: number; onWert: (n: number) => vo
       </button>
       <input
         type="number"
-        value={wert}
+        value={entwurf ?? wert}
         aria-label={label}
         onChange={(e) => {
-          const n = Number(e.target.value)
-          if (Number.isFinite(n)) onWert(Math.round(n))
+          setEntwurf(e.target.value)
+          if (e.target.value.trim() !== '' && Number.isFinite(Number(e.target.value))) onWert(Math.round(Number(e.target.value)))
         }}
+        onBlur={() => setEntwurf(null)}
       />
       <button onClick={() => onWert(wert + 1)} aria-label={`${label} erhöhen`}>
         +
@@ -147,7 +149,10 @@ export function Buero({ spiel, einst, setEinst, onZu, onSeed }: {
     <Blatt titel="Konstruktionsbüro" onZu={onZu} breit>
       <div className="reiter" role="tablist">
         {REITER.map(([id, name]) => (
-          <button key={id} role="tab" aria-selected={reiter === id} className={reiter === id ? 'an' : ''} onClick={() => setReiter(id)}>
+          <button key={id} role="tab" aria-selected={reiter === id} className={reiter === id ? 'an' : ''} onClick={() => {
+              setReiter(id)
+              setNotiz('')
+            }}>
             {name}
           </button>
         ))}
@@ -482,8 +487,8 @@ function abweichungen(b: Balance, m: Mechanics): string[] {
     if (k === 'plaetze' || k === 'vorrat') {
       const jetzt = b[k] as Record<string, number>
       const werk = DEFAULT_BALANCE[k] as Record<string, number>
-      for (const x of Object.keys(werk)) if (jetzt[x] !== werk[x]) out.push(`${k}.${x}: ${jetzt[x]} statt ${werk[x]}`)
-    } else out.push(`${WERTE[k] ?? k}: ${a} statt ${d}`)
+      for (const x of Object.keys(werk)) if (jetzt[x] !== werk[x]) out.push(`${k === 'plaetze' ? 'Plätze' : 'Vorrat'} ${TILE_INFO[x as TileKind].name}: ${jetzt[x]} statt ${werk[x]}`)
+    } else out.push(`${WERTE[k] ?? (k === 'bedarfKarten' ? 'Bedarfskarten' : 'Verschleißkarten je Durchlauf')}: ${a} statt ${d}`)
   }
   for (const k of Object.keys(DEFAULT_MECHANICS) as (keyof Mechanics)[]) if (m[k] !== DEFAULT_MECHANICS[k]) out.push(`${MECHANIK[k][0]}: ${m[k] ? 'an' : 'aus'}`)
   return out

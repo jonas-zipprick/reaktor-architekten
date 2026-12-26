@@ -78,7 +78,8 @@ function Handgriffe({ s }: { s: GameState }) {
 }
 
 /** Lange Amtswörter brechen auf der schmalen Karte an der richtigen Fuge um. */
-const mitFugen = (name: string) => name.replace(/(Wasser|Unbedenklichkeits|Festbe|Strom)(ministerium|bescheinigung|leuchtung|ausfall)/, '$1\u00ad$2')
+const FUGEN = ['Wasser|ministerium', 'Unbedenk|lichkeits|bescheinigung', 'Festbe|leuchtung', 'Strom|ausfall']
+const mitFugen = (name: string) => FUGEN.reduce((t, f) => t.replace(f.replaceAll('|', ''), f.replaceAll('|', '\u00ad')), name)
 
 const WORT: Record<Fam, [string, string]> = {
   wasser: ['Wasser', 'Wasser'],
@@ -153,11 +154,15 @@ export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: 
         <Faecher chips={handChips(t, hand.fam, hand.n)} groesse={30} />
         <span className="satz">
           <b>
-            {hand.n} {WORT[hand.fam][hand.n === 1 ? 0 : 1]}
+            {t.kind === 'lager' ? 'Uran' : `${hand.n} ${WORT[hand.fam][hand.n === 1 ? 0 : 1]}`}
           </b>{' '}
-          in der Hand. {spiel.ziele.size > 0 ? 'Tippe auf ein leuchtendes Feld.' : keinZiel(s, hand.fam, hand.from)}
+          {spiel.ziele.size === 0
+            ? `in der Hand. ${keinZiel(s, hand.fam, hand.from)}`
+            : t.kind === 'lager'
+              ? kranText(s, hand.n)
+              : 'in der Hand. Tippe auf ein leuchtendes Feld.'}
         </span>
-        {hand.max > 1 && (
+        {hand.max > 1 && (t.kind !== 'lager' || s.tiles.some((x) => x.kind === 'stab')) && (
           <span className="menge">
             <button onClick={() => spiel.menge(-1)} disabled={hand.n <= 1} aria-label="Einen weniger">
               −
@@ -205,6 +210,12 @@ export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: 
       )}
     </div>
   )
+}
+
+/** Der Kran kippt in die Kammer immer die volle Ladung, auf den Kontrollstab dagegen so viel, wie man will. */
+function kranText(s: GameState, k: number): string {
+  const kammer = `${s.balance.volleLadung} in die Kammer`
+  return s.tiles.some((t) => t.kind === 'stab') ? `am Kran: ${kammer} oder ${k} auf den Kontrollstab.` : `am Kran: ${kammer}.`
 }
 
 function keinZiel(s: GameState, fam: Fam, from: string): string {
@@ -264,6 +275,8 @@ function KarteGross({ spiel, index }: { spiel: Spiel; index: number }) {
 export function Handkarten({ spiel }: { spiel: Spiel }) {
   const { s, karte, film } = spiel
   if (!s || !s.mechanics.kontakte) return null
+  // Während der Übergabe liegen die Karten verdeckt, sonst sieht sie der Vorgänger.
+  if (s.phase === 'uebergabe') return <div className="handkarten" />
   const hand = s.players[s.aktiv].hand
   return (
     <div className="handkarten" aria-label="Regierungskontakte">
@@ -289,7 +302,15 @@ export function Handkarten({ spiel }: { spiel: Spiel }) {
   )
 }
 
-export function Fuss({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: Spiel; tipp: Tipp | null; vorschauAn: boolean; onVorschau: (an: boolean) => void; onLog: () => void }) {
+export function Fuss({ spiel, tipp, vorschauAn, onVorschau, onZeig, onLog }: {
+  spiel: Spiel
+  tipp: Tipp | null
+  vorschauAn: boolean
+  onVorschau: (an: boolean) => void
+  /** Vorschau nur, solange die Maus auf „Runde beenden“ liegt. */
+  onZeig: (an: boolean) => void
+  onLog: () => void
+}) {
   const s = spiel.s as GameState
   const muss = mussUebergeben(s)
   const darf = darfUebergeben(s)
@@ -318,8 +339,8 @@ export function Fuss({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: Sp
           className={`knopf rund ${muss ? 'matt' : ''} ${(tipp?.knopf === 'runde' || leer) && !film ? 'zeigt' : ''}`}
           disabled={film}
           onClick={spiel.beendeRunde}
-          onMouseEnter={() => onVorschau(true)}
-          onMouseLeave={() => onVorschau(false)}
+          onMouseEnter={() => onZeig(true)}
+          onMouseLeave={() => onZeig(false)}
         >
           Runde beenden
         </button>

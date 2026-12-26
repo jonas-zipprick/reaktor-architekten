@@ -21,7 +21,7 @@ export function Blatt({ titel, onZu, children, breit }: { titel: string; onZu: (
         if (e.target === e.currentTarget) onZu()
       }}
     >
-      <div ref={ref} tabIndex={-1} className={`blatt ${breit ? 'breit' : ''}`} role="dialog" aria-label={titel}>
+      <div ref={ref} tabIndex={-1} className={`blatt ${breit ? 'breit' : ''}`} role="dialog" aria-modal="true" aria-label={titel}>
         <div className="blatt-kopf">
           <h2>{titel}</h2>
           <button className="zu" onClick={onZu} aria-label="Schließen">
@@ -216,7 +216,7 @@ export function Uebergabe({ s, onAntritt }: { s: GameState; onAntritt: () => voi
   const r = Math.round(risiko(s) * 100)
   return (
     <div className="schleier dicht">
-      <div className="blatt protokoll" role="dialog" aria-label="Übergabe">
+      <div className="blatt protokoll" role="dialog" aria-modal="true" aria-label="Übergabe">
         <p className="amtlich">Übergabeprotokoll Nr. {s.schicht - 1}</p>
         <h2>{neu.name} übernimmt</h2>
         {alt && (

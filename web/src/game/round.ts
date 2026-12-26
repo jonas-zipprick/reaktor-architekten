@@ -213,7 +213,7 @@ function dampfPhase(l: Lauf): void {
   for (const v of alle(s, 'sicherheit')) blaseAb(l, v)
   for (const k of alle(s, 'kuehlturm')) k.chips.waerme = 0
   for (const b of alle(s, 'bremse')) b.chips.dreh = 0
-  if (l.verlust > 0) sag(l, `Kein Platz im Kondensator: ${l.verlust} Dampf verloren.`, 'warn')
+  if (l.verlust > 0) sag(l, alle(s, 'kondensator').length > 0 ? `Kein Platz im Kondensator: ${l.verlust} Dampf verloren.` : `Kein Kondensator geliefert: ${l.verlust} Dampf verloren.`, 'warn')
   schritt(l, 'Dampf')
 }
 

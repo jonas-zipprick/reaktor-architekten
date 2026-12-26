@@ -53,6 +53,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   const [runden, setRunden] = useState<GameState[]>([])
   const [rekord, setRekord] = useState(false)
   const nr = useRef(0)
+  const gewarnt = useRef<GameState | null>(null)
 
   const setze = useCallback((next: GameState | null) => {
     setS(next)
@@ -239,6 +240,14 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     const darf = darfUebergeben(s)
     if (!darf.ok) {
       melde(darf.grund, true)
+      TON.nein()
+      return
+    }
+    // Solo beendet eine Schmelze bei Wassili die Partie. Das soll niemandem aus Versehen passieren.
+    const gefahr = s.solo && !mussUebergeben(s) ? risiko(s) : 0
+    if (gefahr >= 0.15 && gewarnt.current !== s) {
+      gewarnt.current = s
+      melde(`Wassili fasst nichts an, und die Schmelzgefahr liegt bei ${Math.round(gefahr * 100)} %. Noch einmal drücken, dann ist es sein Problem.`, true)
       TON.nein()
       return
     }

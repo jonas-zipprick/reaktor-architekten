@@ -343,12 +343,11 @@ p {
   z-index: 3;
 }
 
-.feld:has(.schild),
-.feld:has(.blase) {
+.feld:has(.schild) {
   z-index: 4;
 }
 
-.feld:has(.blase) {
+.brett .feld:has(.blase) {
   z-index: 8;
 }
 
@@ -780,6 +779,7 @@ p {
 .mitte {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
   align-content: end;
   gap: 6px;
   min-width: 0;
@@ -826,8 +826,13 @@ p {
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
-  height: 96px;
+  min-height: 96px;
   cursor: pointer;
+}
+
+.ansage.film ul {
+  font-size: 15.5px;
+  line-height: 1.3;
 }
 
 .film-kopf {
@@ -860,10 +865,13 @@ p {
 }
 
 .ansage ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  align-content: start;
+  gap: 0 18px;
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow: auto;
 }
 
 li.schlimm {

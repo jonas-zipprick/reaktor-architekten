@@ -35,6 +35,7 @@ export function App() {
   const [amTisch, setAmTisch] = useState(false)
   const [offen, setOffen] = useState<Offen>(null)
   const [vorschauAn, setVorschauAn] = useState(false)
+  const [zeigt, setZeigt] = useState(false)
   const { s, zeige, film, gefahr } = spiel
 
   const beginne = (szenario: Szenario, spieler: string[], seed: string) => {
@@ -176,8 +177,8 @@ export function App() {
   return (
     <div className={`tisch ${gefahr >= 0.34 && !film ? 'alarm' : ''} ${film?.steps[film.i]?.titel === 'Kernschmelze' ? 'schmilzt' : ''}`}>
       <Kopf s={kopfstand} onMenue={() => setOffen('menue')} />
-      <Brett spiel={spiel} zeige={zeige} onInfo={(id) => setOffen({ feld: id })} zeigt={{ von: tipp?.von, nach: tipp?.nach, n: tipp?.n }} vorschauAn={vorschauAn} />
-      <Fuss spiel={spiel} tipp={tipp} vorschauAn={vorschauAn} onVorschau={setVorschauAn} onLog={() => setOffen('log')} />
+      <Brett spiel={spiel} zeige={zeige} onInfo={(id) => setOffen({ feld: id })} zeigt={{ von: tipp?.von, nach: tipp?.nach, n: tipp?.n }} vorschauAn={vorschauAn || zeigt} />
+      <Fuss spiel={spiel} tipp={tipp} vorschauAn={vorschauAn} onVorschau={setVorschauAn} onZeig={setZeigt} onLog={() => setOffen('log')} />
       {s.phase === 'uebergabe' && !film && <Uebergabe s={s} onAntritt={spiel.antritt} />}
       {blaetter}
     </div>

@@ -34,8 +34,12 @@ function zentrierte(n: number): Reihen[] {
 function versetzte(n: number): Reihen[] {
   const out: Reihen[] = []
   for (let k = 2; k <= 8; k++) {
-    const laengen: number[] = []
-    for (let rest = n; rest > 0; rest -= k) laengen.push(Math.min(k, rest))
+    const zeilen = Math.ceil(n / k)
+    const luecken = zeilen * k - n
+    const laengen = Array.from({ length: zeilen }, () => k)
+    // Lücken auf die erste und die letzte Reihe verteilen, damit nichts einseitig hängt.
+    laengen[zeilen - 1] -= zeilen > 1 ? Math.ceil(luecken / 2) : luecken
+    if (zeilen > 1) laengen[0] -= Math.floor(luecken / 2)
     out.push({ laengen, versetzt: true })
   }
   return out
@@ -68,8 +72,11 @@ export function besteLage(n: number, breite: number, hoehe: number, maxW = 236):
   const laengste = Math.max(...r.laengen)
   const punkte: { x: number; y: number }[] = []
   r.laengen.forEach((k, zeile) => {
+    const halb = r.laengen.length > 1 ? 0.5 : 0
+    const versatz = (zeile % 2) * 0.5
+    const einzug = Math.max(0, Math.min(laengste - k, Math.round((laengste + halb - k) / 2 - versatz)))
     const start = r.versetzt
-      ? (breite - (laengste + (r.laengen.length > 1 ? 0.5 : 0)) * w) / 2 + w / 2 + (zeile % 2) * (w / 2)
+      ? (breite - (laengste + halb) * w) / 2 + (0.5 + versatz + einzug) * w
       : breite / 2 - ((k - 1) * w) / 2
     for (let i = 0; i < k; i++) punkte.push({ x: start + i * w, y: oben + zeile * 1.5 * radius })
   })
