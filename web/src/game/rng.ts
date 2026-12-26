@@ -1,36 +1,27 @@
-export function hashSeed(seed: string): number {
+export function hashSeed(text: string): number {
   let h = 2166136261
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i)
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
     h = Math.imul(h, 16777619)
   }
   return h >>> 0
 }
 
-export function nextUint(state: number): { state: number; value: number } {
-  let t = (state + 0x6d2b79f5) >>> 0
+/** Zustand liegt im Spielstand. So liefert Rückgängig und erneutes Ausführen dasselbe Ergebnis. */
+export function nextInt(holder: { rng: number }, max: number): number {
+  holder.rng = (holder.rng + 0x6d2b79f5) >>> 0
+  let t = holder.rng
   t = Math.imul(t ^ (t >>> 15), t | 1)
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
   const value = ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  return { state: t >>> 0, value }
+  return Math.floor(value * Math.max(1, max))
 }
 
-export function randInt(state: number, maxExclusive: number): { state: number; value: number } {
-  if (maxExclusive <= 0) return { state, value: 0 }
-  const step = nextUint(state)
-  return { state: step.state, value: Math.floor(step.value * maxExclusive) }
-}
-
-export function shuffle<T>(items: T[], state: number): { items: T[]; state: number } {
-  const copy = items.slice()
-  let s = state
-  for (let i = copy.length - 1; i > 0; i--) {
-    const roll = randInt(s, i + 1)
-    s = roll.state
-    const j = roll.value
-    const tmp = copy[i]
-    copy[i] = copy[j]
-    copy[j] = tmp
+export function shuffled<T>(holder: { rng: number }, items: readonly T[]): T[] {
+  const out = items.slice()
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = nextInt(holder, i + 1)
+    ;[out[i], out[j]] = [out[j], out[i]]
   }
-  return { items: copy, state: s }
+  return out
 }

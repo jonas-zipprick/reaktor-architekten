@@ -1,83 +1,135 @@
-import { CARD_INFO, KIND_LABEL } from './config'
-import { scenarioById } from './setup'
-import type { GameState } from './types'
+import { neuePartie, type Szenario } from './ablauf.ts'
+import { botZug, type BotArt } from './bots.ts'
+import type { Balance, CardId, GameState, Mechanics, TileKind } from './types.ts'
 
-export function playtestReport(state: GameState): string {
-  const scenario = scenarioById(state.scenarioId)
-  const minutes = Math.max(1, Math.round((Date.now() - state.stats.startedAt) / 60000))
-  const mechanicNames: Record<string, string> = {
-    aging: 'Alterung',
-    contamination: 'Verunreinigungen',
-    fuel: 'Brennstoffverbrauch',
-    manualSync: 'Manuelle Netzsynchronisation',
-    cards: 'Regierungskontakte',
-    overspeed: 'Turbinenüberdrehzahl',
-    localDamage: 'Lokale Maschinenschäden',
-    randomPlant: 'Zufällige Kraftwerkskonfiguration',
-    apLimit: 'Aktionspunktelimit',
-    neighbors: 'Nachbarschaftsregeln',
-    demand: 'Netzspannung und Energiebedarf',
-    radiation: 'Radioaktive Kontamination',
+export interface PartieErgebnis {
+  seed: string
+  arten: BotArt[]
+  runden: number
+  abgebrochen: boolean
+  angefahren: number
+  rubel: number[]
+  ursache: string
+  wassili: boolean
+  taeter: number
+  felder: Partial<Record<TileKind, number>>
+  ende: GameState
+}
+
+export function spielePartie(opt: {
+  seed: string
+  szenario: Szenario
+  arten: BotArt[]
+  balance?: Balance
+  mechanics?: Mechanics
+  felder?: TileKind[]
+  maxRunden?: number
+}): PartieErgebnis {
+  let s = neuePartie({
+    seed: opt.seed,
+    szenario: opt.szenario,
+    spieler: opt.arten.map((a, i) => `${a} ${i + 1}`),
+    balance: opt.balance,
+    mechanics: opt.mechanics,
+    felder: opt.felder,
+  })
+  const max = opt.maxRunden ?? 120
+  let schutz = 0
+  while (s.phase !== 'ende' && s.runde <= max && schutz++ < max * 3) {
+    s = botZug(s, opt.arten[s.aktiv])
+    if (s.log.length > 30) s.log = s.log.slice(-30)
   }
-  const lines: string[] = []
-  lines.push('Playtest-Bericht – Reaktor-Architekten')
-  lines.push(`Szenario: ${scenario.name}`)
-  lines.push(`Seed: ${state.seed}`)
-  lines.push(`Betriebsrunden: ${state.stats.rounds}`)
-  lines.push(`Schichten: ${state.stats.shifts}`)
-  lines.push(`Dauer: etwa ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'}`)
-  lines.push(`Störfälle: ${state.stats.incidents}`)
-  lines.push(`Reparaturen: ${state.stats.repairs}`)
-  lines.push(`Entstandene Verschleißchips: ${state.stats.wearCreated}`)
-  lines.push(`Gesamter Energiebedarf: ${state.stats.demandTotal}`)
-  lines.push(`Netzeinspeisung: ${state.stats.feedTotal}`)
-  const rounds = Math.max(1, state.stats.rounds)
-  lines.push(`Durchschnittliche Netzabweichung: ${(state.stats.deviationSum / rounds).toFixed(1).replace('.', ',')}`)
-  lines.push(`Stärkste Überversorgung: ${state.stats.maxOver}`)
-  lines.push(`Stärkste Unterversorgung: ${state.stats.maxUnder}`)
-  lines.push(`Netzzusammenbrüche: ${state.stats.collapses}`)
-  for (const item of state.stats.collapseBlame) lines.push(`- ${item}`)
-  lines.push(`Radioaktiv belastetes Wasser gesehen: ${state.stats.radioactiveWaterSeen}`)
-  lines.push(`Kontaminierte Maschinen: ${state.stats.contaminatedMachines}`)
-  lines.push(`Umweltstrafen: ${state.stats.envFines} (${state.stats.envFineTotal} Rubel)`)
-  lines.push(`Dekontaminationen: ${state.stats.deconUses}`)
-  lines.push(`Fluss radioaktiv: ${state.river.hot + state.river.hotDirty}`)
-  for (const [shift, hot] of Object.entries(state.stats.envByShift)) lines.push(`- Schicht ${shift}: ${hot} belastete Flusssteine`)
-  lines.push('')
-  lines.push('Spieler')
-  for (const player of state.players) {
-    lines.push(
-      `- ${player.name}: ${player.money} Rubel, Einkommen ${player.income}, Energie ${player.energyProduced}, Reparaturen ${player.repairs}`,
-    )
+  const felder: Partial<Record<TileKind, number>> = {}
+  for (const t of s.tiles) felder[t.kind] = (felder[t.kind] ?? 0) + 1
+  return {
+    seed: opt.seed,
+    arten: opt.arten,
+    runden: s.runde,
+    abgebrochen: s.phase !== 'ende',
+    angefahren: s.stats.anfahrRunde,
+    rubel: s.players.map((p, i) => p.rubel + (s.phase !== 'ende' && i === s.aktiv ? s.schichtkasse : 0)),
+    ursache: ursache(s),
+    wassili: Boolean(s.ende?.wassili),
+    taeter: s.aktiv,
+    felder,
+    ende: s,
   }
-  lines.push('')
-  lines.push('Komponentennutzung')
-  const uses = Object.entries(state.stats.componentUses).sort((a, b) => b[1] - a[1])
-  if (uses.length === 0) lines.push('- noch keine')
-  for (const [kind, count] of uses) {
-    lines.push(`- ${KIND_LABEL[kind as keyof typeof KIND_LABEL] ?? kind}: ${count}`)
+}
+
+/** Grobe Einordnung, woran die Kammer gestorben ist. */
+export function ursache(s: GameState): string {
+  if (!s.ende || s.ende.art === 'freiwillig') return 'lebt noch'
+  if (s.ende.art === 'blackout') return 'dritter Blackout'
+  const k = s.tiles.find((t) => t.id === s.ende?.kammerId)
+  if (!k) return 'unbekannt'
+  const p = s.balance.plaetze
+  const schwarz = (kind: keyof typeof p) => s.tiles.filter((t) => t.kind === kind)
+  const alleKaputt = (kind: keyof typeof p) => schwarz(kind).length > 0 && schwarz(kind).every((t) => (t.chips.schwarz ?? 0) >= p[kind])
+  if (alleKaputt('trommel')) return 'Dampftrommel zerstört'
+  if ((k.chips.schwarz ?? 0) >= 4) return 'Kammer verschlissen'
+  if (alleKaputt('pumpe')) return 'Pumpen ausgefallen'
+  if (alleKaputt('kondensator')) return 'Kondensator ausgefallen'
+  return 'trocken gelaufen'
+}
+
+export function schnitt(xs: number[]): number {
+  return xs.length === 0 ? 0 : xs.reduce((a, b) => a + b, 0) / xs.length
+}
+
+export function quantil(xs: number[], q: number): number {
+  if (xs.length === 0) return 0
+  const sort = xs.slice().sort((a, b) => a - b)
+  return sort[Math.min(sort.length - 1, Math.floor(q * sort.length))]
+}
+
+export interface Zusammenfassung {
+  partien: number
+  rundenMedian: number
+  runden10: number
+  runden90: number
+  ueberleben: number
+  nichtAngefahren: number
+  anfahrMedian: number
+  rubelMedian: number
+  rubelSchnitt: number
+  wassili: number
+  schichtlaenge: number
+  blackout: number
+  ueberspannung: number
+  strom: number
+  reparaturen: number
+  ursachen: Record<string, number>
+  karten: Partial<Record<CardId, number>>
+}
+
+export function fasseZusammen(ps: PartieErgebnis[]): Zusammenfassung {
+  const ursachen: Record<string, number> = {}
+  const karten: Partial<Record<CardId, number>> = {}
+  for (const p of ps) {
+    ursachen[p.ursache] = (ursachen[p.ursache] ?? 0) + 1
+    for (const [k, v] of Object.entries(p.ende.stats.karten)) karten[k as CardId] = (karten[k as CardId] ?? 0) + (v ?? 0)
   }
-  lines.push('')
-  lines.push('Regierungskontakte')
-  const cards = Object.entries(state.stats.cardsUsed)
-  if (cards.length === 0) lines.push('- keine')
-  for (const [card, count] of cards) {
-    const name = CARD_INFO[card as keyof typeof CARD_INFO]?.name ?? card
-    lines.push(`- ${name}: ${count}`)
+  const runden = ps.map((p) => p.runden)
+  const rubel = ps.flatMap((p) => p.rubel)
+  const an = ps.filter((p) => p.angefahren > 0).map((p) => p.angefahren)
+  const buch = ps.flatMap((p) => p.ende.stats.schichtBuch.map((b) => b.runden))
+  return {
+    partien: ps.length,
+    rundenMedian: quantil(runden, 0.5),
+    runden10: quantil(runden, 0.1),
+    runden90: quantil(runden, 0.9),
+    ueberleben: ps.filter((p) => p.abgebrochen).length / Math.max(1, ps.length),
+    nichtAngefahren: ps.filter((p) => p.angefahren === 0).length / Math.max(1, ps.length),
+    anfahrMedian: quantil(an, 0.5),
+    rubelMedian: quantil(rubel, 0.5),
+    rubelSchnitt: schnitt(rubel),
+    wassili: ps.filter((p) => p.wassili).length / Math.max(1, ps.length),
+    schichtlaenge: schnitt(buch),
+    blackout: schnitt(ps.map((p) => p.ende.stats.blackout)),
+    ueberspannung: schnitt(ps.map((p) => p.ende.stats.ueberspannung)),
+    strom: schnitt(ps.map((p) => p.ende.stats.strom)),
+    reparaturen: schnitt(ps.map((p) => p.ende.stats.reparaturen)),
+    ursachen,
+    karten,
   }
-  lines.push('')
-  lines.push(`Ursache der Kernschmelze: ${state.stats.meltdownCause ?? 'keine'}`)
-  if (state.stats.eventChain.length > 0) {
-    lines.push('Ereigniskette:')
-    for (const item of state.stats.eventChain) lines.push(`- ${item}`)
-  }
-  lines.push('')
-  lines.push('Mechaniken')
-  for (const [key, value] of Object.entries(state.mechanics)) {
-    lines.push(`- ${mechanicNames[key] ?? key}: ${value ? 'an' : 'aus'}`)
-  }
-  lines.push('')
-  lines.push('Letzte Protokollzeilen')
-  for (const entry of state.log.slice(-12)) lines.push(`- ${entry.text}`)
-  return lines.join('\n')
 }

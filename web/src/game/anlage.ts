@@ -1,0 +1,100 @@
+import { TILE_INFO, istSlot } from './tiles.ts'
+import type { Chip, GameState, Tile, TileKind } from './types.ts'
+
+export function cloneState(s: GameState): GameState {
+  return {
+    ...s,
+    tiles: s.tiles.map((t) => ({ ...t, chips: { ...t.chips } })),
+    players: s.players.map((p) => ({ ...p, hand: p.hand.slice() })),
+    bedarf: s.bedarf.slice(),
+    bedarfStapel: s.bedarfStapel.slice(),
+    verschleissStapel: s.verschleissStapel.slice(),
+    kartenStapel: s.kartenStapel.slice(),
+    log: s.log.slice(),
+    kette: s.kette.slice(),
+    stats: {
+      ...s.stats,
+      nutzung: { ...s.stats.nutzung },
+      karten: { ...s.stats.karten },
+      schichtBuch: s.stats.schichtBuch.slice(),
+    },
+  }
+}
+
+export const n = (t: Tile, c: Chip): number => t.chips[c] ?? 0
+
+export function add(t: Tile, c: Chip, k: number): void {
+  t.chips[c] = Math.max(0, (t.chips[c] ?? 0) + k)
+}
+
+export const wasser = (t: Tile): number => n(t, 'wasser') + n(t, 'schmutz') + n(t, 'strahl')
+export const dampf = (t: Tile): number => n(t, 'dampf') + n(t, 'strahldampf')
+export const uranAuf = (t: Tile): number => n(t, 'uran') + n(t, 'xenon')
+
+export function plaetze(s: GameState, t: Tile): number {
+  return istSlot(t.kind) ? Math.max(0, s.balance.plaetze[t.kind]) : 0
+}
+
+/** Plätze, die nicht schwarz belegt sind. */
+export function heil(s: GameState, t: Tile): number {
+  return Math.max(0, plaetze(s, t) - n(t, 'schwarz'))
+}
+
+export function kaputt(s: GameState, t: Tile): boolean {
+  return istSlot(t.kind) && heil(s, t) <= 0
+}
+
+export function freiWasser(s: GameState, t: Tile): number {
+  if (t.kind === 'fluss') return 99
+  if (t.kind === 'kammer') return Math.max(0, s.balance.kammerWasser - wasser(t))
+  if (t.kind === 'kondensator' || t.kind === 'becken' || t.kind === 'tauscher') return Math.max(0, heil(s, t) - wasser(t))
+  return 0
+}
+
+export function freiDampf(s: GameState, t: Tile): number {
+  if (t.kind === 'entgaser') return kaputt(s, t) ? 0 : Math.max(0, 1 - dampf(t))
+  return Math.max(0, heil(s, t) - dampf(t))
+}
+
+export const alle = (s: GameState, kind: TileKind): Tile[] => s.tiles.filter((t) => t.kind === kind)
+
+export function eins(s: GameState, kind: TileKind): Tile {
+  const t = s.tiles.find((x) => x.kind === kind)
+  if (!t) throw new Error(`Feld fehlt: ${kind}`)
+  return t
+}
+
+export const feld = (s: GameState, id: string): Tile | undefined => s.tiles.find((t) => t.id === id)
+
+export const amNetz = (s: GameState): boolean => n(eins(s, 'netz'), 'stecker') > 0
+
+export function bedarfJetzt(s: GameState, i = 0): number {
+  const roh = s.bedarf[i] ?? 0
+  const kammern = alle(s, 'kammer').length
+  const basis = roh + Math.max(0, kammern - 1) * s.balance.bedarfProKammer + Math.min(s.balance.bedarfMaxZuwachs, s.bedarfStufe * s.balance.bedarfZuwachs)
+  return Math.max(0, i === 0 ? basis + s.bedarfKorrektur : basis)
+}
+
+export function handgriffeFuer(s: GameState, rundenInSchicht: number): number {
+  const b = s.balance
+  if (!s.mechanics.muedigkeit) return b.handgriffe
+  const muede = Math.max(0, rundenInSchicht - b.frischeRunden + 1)
+  return Math.max(b.minHandgriffe, b.handgriffe - muede)
+}
+
+export function karteZahl(s: GameState): number {
+  if (!s.mechanics.alterung) return 0
+  const reihe = s.balance.verschleissJeStufe
+  return Math.max(0, reihe[Math.min(reihe.length, s.verschleissStufe) - 1] ?? 1)
+}
+
+/** „Kammer 1“, „Kammer 2“ nur, wenn es mehrere gibt. */
+export function benennen(tiles: Tile[]): void {
+  const zahl: Partial<Record<TileKind, number>> = {}
+  for (const t of tiles) zahl[t.kind] = (zahl[t.kind] ?? 0) + 1
+  const lauf: Partial<Record<TileKind, number>> = {}
+  for (const t of tiles) {
+    lauf[t.kind] = (lauf[t.kind] ?? 0) + 1
+    t.name = (zahl[t.kind] ?? 0) > 1 ? `${TILE_INFO[t.kind].name} ${lauf[t.kind]}` : TILE_INFO[t.kind].name
+  }
+}

@@ -1,0 +1,436 @@
+import { add, alle, amNetz, cloneState, dampf, eins, feld, freiDampf, freiWasser, heil, kaputt, n, plaetze, wasser } from './anlage.ts'
+import type { Chip, Fam, GameState, Move, Result, Tile } from './types.ts'
+
+export interface Griff {
+  fam: Fam
+  /** Wie viele dort liegen (Fluss und Lager: unerschöpflich, hier 99). */
+  da: number
+  /** Wie viele ein Handgriff höchstens mitnimmt. */
+  max: number
+}
+
+export interface Pruefung {
+  max: number
+  /** Warum es nicht geht. Leer, wenn es geht. */
+  grund: string
+  /** Folge, die man vor dem Absetzen kennen sollte. */
+  hinweis?: string
+  gefahr?: boolean
+}
+
+const nein = (grund: string): Pruefung => ({ max: 0, grund })
+
+export function werkstattKraft(s: GameState): number {
+  let kraft = 1
+  for (const w of alle(s, 'werkstatt')) kraft = Math.max(kraft, Math.min(s.balance.handgroesse, heil(s, w)))
+  return kraft
+}
+
+export function griffe(s: GameState, t: Tile): Griff[] {
+  const hand = s.balance.handgroesse
+  const out: Griff[] = []
+  const push = (fam: Fam, da: number, max = hand) => {
+    if (da > 0) out.push({ fam, da, max: Math.min(da, max) })
+  }
+  switch (t.kind) {
+    case 'fluss':
+      push('wasser', 99)
+      push('schwarz', n(t, 'schwarz'))
+      break
+    case 'lager':
+      push('uran', 99)
+      break
+    case 'kammer':
+      push('waerme', n(t, 'waerme'))
+      push('uran', n(t, 'uran'))
+      push('wasser', wasser(t))
+      push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
+      break
+    case 'stab':
+      push('uran', n(t, 'uran'))
+      push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
+      break
+    case 'kondensator':
+    case 'becken':
+    case 'tauscher':
+      push('wasser', wasser(t))
+      push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
+      break
+    case 'trommel':
+    case 'druck':
+    case 'bypass':
+      push('dampf', dampf(t))
+      push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
+      break
+    case 'turbine':
+      push('dreh', n(t, 'dreh'))
+      push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
+      break
+    case 'generator':
+      push('stecker', n(t, 'stecker'))
+      push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
+      break
+    case 'netz':
+      push('stecker', n(t, 'stecker'))
+      break
+    case 'filter':
+    case 'endlager':
+      push('schwarz', n(t, 'schwarz'))
+      break
+    default:
+      push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
+  }
+  return out
+}
+
+/** Schaden, den der Generator nimmt, wenn der Stecker jetzt ins Netz geht. */
+export function syncSchaden(s: GameState): number {
+  const dreh = n(eins(s, 'turbine'), 'dreh')
+  if (alle(s, 'automatik').some((a) => !kaputt(s, a)) && dreh >= 4) return 0
+  return Math.abs(s.balance.syncDrehzahl - dreh)
+}
+
+function wasserNach(s: GameState, from: Tile, to: Tile): Pruefung {
+  if (to.kind === 'fluss') {
+    const gruen = n(from, 'strahl') > 0
+    return {
+      max: 99,
+      grund: '',
+      hinweis: gruen && s.mechanics.strahlung ? 'Das strahlt. Je Chip ein grüner im Fluss.' : undefined,
+      gefahr: gruen,
+    }
+  }
+  if (to.kind === 'pumpe') return nein('Die Pumpe holt sich ihr Wasser am Rundenende selbst.')
+  if (to.kind === 'kammer' || to.kind === 'kondensator' || to.kind === 'becken' || to.kind === 'tauscher') {
+    const frei = freiWasser(s, to)
+    if (kaputt(s, to) && to.kind !== 'kammer') return nein(`${to.name} ist kaputt.`)
+    if (frei <= 0) return nein(`${to.name} ist voll.`)
+    const dreck = from.kind === 'fluss' && s.mechanics.schmutz ? flussDreck(s) : n(from, 'schmutz') > 0 ? 1 : 0
+    if (dreck > 0 && (to.kind === 'kammer' || to.kind === 'tauscher')) {
+      return { max: frei, grund: '', hinweis: 'Dreckiges Wasser: hinterlässt Kesselstein.', gefahr: true }
+    }
+    return { max: frei, grund: '' }
+  }
+  return nein('Wasser gehört in Kammer, Becken, Kondensator oder Fluss.')
+}
+
+/** Wie viele schwarze Chips das nächste Flusswasser mitbringt, nachdem der Filter seinen Teil genommen hat. */
+export function flussDreck(s: GameState): number {
+  const filter = alle(s, 'filter').reduce((a, f) => a + heil(s, f), 0)
+  return Math.max(0, n(eins(s, 'fluss'), 'schwarz') - filter)
+}
+
+function uranNach(s: GameState, from: Tile, to: Tile): Pruefung {
+  if (to.kind === 'kammer') {
+    if (from.kind === 'kammer') return nein('Von Kammer zu Kammer führt kein Weg, nur über den Kontrollstab.')
+    const frei = s.balance.kammerUran - n(to, 'uran')
+    if (frei <= 0) return nein(`${to.name} fasst nur ${s.balance.kammerUran} Uran.`)
+    if (from.kind === 'lager') {
+      const ladung = s.balance.volleLadung - n(to, 'uran')
+      if (ladung <= 0) return nein(`Der Kran füllt nur bis ${s.balance.volleLadung}. Mehr geht über den Kontrollstab.`)
+      return { max: ladung, grund: '', hinweis: ladung > 1 ? `Der Kran kippt die volle Ladung: ${ladung} Uran auf einmal.` : undefined }
+    }
+    if (kaputt(s, from)) return nein('Der Kontrollstab klemmt. Erst einen schwarzen Chip entfernen.')
+    return { max: frei, grund: '' }
+  }
+  if (to.kind === 'stab') {
+    if (kaputt(s, to)) return nein(`${to.name} klemmt. Erst einen schwarzen Chip entfernen.`)
+    const frei = heil(s, to) - n(to, 'uran')
+    if (frei <= 0) return nein(`${to.name} ist voll.`)
+    return { max: frei, grund: '' }
+  }
+  if (to.kind === 'lager') {
+    if (from.kind === 'stab') return { max: 99, grund: '' }
+    return nein(alle(s, 'stab').length > 0 ? 'Heißes Uran nimmt das Lager nicht. Es kommt nur auf den Kontrollstab heraus.' : 'Ohne Kontrollstab kommt Uran nicht mehr heraus.')
+  }
+  if (to.kind === 'notaus') {
+    if (from.kind !== 'kammer') return nein('Die Notabschaltung will Uran aus einer laufenden Kammer.')
+    if (kaputt(s, to)) return nein('Die Notabschaltung ist kaputt.')
+    return { max: 1, grund: '', hinweis: 'Alle Kammern werden leer. Das Feld nimmt 1 schwarzen Chip.' }
+  }
+  if (to.kind === 'fluss') return nein('Nein. Nicht einmal hier.')
+  return nein(from.kind === 'kammer' ? 'Uran kommt nur auf den Kontrollstab heraus.' : 'Uran gehört in eine Kammer oder auf den Kontrollstab.')
+}
+
+function dampfNach(s: GameState, from: Tile, to: Tile): Pruefung {
+  switch (to.kind) {
+    case 'turbine':
+      return nein('Der Dampf strömt am Rundenende von selbst in die Turbine.')
+    case 'kondensator':
+      return nein('In den Kondensator geht es nur über Turbine oder Bypass.')
+    case 'trommel':
+    case 'bypass':
+    case 'druck':
+    case 'sicherheit':
+    case 'entgaser': {
+      if (kaputt(s, to)) return nein(`${to.name} ist kaputt.`)
+      const frei = freiDampf(s, to)
+      if (frei <= 0) return nein(to.kind === 'entgaser' ? 'Ein Dampf je Runde genügt dem Entgaser.' : `${to.name} ist voll.`)
+      if (to.kind === 'sicherheit' && n(from, 'strahldampf') > 0 && s.mechanics.strahlung) {
+        return { max: frei, grund: '', hinweis: 'Der Dampf ist weg und strahlt im Fluss weiter.' }
+      }
+      return { max: frei, grund: '' }
+    }
+    default:
+      return nein('Dampf passt nur in Bypass, Druckbehälter, Entgaser oder Sicherheitsventil.')
+  }
+}
+
+function schwarzNach(s: GameState, from: Tile, to: Tile): Pruefung {
+  if (from.kind === 'kammer' && n(from, 'uran') > 0) return nein('In eine strahlende Kammer geht niemand hinein. Erst das Uran herausholen.')
+  if (to.kind === 'endlager') {
+    if (from.kind === 'endlager') return nein('Umlagern gilt nicht als Lösung.')
+    const frei = heil(s, to)
+    if (frei <= 0) return nein('Das Endlager ist voll. Vorläufig endgültig.')
+    return { max: frei, grund: '' }
+  }
+  if (to.kind === 'fluss') {
+    return { max: 99, grund: '', hinweis: 'Kommt mit dem nächsten Flusswasser zurück.' }
+  }
+  return nein(alle(s, 'endlager').length > 0 ? 'Schwarze Chips nehmen nur Endlager und Fluss.' : 'Schwarze Chips nimmt hier nur der Fluss.')
+}
+
+export function pruefe(s: GameState, fam: Fam, fromId: string, toId: string): Pruefung {
+  const from = feld(s, fromId)
+  const to = feld(s, toId)
+  if (!from || !to) return nein('')
+  if (from.id === to.id) return nein('')
+  switch (fam) {
+    case 'wasser':
+      return wasserNach(s, from, to)
+    case 'uran':
+      return uranNach(s, from, to)
+    case 'dampf':
+      return dampfNach(s, from, to)
+    case 'schwarz':
+      return schwarzNach(s, from, to)
+    case 'waerme': {
+      if (to.kind === 'kuehlturm') {
+        const frei = heil(s, to) - n(to, 'waerme')
+        return frei > 0 ? { max: frei, grund: '' } : nein(kaputt(s, to) ? 'Der Kühlturm ist kaputt.' : 'Der Kühlturm ist voll.')
+      }
+      return nein(alle(s, 'kuehlturm').length > 0 ? 'Wärme nimmt nur der Kühlturm. Oder Wasser in die Kammer.' : 'Hier hilft nur Wasser in die Kammer.')
+    }
+    case 'dreh': {
+      if (to.kind === 'bremse') {
+        if (amNetz(s)) return nein('Am Netz gibt das Netz die Drehzahl vor.')
+        const frei = heil(s, to) - n(to, 'dreh')
+        return frei > 0 ? { max: frei, grund: '' } : nein(kaputt(s, to) ? 'Die Bremse ist kaputt.' : 'Mehr bremst sie diese Runde nicht.')
+      }
+      return nein(alle(s, 'bremse').length > 0 ? 'Drehzahl nimmt nur die Turbinenbremse.' : 'Ohne Bremse läuft die Turbine nur ohne Dampf aus.')
+    }
+    case 'stecker': {
+      if (to.kind === 'netz') {
+        const schaden = syncSchaden(s)
+        if (schaden === 0) return { max: 1, grund: '', hinweis: 'Passt genau.' }
+        const dreh = n(eins(s, 'turbine'), 'dreh')
+        return {
+          max: 1,
+          grund: '',
+          gefahr: true,
+          hinweis: `Drehzahl ${dreh} statt ${s.balance.syncDrehzahl}: ${schaden} schwarze${schaden === 1 ? 'r Chip' : ' Chips'} auf den Generator.`,
+        }
+      }
+      if (to.kind === 'generator') return { max: 1, grund: '', hinweis: 'Vom Netz. Dampf dreht dann wieder die Turbine hoch.' }
+      return nein('Der Stecker passt nur ins Netz oder in den Generator.')
+    }
+  }
+}
+
+const REIHENFOLGE: Record<'kammer' | 'fluss' | 'sauber', Chip[]> = {
+  kammer: ['strahl', 'wasser', 'schmutz'],
+  fluss: ['wasser', 'schmutz', 'strahl'],
+  sauber: ['wasser', 'strahl', 'schmutz'],
+}
+
+/** Nimmt k Wasser von einem Feld und legt sie auf ein anderes. Gibt zurück, was dabei Schlechtes passiert ist. */
+export function giesse(s: GameState, from: Tile, to: Tile, k: number): { stein: number; gruen: number } {
+  let stein = 0
+  let gruen = 0
+  const ordnung = to.kind === 'kammer' ? REIHENFOLGE.kammer : to.kind === 'fluss' ? REIHENFOLGE.fluss : REIHENFOLGE.sauber
+  for (let i = 0; i < k; i++) {
+    let sorte: Chip = 'wasser'
+    if (from.kind === 'fluss') {
+      if (s.mechanics.schmutz && n(from, 'schwarz') > 0) {
+        add(from, 'schwarz', -1)
+        const filter = alle(s, 'filter').find((f) => heil(s, f) > 0)
+        if (filter) add(filter, 'schwarz', 1)
+        else sorte = 'schmutz'
+      } else if (s.mechanics.strahlung && n(from, 'gruen') > 0) {
+        add(from, 'gruen', -1)
+        sorte = 'strahl'
+      }
+    } else {
+      const da = ordnung.find((c) => n(from, c) > 0)
+      if (!da) break
+      sorte = da
+      add(from, da, -1)
+    }
+    if (to.kind === 'fluss') {
+      if (sorte === 'strahl' && s.mechanics.strahlung) {
+        add(to, 'gruen', 1)
+        gruen++
+      }
+      if (sorte === 'schmutz') add(to, 'schwarz', 1)
+    } else if (sorte === 'schmutz' && (to.kind === 'kammer' || to.kind === 'tauscher')) {
+      stein++
+      add(to, 'wasser', 1)
+    } else add(to, sorte, 1)
+  }
+  if (stein > 0) add(to, 'schwarz', Math.min(stein, heil(s, to)))
+  return { stein, gruen }
+}
+
+function nachwaerme(s: GameState, kammer: Tile): void {
+  if (s.mechanics.nachwaerme && n(kammer, 'uran') === 0) add(kammer, 'waerme', s.balance.nachwaerme)
+}
+
+/** Führt den Zug direkt auf s aus. Vorher prüfen. */
+export function fuehreAus(s: GameState, m: Move): string {
+  const from = feld(s, m.from) as Tile
+  const to = feld(s, m.to) as Tile
+  const spieler = s.players[s.aktiv]
+  s.angefasst = true
+  if (s.mechanics.handgriffLimit) s.handgriffe -= 1
+  s.stats.nutzung[to.kind] = (s.stats.nutzung[to.kind] ?? 0) + 1
+  if (from.kind !== to.kind) s.stats.nutzung[from.kind] = (s.stats.nutzung[from.kind] ?? 0) + 1
+  switch (m.fam) {
+    case 'wasser': {
+      const { stein, gruen } = giesse(s, from, to, m.n)
+      if (stein > 0) return `${stein} Kesselstein auf ${to.name}: Das Flusswasser war dreckig.`
+      if (gruen > 0) return `${gruen} strahlendes Wasser im Fluss. Kommt wieder.`
+      return `${m.n} Wasser: ${from.name} → ${to.name}.`
+    }
+    case 'uran': {
+      if (to.kind === 'notaus') {
+        for (const k of alle(s, 'kammer')) {
+          if (n(k, 'uran') > 0) {
+            k.chips.uran = 0
+            nachwaerme(s, k)
+          }
+        }
+        add(to, 'schwarz', 1)
+        return 'Notabschaltung. Alle Kammern sind leer.'
+      }
+      if (from.kind !== 'lager') add(from, 'uran', -m.n)
+      if (to.kind !== 'lager') add(to, 'uran', m.n)
+      if (from.kind === 'kammer') {
+        if (s.mechanics.xenon) add(from, 'xenon', 1)
+        nachwaerme(s, from)
+      }
+      return `${m.n} Uran: ${from.name} → ${to.name}.`
+    }
+    case 'dampf': {
+      for (let i = 0; i < m.n; i++) {
+        // Entgaser und Turbine ist es gleich, der Fluss dankt es, wenn sauberer Dampf zuerst abgeblasen wird.
+        const sorte: Chip = n(from, 'dampf') > 0 && (to.kind === 'sicherheit' || n(from, 'strahldampf') === 0) ? 'dampf' : 'strahldampf'
+        add(from, sorte, -1)
+        add(to, sorte, 1)
+      }
+      return `${m.n} Dampf: ${from.name} → ${to.name}.`
+    }
+    case 'waerme':
+      add(from, 'waerme', -m.n)
+      add(to, 'waerme', m.n)
+      return `${m.n} Wärme: ${from.name} → ${to.name}.`
+    case 'schwarz':
+      add(from, 'schwarz', -m.n)
+      add(to, 'schwarz', m.n)
+      if (from.kind !== 'fluss' && from.kind !== 'filter' && from.kind !== 'endlager') {
+        spieler.reparaturen += m.n
+        s.stats.reparaturen += m.n
+      }
+      return `${m.n} schwarze${m.n === 1 ? 'r Chip' : ' Chips'}: ${from.name} → ${to.name}.`
+    case 'dreh':
+      add(from, 'dreh', -m.n)
+      add(to, 'dreh', m.n)
+      return `Drehzahl gebremst auf ${n(from, 'dreh')}.`
+    case 'stecker':
+      if (to.kind === 'netz') return synchronisiere(s, syncSchaden(s))
+      trenne(s)
+      return 'Vom Netz getrennt.'
+  }
+}
+
+export function trenne(s: GameState): void {
+  const netz = eins(s, 'netz')
+  if (n(netz, 'stecker') === 0) return
+  netz.chips.stecker = 0
+  eins(s, 'generator').chips.stecker = 1
+}
+
+export function synchronisiere(s: GameState, schaden: number): string {
+  const generator = eins(s, 'generator')
+  const turbine = eins(s, 'turbine')
+  generator.chips.stecker = 0
+  eins(s, 'netz').chips.stecker = 1
+  s.stats.synchronisationen += 1
+  let text = 'Synchronisiert. Ab jetzt wird Dampf zu Strom.'
+  if (schaden > 0) {
+    const k = Math.min(schaden, heil(s, generator))
+    add(generator, 'schwarz', k)
+    s.stats.schwarz += k
+    s.stats.fehlsyncs += 1
+    text = `Unsauber synchronisiert: ${k} schwarze${k === 1 ? 'r Chip' : ' Chips'} auf dem Generator.`
+    s.kette.push(`Runde ${s.runde}: ${s.players[s.aktiv].name} steckt den Generator mit Gewalt ins Netz.`)
+    if (heil(s, generator) <= 0) {
+      trenne(s)
+      return 'Der Generator hat den Stecker wieder ausgespuckt. Er ist jetzt kaputt.'
+    }
+  }
+  turbine.chips.dreh = s.balance.syncDrehzahl
+  if (!s.warAmNetz) {
+    s.warAmNetz = true
+    s.schichtkasse += s.balance.anfahrPraemie
+    s.stats.anfahrRunde = s.runde
+    text += ` ${s.balance.anfahrPraemie} Rubel Anfahrprämie.`
+  }
+  return text
+}
+
+export function begrenze(s: GameState, m: Move): number {
+  const from = feld(s, m.from)
+  if (!from) return 0
+  const griff = griffe(s, from).find((g) => g.fam === m.fam)
+  if (!griff) return 0
+  const p = pruefe(s, m.fam, m.from, m.to)
+  if (p.max <= 0) return 0
+  if (m.fam === 'uran' && from.kind === 'lager' && feld(s, m.to)?.kind === 'kammer') return p.max
+  return Math.min(m.n, griff.max, p.max)
+}
+
+export function ziehe(s: GameState, m: Move): Result & { text?: string } {
+  if (s.phase !== 'spiel') return { ok: false, grund: 'Hier wird gerade nicht gearbeitet.' }
+  if (s.mechanics.handgriffLimit && s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Beende die Runde.' }
+  const p = pruefe(s, m.fam, m.from, m.to)
+  if (p.max <= 0) return { ok: false, grund: p.grund }
+  const k = begrenze(s, m)
+  if (k <= 0) return { ok: false, grund: 'Da liegt nichts, was sich bewegen ließe.' }
+  const next = cloneState(s)
+  const text = fuehreAus(next, { ...m, n: k })
+  return { ok: true, state: next, text }
+}
+
+/** Alle sinnvoll verschiedenen Züge. Für Bots und Tests. */
+export function legalMoves(s: GameState): Move[] {
+  const out: Move[] = []
+  if (s.mechanics.handgriffLimit && s.handgriffe <= 0) return out
+  for (const from of s.tiles) {
+    for (const g of griffe(s, from)) {
+      for (const to of s.tiles) {
+        if (to === from) continue
+        const p = pruefe(s, g.fam, from.id, to.id)
+        if (p.max <= 0) continue
+        if (from.kind === 'lager' && to.kind === 'kammer') {
+          out.push({ fam: g.fam, from: from.id, to: to.id, n: p.max })
+          continue
+        }
+        const top = Math.min(g.max, p.max)
+        for (let k = 1; k <= top; k++) out.push({ fam: g.fam, from: from.id, to: to.id, n: k })
+      }
+    }
+  }
+  return out
+}
+
+export { plaetze }

@@ -1,397 +1,251 @@
-export type ComponentKind =
-  | 'brennkammer'
-  | 'dampferzeuger'
-  | 'wasserzufuhr'
+export type TileKind =
+  | 'fluss'
+  | 'lager'
+  | 'kammer'
+  | 'trommel'
   | 'turbine'
   | 'generator'
-  | 'netzanschluss'
-  | 'dampfsammler'
-  | 'brennstabsteuerung'
-  | 'kuehlwasserbecken'
-  | 'wasserpumpe'
-  | 'kuehlturm'
-  | 'bypassventil'
-  | 'turbinenventil'
-  | 'druckbehaelter'
+  | 'netz'
+  | 'stab'
   | 'kondensator'
-  | 'deaerator'
-  | 'sicherheitsventil'
-  | 'turbinenbremse'
+  | 'pumpe'
+  | 'becken'
+  | 'bypass'
+  | 'druck'
+  | 'kuehlturm'
+  | 'sicherheit'
+  | 'entgaser'
+  | 'filter'
   | 'werkstatt'
-  | 'abfalllager'
-  | 'synchronisationsautomatik'
-  | 'notabschaltung'
-  | 'wasserfilter'
-  | 'waermetauscher'
-  | 'dekontamination'
-  | 'rueckhaltebecken'
   | 'endlager'
-  | 'strahlenschutz'
+  | 'bremse'
+  | 'automatik'
+  | 'notaus'
+  | 'tauscher'
 
-export type Phase =
-  | 'reveal'
-  | 'control'
-  | 'distribution'
-  | 'shift'
-  | 'handoff'
-  | 'ended'
+/** Was physisch auf einem Feld liegen kann. Wasser und Dampf sind Stapel. */
+export type Chip =
+  | 'wasser'
+  | 'schmutz'
+  | 'strahl'
+  | 'dampf'
+  | 'strahldampf'
+  | 'uran'
+  | 'xenon'
+  | 'waerme'
+  | 'schwarz'
+  | 'gruen'
+  | 'dreh'
+  | 'stecker'
 
-export type CardId =
-  | 'see'
-  | 'express'
-  | 'held'
-  | 'budget'
-  | 'muell'
-  | 'militaer'
-  | 'statistik'
-  | 'partei'
-  | 'ueberstunden'
-  | 'general'
-  | 'unbedenklich'
-  | 'grenzwerte'
-  | 'moskau'
-  | 'stromausfall'
-  | 'sperrstunde'
-  | 'export'
-  | 'parteitag'
-  | 'netzgrenzen'
-  | 'importe'
-  | 'fische'
-  | 'messgeraete'
-  | 'nebenfluss'
-  | 'sperrgebiet'
-  | 'gewaesser'
-  | 'staatsgeheimnis'
-  | 'endlagerkarte'
+/** Was man mit einer Hand aufnimmt. Wasserarten zählen zusammen, Dampfarten auch. */
+export type Fam = 'wasser' | 'dampf' | 'uran' | 'waerme' | 'schwarz' | 'dreh' | 'stecker'
+
+export type Chips = Partial<Record<Chip, number>>
 
 export interface Tile {
   id: string
-  kind: ComponentKind
-  q: number
-  r: number
-  label: string
-  faceDown: boolean
-  wear: number
-  /** Brennkammer eingeschaltet. Andere Bauteile gelten als aktiv, solange sie nicht defekt sind. */
-  running: boolean
-  power: number
-  fuel: number
-  poisonedFuel: number
-  heat: number
-  water: number
-  dirty: number
-  steam: number
-  dirtySteam: number
-  hot: number
-  hotDirty: number
-  hotSteam: number
-  hotDirtySteam: number
-  radioactive: boolean
-  radioWaste: number
-  endBonus: number
-  filterLoad: number
-  waste: number
-  linkedChamberId: string | null
-  usedThisRound: number
-  ignoreWear: boolean
+  kind: TileKind
+  chips: Chips
+  /** Fertige Beschriftung, z. B. „Kammer 2“. */
+  name: string
 }
 
+export type CardId =
+  | 'schwager'
+  | 'held'
+  | 'brigade'
+  | 'muell'
+  | 'pioniere'
+  | 'statistik'
+  | 'stromausfall'
+  | 'parteitag'
+  | 'ddr'
+  | 'sitzung'
+  | 'ueberstunden'
+  | 'trockeneis'
+  | 'moskau'
+  | 'bescheinigung'
+  | 'bauteil'
+
 export interface Player {
-  id: string
   name: string
-  money: number
+  rubel: number
   hand: CardId[]
-  energyLifetime: number
-  contactsEarnedSteps: number
-  income: number
-  energyProduced: number
-  repairs: number
+  strom: number
+  runden: number
+  reparaturen: number
+}
+
+export type SlotKind = Exclude<TileKind, 'fluss' | 'lager' | 'netz'>
+
+export interface Balance {
+  handgriffe: number
+  handgroesse: number
+  frischeRunden: number
+  minHandgriffe: number
+  mindestRunden: number
+  kammerUran: number
+  /** So viel Uran kippt der Kran in eine Kammer. Mehr geht nur von Hand über den Kontrollstab. */
+  volleLadung: number
+  kammerWasser: number
+  plaetze: Record<SlotKind, number>
+  syncDrehzahl: number
+  sicherBisDrehzahl: number
+  maxDrehzahl: number
+  auslauf: number
+  spannungsgrenze: number
+  ueberspannungSchaden: number
+  blackoutStrafe: number
+  /** Beim so vielten Blackout legt Moskau das Werk still. */
+  maxBlackouts: number
+  punktlandung: number
+  anfahrPraemie: number
+  rubelProStrom: number
+  /** Anteil des Vermögens, den eine Kernschmelze kostet, in Prozent. */
+  kernschmelzProzent: number
+  /** Verschleißkarten je Runde, für jeden Durchlauf des Stapels ein Wert. Der letzte gilt weiter. */
+  verschleissJeStufe: number[]
+  abbrandKarten: number
+  ruheKarten: number
+  /** Karten, bei denen die Pumpen eine Runde stehen. */
+  stillstandKarten: number
+  /** Karten, die zwei weitere Karten nach sich ziehen. */
+  zwischenfallKarten: number
+  bedarfKarten: number[]
+  bedarfProKammer: number
+  bedarfZuwachs: number
+  bedarfMaxZuwachs: number
+  flussStart: number
+  flussStrafeJe: number
+  flussAbtrieb: number
+  trockenWaerme: number
+  nachwaerme: number
+  kartenStart: number
+  kartenMax: number
+  kartenProSchicht: number
+  startkapital: number
+  zusatzfelder: number
+  vorrat: Partial<Record<TileKind, number>>
 }
 
 export interface Mechanics {
-  aging: boolean
-  contamination: boolean
-  fuel: boolean
-  manualSync: boolean
-  cards: boolean
-  overspeed: boolean
-  localDamage: boolean
-  randomPlant: boolean
-  apLimit: boolean
-  neighbors: boolean
-  demand: boolean
-  radiation: boolean
+  alterung: boolean
+  bedarf: boolean
+  kontakte: boolean
+  /** Nach einem Blackout lädt das Ministerium alle Kammern voll. */
+  befehl: boolean
+  muedigkeit: boolean
+  strahlung: boolean
+  schmutz: boolean
+  abbrand: boolean
+  trockenlauf: boolean
+  nachwaerme: boolean
+  ueberdrehzahl: boolean
+  xenon: boolean
+  handgriffLimit: boolean
 }
 
-export interface Balance {
-  randomHexCount: number
-  startMoney: number
-  actionsPerRound: number
-  minRoundsPerShift: number
-  overtimeRounds: number
-  fuelPerActiveRound: number
-  heatAtFull: number
-  chamberFuelCapacity: number
-  chamberHeatCapacity: number
-  chamberDurability: number
-  startWater: number
-  intakeDraw: number
-  intakeStorage: number
-  pondCapacity: number
-  pondStartWater: number
-  pumpCapacity: number
-  manualWaterMove: number
-  generatorWaterCapacity: number
-  collectorBuffer: number
-  bypassCapacity: number
-  safetyCapacity: number
-  vesselCapacity: number
-  condenserCapacity: number
-  condenserWaterStorage: number
-  deaeratorClean: number
-  deaeratorSteam: number
-  coolingTowerHeat: number
-  workshopRepair: number
-  repairCost: number
-  wasteCapacity: number
-  filterCapacity: number
-  turbineEconomic: number
-  syncRpm: number
-  overspeedRpm: number
-  friction: number
-  brakeAmount: number
-  phaseCount: number
-  gridPhaseStep: number
-  contaminationWearChance: number
-  agingPerRound: number
-  emergencyWear: number
-  incomePerSteam: number
-  energyPerContact: number
-  handLimit: number
-  startContacts: number
-  meltdownPenalty: number
-  overspeedFine: number
-  overloadWear: number
-  syncFailFine: number
-  syncFailWear: number
-  pressureFine: number
-  pressureWear: number
-  defaultDurability: number
-  pool: Record<string, number>
-  voltageMin: number
-  voltageMax: number
-  voltageStart: number
-  demandLevels: number
-  demandPreview: number
-  demandNeedsSync: number
-  collapseFine: number
-  collapseWear: number
-  riverStart: number
-  radiationChance: number
-  radioRepairExtra: number
-  radioReplaceCost: number
-  envLimit1: number
-  envLimit2: number
-  envLimit3: number
-  envLimit4: number
-  envFine1: number
-  envFine2: number
-  envFine3: number
-  envFine4: number
-  deconCapacity: number
-  endCapacity: number
-  exchangerCapacity: number
-  retentionCapacity: number
-  wideLimit: number
-  exportCap: number
-  importFeed: number
-  partyDemand: number
-  outageDemand: number
-  sideRiverWater: number
-  envAward: number
-  endCardBonus: number
-  inspectRounds: number
-  demandDeck: number[][]
-}
-
-export interface DistributionPlan {
-  release: number
-  bypass: number
-  vent: number
-  deaerator: number
-  store: number
-  turbine: number
-  deaeratorTargetId: string | null
-}
+export type Phase = 'spiel' | 'uebergabe' | 'ende'
 
 export interface LogEntry {
-  round: number
-  shift: number
+  runde: number
   text: string
-  tone: 'info' | 'warn' | 'bad' | 'good'
+  ton: 'info' | 'gut' | 'warn' | 'schlimm'
 }
 
 export interface Stats {
-  rounds: number
-  shifts: number
-  startedAt: number
-  incidents: number
-  repairs: number
-  wearCreated: number
-  componentUses: Record<string, number>
-  cardsUsed: Record<string, number>
-  meltdownCause: string | null
-  eventChain: string[]
-  demandTotal: number
-  feedTotal: number
-  deviationSum: number
-  maxOver: number
-  maxUnder: number
-  collapses: number
-  collapseBlame: string[]
-  radioactiveWaterSeen: number
-  envByShift: Record<string, number>
-  contaminatedMachines: number
-  envFines: number
-  envFineTotal: number
-  deconUses: number
+  strom: number
+  bedarf: number
+  schwarz: number
+  reparaturen: number
+  synchronisationen: number
+  fehlsyncs: number
+  ueberspannung: number
+  blackout: number
+  ueberdrehzahl: number
+  ueberdruck: number
+  flussStrafen: number
+  anfahrRunde: number
+  schichten: number
+  nutzung: Partial<Record<TileKind, number>>
+  karten: Partial<Record<CardId, number>>
+  schichtBuch: { spieler: string; runden: number; rubel: number }[]
 }
 
-export interface DemandCard {
-  level: number
-  demand: number
-  title: string
-}
-
-export interface RiverBag {
-  clean: number
-  dirty: number
-  hot: number
-  hotDirty: number
+export interface EndInfo {
+  art: 'schmelze' | 'blackout' | 'freiwillig'
+  kammerId: string
+  spieler: string
+  verloren: number
+  strafe: number
+  wassili: boolean
+  kette: string[]
 }
 
 export interface GameState {
-  version: 1
+  version: number
   seed: string
-  rngState: number
-  scenarioId: string
+  rng: number
+  szenario: string
   solo: boolean
   phase: Phase
-  round: number
-  shift: number
-  roundsThisShift: number
-  minRoundsThisShift: number
-  activePlayer: number
-  players: Player[]
   tiles: Tile[]
-  coolingOrder: string[]
-  actionsLeft: number
-  cardsPlayedThisRound: number
-  incomeMultiplier: number
-  ignoreFine: boolean
-  overtimeForNext: boolean
-  gridConnected: boolean
-  rpm: number
-  gridPhase: number
-  generatorPhase: number
-  expertAlign: boolean
-  agingDisabled: boolean
+  players: Player[]
+  aktiv: number
+  runde: number
+  schicht: number
+  rundenInSchicht: number
+  mindestRunden: number
+  handgriffe: number
+  /** true, sobald in dieser Runde etwas bewegt oder gespielt wurde. */
+  angefasst: boolean
+  karteGespielt: boolean
+  schichtkasse: number
+  spannung: number
+  warAmNetz: boolean
+  bedarf: number[]
+  bedarfStapel: number[]
+  bedarfStufe: number
+  bedarfKorrektur: number
+  exportRunde: boolean
+  doppelt: boolean
+  ueberstunden: boolean
+  /** Karte „Unbedenklichkeitsbescheinigung“: diese Runde kein Verschleiß. */
+  verschleissFrei: boolean
+  verschleissStapel: string[]
+  verschleissStufe: number
+  kartenStapel: CardId[]
   balance: Balance
   mechanics: Mechanics
   log: LogEntry[]
+  kette: string[]
   stats: Stats
-  warnings: string[]
-  lastDistribution: DistributionPlan | null
-  winnerIds: string[]
-  revealIndex: number
-  deck: CardId[]
-  gridVoltage: number
-  demandActive: boolean
-  everSynced: boolean
-  currentDemand: DemandCard | null
-  nextDemand: DemandCard | null
-  demandQueue: DemandCard[]
-  demandLevel: number
-  roundFeed: number
-  roundDemandAdjust: number
-  demandFactor: number
-  feedBonus: number
-  exportSale: number
-  wideLimits: boolean
-  river: RiverBag
-  envStage: number
-  ignoreEnvFine: boolean
-  envShieldRounds: number
-  inspectShield: number
+  ende: EndInfo | null
+  begonnen: number
 }
 
-export interface NewGameOptions {
-  seed: string
-  scenarioId: string
-  playerNames: string[]
-  solo: boolean
-  startMoney?: number
-  balance?: Partial<Balance>
-  mechanics?: Partial<Mechanics>
+export interface Move {
+  fam: Fam
+  from: string
+  to: string
+  n: number
 }
 
-export type Action =
-  | { type: 'revealNext' }
-  | { type: 'revealAll' }
-  | { type: 'drawWater' }
-  | { type: 'moveWater'; fromId: string; toId: string; amount: number; viaFilter: boolean }
-  | { type: 'moveSteam'; fromId: string; toId: string; amount: number }
-  | { type: 'cool'; chamberId: string; amount: number }
-  | { type: 'brake'; amount: number }
-  | { type: 'closeGrid' }
-  | { type: 'openGrid' }
-  | { type: 'correctPhase'; delta: 1 | -1 }
-  | { type: 'moveFuel'; fromId: string; toId: string; amount: number }
-  | { type: 'repair'; tileId: string; amount: number }
-  | { type: 'cleanFilter'; tileId: string }
-  | { type: 'emergencyStop' }
-  | { type: 'setCoolingOrder'; order: string[] }
-  | { type: 'playCard'; card: CardId; tileId?: string; tileIds?: string[] }
-  | { type: 'beginRound' }
-  | { type: 'distribute'; plan: DistributionPlan }
-  | { type: 'endShift' }
-  | { type: 'acceptHandoff' }
-  | { type: 'continueShift' }
-  | { type: 'decontaminate'; tileId: string; amount: number }
-  | { type: 'returnRiver'; tileId: string; amount: number }
-  | { type: 'dev'; patch: DevPatch }
-
-export interface DevPatch {
-  money?: { player: number; value: number }
-  activePlayer?: number
-  rpm?: number
-  gridConnected?: boolean
-  gridPhase?: number
-  generatorPhase?: number
-  agingDisabled?: boolean
-  tile?: Partial<Tile> & { id: string }
-  addTileKind?: ComponentKind
-  removeTileId?: string
-  replaceTile?: { id: string; kind: ComponentKind }
-  moveTile?: { id: string; q: number; r: number }
-  trigger?: 'overspeed' | 'overload' | 'pressure' | 'syncFail' | 'meltdown' | 'pump'
-  skipRound?: boolean
-  regenerate?: boolean
-  hand?: { player: number; cards: CardId[] }
-  gridVoltage?: number
-  demandActive?: boolean
-  everSynced?: boolean
-  river?: Partial<RiverBag>
-  envStage?: number
-  currentDemand?: number
-  nextDemand?: number
-  roundFeed?: number
-  envShieldRounds?: number
-  inspectShield?: number
+export interface Flow {
+  from: string
+  to: string
+  chip: Chip | 'strom'
+  n: number
 }
 
-export interface ActionResult {
-  ok: boolean
-  reason?: string
-  state: GameState
+export interface Step {
+  titel: string
+  zeilen: { text: string; ton: LogEntry['ton'] }[]
+  flows: Flow[]
+  /** Felder, die in diesem Schritt etwas Schlechtes abbekommen. */
+  treffer: string[]
+  nachher: GameState
 }
+
+export type Result<T = GameState> = { ok: true; state: T } | { ok: false; grund: string }

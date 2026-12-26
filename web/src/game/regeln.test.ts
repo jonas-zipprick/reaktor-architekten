@@ -1,0 +1,333 @@
+import { describe, expect, it } from 'vitest'
+import { antreten, darfUebergeben, kartenZiele, mussUebergeben, neuePartie, rundeBeenden, spieleKarte, uebergeben } from './ablauf.ts'
+import { add, alle, amNetz, eins, feld, heil, n, wasser } from './anlage.ts'
+import { DEFAULT_BALANCE, DEFAULT_MECHANICS, mergeBalance, mergeMechanics } from './config.ts'
+import { legalMoves, pruefe, ziehe } from './moves.ts'
+import { risiko } from './risiko.ts'
+import { anlageLaeuft } from './round.ts'
+import type { Fam, GameState, TileKind } from './types.ts'
+import { vorschau } from './vorschau.ts'
+
+const ohneRost = { ...DEFAULT_MECHANICS, alterung: false, kontakte: false }
+
+function werk(felder: TileKind[], extra: Partial<Parameters<typeof neuePartie>[0]> = {}): GameState {
+  return neuePartie({ szenario: 'zufall', spieler: ['Jonas'], seed: 'test', felder, mechanics: ohneRost, ...extra })
+}
+
+function zug(s: GameState, fam: Fam, from: string, to: string, k: number): GameState {
+  const r = ziehe(s, { fam, from, to, n: k })
+  if (!r.ok) throw new Error(`${fam} ${from} → ${to}: ${r.grund}`)
+  return r.state
+}
+
+const auf = (s: GameState, id: string) => feld(s, id)!
+
+describe('Grundkreislauf', () => {
+  it('macht aus 1 Uran und 1 Wasser 1 Dampf, dann 1 Drehzahl und wieder Wasser', () => {
+    let s = werk(['stab', 'kondensator', 'becken'])
+    s = zug(s, 'wasser', 'becken-1', 'kammer-1', 3)
+    s = zug(s, 'uran', 'stab-1', 'kammer-1', 2)
+    s = rundeBeenden(s).state
+    expect(n(auf(s, 'trommel-1'), 'strahldampf')).toBe(2)
+    expect(wasser(auf(s, 'kammer-1'))).toBe(1)
+    s = rundeBeenden(s).state
+    expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(2)
+    expect(n(auf(s, 'kondensator-1'), 'strahl')).toBe(2)
+  })
+
+  it('läuft bei Volllast genau über 8 und danach darüber hinaus', () => {
+    let s = werk(['kondensator', 'pumpe', 'becken'])
+    s = zug(s, 'uran', 'lager-1', 'kammer-1', 4)
+    expect(n(auf(s, 'kammer-1'), 'uran')).toBe(4)
+    s = zug(s, 'wasser', 'becken-1', 'kammer-1', 3)
+    s = zug(s, 'wasser', 'kondensator-1', 'kammer-1', 3)
+    s = rundeBeenden(s).state
+    s = zug(s, 'wasser', 'fluss-1', 'kammer-1', 3)
+    s = rundeBeenden(s).state
+    s = rundeBeenden(s).state
+    expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(8)
+    const sauber = zug(s, 'stecker', 'generator-1', 'netz-1', 1)
+    expect(amNetz(sauber)).toBe(true)
+    expect(n(auf(sauber, 'generator-1'), 'schwarz')).toBe(0)
+  })
+
+  it('beschädigt den Generator je Stufe Abweichung', () => {
+    const s = werk(['stab'])
+    add(auf(s, 'turbine-1'), 'dreh', 5)
+    const t = zug(s, 'stecker', 'generator-1', 'netz-1', 1)
+    expect(n(auf(t, 'generator-1'), 'schwarz')).toBe(3)
+    expect(amNetz(t)).toBe(true)
+  })
+
+  it('hängt nicht am Netz, wenn der Generator dabei zerstört wird', () => {
+    const s = werk(['stab'])
+    const t = zug(s, 'stecker', 'generator-1', 'netz-1', 1)
+    expect(amNetz(t)).toBe(false)
+    expect(n(auf(t, 'turbine-1'), 'dreh')).toBe(0)
+    expect(t.schichtkasse).toBe(0)
+  })
+})
+
+describe('Uran', () => {
+  it('kommt aus dem Lager nur als volle Ladung in die Kammer', () => {
+    const s = werk(['stab'])
+    const t = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
+    expect(n(auf(t, 'kammer-1'), 'uran')).toBe(DEFAULT_BALANCE.volleLadung)
+    expect(t.handgriffe).toBe(s.handgriffe - 1)
+  })
+
+  it('kommt ohne Kontrollstab nicht mehr heraus', () => {
+    const s = zug(werk([]), 'uran', 'lager-1', 'kammer-1', 4)
+    for (const t of s.tiles) expect(pruefe(s, 'uran', 'kammer-1', t.id).max).toBe(0)
+    expect(pruefe(s, 'uran', 'kammer-1', 'lager-1').grund).toContain('Ohne Kontrollstab')
+  })
+
+  it('lässt Nachwärme zurück, wenn das letzte Stück geht', () => {
+    let s = werk(['stab'])
+    s = zug(s, 'uran', 'stab-1', 'kammer-1', 2)
+    s = zug(s, 'uran', 'kammer-1', 'stab-1', 2)
+    expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(1)
+  })
+
+  it('leert mit der Notabschaltung alle Kammern', () => {
+    let s = werk(['notaus', 'kammer'])
+    s = zug(s, 'uran', 'lager-1', 'kammer-1', 4)
+    s = zug(s, 'uran', 'lager-1', 'kammer-2', 4)
+    s = zug(s, 'uran', 'kammer-1', 'notaus-1', 1)
+    expect(alle(s, 'kammer').map((k) => n(k, 'uran'))).toEqual([0, 0])
+    expect(n(auf(s, 'notaus-1'), 'schwarz')).toBe(1)
+  })
+})
+
+describe('Wasser, Dreck und Strahlung', () => {
+  it('bringt Dreck aus dem Fluss mit und hinterlässt Kesselstein in der Kammer', () => {
+    const s = zug(werk([]), 'wasser', 'fluss-1', 'kammer-1', 3)
+    expect(n(auf(s, 'kammer-1'), 'schwarz')).toBe(2)
+    expect(n(auf(s, 'fluss-1'), 'schwarz')).toBe(0)
+  })
+
+  it('fängt Dreck im Filter, bis er voll ist', () => {
+    const s = zug(werk(['filter']), 'wasser', 'fluss-1', 'kammer-1', 3)
+    expect(n(auf(s, 'kammer-1'), 'schwarz')).toBe(0)
+    expect(n(auf(s, 'filter-1'), 'schwarz')).toBe(2)
+  })
+
+  it('verseucht den Fluss, wenn strahlendes Wasser hineinkommt, und holt es wieder zurück', () => {
+    let s = werk(['becken'])
+    auf(s, 'becken-1').chips = { strahl: 3 }
+    auf(s, 'fluss-1').chips = {}
+    s = zug(s, 'wasser', 'becken-1', 'fluss-1', 3)
+    expect(n(auf(s, 'fluss-1'), 'gruen')).toBe(3)
+    s = zug(s, 'wasser', 'fluss-1', 'kammer-1', 2)
+    expect(n(auf(s, 'kammer-1'), 'strahl')).toBe(2)
+    expect(n(auf(s, 'fluss-1'), 'gruen')).toBe(1)
+  })
+
+  it('macht mit Wärmetauscher Dampf, der nicht strahlt', () => {
+    const s = werk(['tauscher', 'kondensator'])
+    auf(s, 'kammer-1').chips = { uran: 3 }
+    auf(s, 'tauscher-1').chips = { wasser: 4 }
+    const t = anlageLaeuft(s).state
+    expect(n(auf(t, 'trommel-1'), 'dampf')).toBe(4)
+    expect(n(auf(t, 'trommel-1'), 'strahldampf')).toBe(0)
+  })
+})
+
+describe('Dampf', () => {
+  it('geht über den Bypass an der Turbine vorbei', () => {
+    let s = werk(['bypass', 'kondensator'])
+    auf(s, 'kondensator-1').chips = {}
+    auf(s, 'trommel-1').chips = { strahldampf: 4 }
+    s = zug(s, 'dampf', 'trommel-1', 'bypass-1', 3)
+    s = rundeBeenden(s).state
+    expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(1)
+    expect(wasser(auf(s, 'kondensator-1'))).toBe(4)
+  })
+
+  it('erklärt, warum er nicht von Hand in die Turbine geht', () => {
+    expect(pruefe(werk([]), 'dampf', 'trommel-1', 'turbine-1').grund).toContain('von selbst')
+  })
+
+  it('beschädigt die Turbine über Drehzahl 10', () => {
+    const s = werk(['kondensator'])
+    add(auf(s, 'turbine-1'), 'dreh', 8)
+    auf(s, 'trommel-1').chips = { dampf: 4 }
+    const t = anlageLaeuft(s).state
+    expect(n(auf(t, 'turbine-1'), 'dreh')).toBe(12)
+    expect(n(auf(t, 'turbine-1'), 'schwarz')).toBe(2)
+  })
+
+  it('bläst über das Sicherheitsventil ab statt die Trommel zu reißen', () => {
+    const mit = werk(['sicherheit', 'kammer', 'kammer'])
+    const ohne = werk(['kammer', 'kammer'])
+    for (const s of [mit, ohne]) for (const k of alle(s, 'kammer')) k.chips = { uran: 4, strahl: 6 }
+    expect(n(auf(anlageLaeuft(mit).state, 'trommel-1'), 'schwarz')).toBe(0)
+    expect(n(auf(anlageLaeuft(ohne).state, 'trommel-1'), 'schwarz')).toBe(1)
+  })
+
+  it('sprengt einen randvollen Druckbehälter, wenn er rostet', () => {
+    const s = werk(['druck'], { mechanics: { ...DEFAULT_MECHANICS, kontakte: false } })
+    auf(s, 'druck-1').chips = { dampf: 4 }
+    s.verschleissStapel = ['druck-1']
+    const t = anlageLaeuft(s).state
+    expect(heil(t, auf(t, 'druck-1'))).toBe(0)
+    expect(n(auf(t, 'trommel-1'), 'schwarz')).toBe(2)
+  })
+})
+
+describe('Ende', () => {
+  it('schmilzt, wenn die Wärme nicht mehr auf die freien Plätze passt', () => {
+    const s = werk([])
+    auf(s, 'kammer-1').chips = { uran: 4, waerme: 2 }
+    s.schichtkasse = 9
+    s.players[0].rubel = 21
+    const v = vorschau(s)
+    expect(v.geschmolzen).toBe('kammer-1')
+    expect(v.warnungen['kammer-1'].stufe).toBe('schlimm')
+    const t = rundeBeenden(s).state
+    expect(t.phase).toBe('ende')
+    expect(t.players[0].rubel).toBe(10)
+    expect(t.ende?.verloren).toBe(9)
+  })
+
+  it('kündigt das Risiko an, bevor eine Verschleißkarte zuschlägt', () => {
+    const s = werk([], { mechanics: { ...DEFAULT_MECHANICS, kontakte: false } })
+    auf(s, 'kammer-1').chips = { uran: 4 }
+    s.verschleissStapel = ['kammer-1', 'ruhe', 'turbine-1', 'generator-1']
+    expect(risiko(s)).toBeCloseTo(0.25)
+  })
+
+  it('lädt nach einem Blackout alle Kammern voll', () => {
+    const s = werk(['stab', 'kondensator'])
+    s.warAmNetz = true
+    s.spannung = -5
+    s.bedarf = [3, 3]
+    const t = anlageLaeuft(s).state
+    expect(t.stats.blackout).toBe(1)
+    expect(n(auf(t, 'kammer-1'), 'uran')).toBe(4)
+  })
+})
+
+describe('Schicht', () => {
+  it('sichert die Schichtkasse erst bei der Übergabe und nur vor dem ersten Handgriff', () => {
+    let s = werk(['stab', 'becken'], { spieler: ['Jonas', 'Mia'] })
+    expect(darfUebergeben(s).ok).toBe(false)
+    s = rundeBeenden(s).state
+    s.schichtkasse = 7
+    const angefasst = zug(s, 'wasser', 'becken-1', 'kammer-1', 1)
+    expect(darfUebergeben(angefasst).ok).toBe(false)
+    const r = uebergeben(s)
+    if (!r.ok) throw new Error(r.grund)
+    expect(r.state.players[0].rubel).toBe(17)
+    expect(r.state.phase).toBe('uebergabe')
+    expect(r.state.aktiv).toBe(1)
+    expect(antreten(r.state).handgriffe).toBe(4)
+  })
+
+  it('endet spätestens, wenn keine Handgriffe mehr übrig sind', () => {
+    let s = werk(['stab'])
+    const folge = [s.handgriffe]
+    for (let i = 0; i < 6; i++) {
+      s = rundeBeenden(s).state
+      folge.push(s.handgriffe)
+    }
+    expect(folge).toEqual([4, 4, 4, 3, 2, 1, 0])
+    expect(mussUebergeben(s)).toBe(true)
+  })
+
+  it('gibt allein dem Genossen Wassili eine Runde, ohne ihm Geld zu lassen', () => {
+    let s = werk(['stab'])
+    s = rundeBeenden(s).state
+    s.schichtkasse = 4
+    const r = uebergeben(s)
+    if (!r.ok) throw new Error(r.grund)
+    expect(r.state.players[0].rubel).toBe(14)
+    expect(r.state.runde).toBe(s.runde + 1)
+    expect(r.state.schicht).toBe(2)
+    expect(r.state.phase).toBe('spiel')
+  })
+})
+
+describe('Karten', () => {
+  it('spielt jede Karte ohne Absturz auf jedes erlaubte Ziel', () => {
+    for (const karte of ['schwager', 'held', 'brigade', 'muell', 'pioniere', 'statistik', 'stromausfall', 'parteitag', 'ddr', 'sitzung', 'trockeneis', 'moskau', 'bescheinigung', 'bauteil'] as const) {
+      const s = werk(['stab', 'becken', 'kondensator'], { mechanics: DEFAULT_MECHANICS })
+      s.players[0].hand = [karte]
+      s.warAmNetz = true
+      s.spannung = 3
+      auf(s, 'kammer-1').chips = { waerme: 2, schwarz: 1 }
+      const ziele = kartenZiele(s, karte)
+      const r = spieleKarte(s, 0, ziele === 'tisch' ? undefined : ziele[0])
+      expect(r.ok, karte).toBe(true)
+      if (r.ok) expect(r.state.players[0].hand).toHaveLength(0)
+    }
+  })
+})
+
+describe('Zufallsanlagen', () => {
+  it('sind gleich bei gleichem Seed und kommen auch ohne Kontrollstab vor', () => {
+    const a = neuePartie({ szenario: 'zufall', spieler: ['A'], seed: 'x1' })
+    const b = neuePartie({ szenario: 'zufall', spieler: ['A'], seed: 'x1' })
+    expect(a.tiles).toEqual(b.tiles)
+    let ohne = 0
+    for (let i = 0; i < 200; i++) {
+      const s = neuePartie({ szenario: 'zufall', spieler: ['A'], seed: `y${i}` })
+      expect(s.tiles).toHaveLength(16)
+      if (alle(s, 'stab').length === 0) ohne++
+    }
+    expect(ohne).toBeGreaterThan(20)
+  })
+
+  it('lassen sich alle mit derselben schlichten Handregel anfahren', () => {
+    for (let i = 0; i < 400; i++) {
+      let s = neuePartie({ szenario: 'zufall', spieler: ['A'], seed: `z${i}`, mechanics: ohneRost })
+      for (let r = 0; r < 4 && !amNetz(s); r++) {
+        if (n(eins(s, 'turbine'), 'dreh') === 8) {
+          s = zug(s, 'stecker', 'generator-1', 'netz-1', 1)
+          break
+        }
+        if (r === 0) s = zug(s, 'uran', 'lager-1', 'kammer-1', 4)
+        for (let g = 0; g < 2; g++) {
+          if (wasser(auf(s, 'kammer-1')) >= 4) break
+          const quelle = s.tiles.find((t) => (t.kind === 'becken' || t.kind === 'kondensator') && wasser(t) >= 3)?.id ?? 'fluss-1'
+          s = zug(s, 'wasser', quelle, 'kammer-1', 3)
+        }
+        s = rundeBeenden(s, true).state
+        expect(s.phase, `z${i}`).toBe('spiel')
+      }
+      expect(amNetz(s), `z${i}`).toBe(true)
+    }
+  })
+})
+
+describe('Robustheit', () => {
+  it('hält jede Zugfolge die Chipzahlen gültig', () => {
+    for (let i = 0; i < 40; i++) {
+      let s = neuePartie({ szenario: 'zufall', spieler: ['A', 'B'], seed: `r${i}` })
+      let k = i * 31
+      for (let r = 0; r < 200 && s.phase !== 'ende'; r++) {
+        if (s.phase === 'uebergabe') s = antreten(s)
+        const moves = legalMoves(s)
+        if (moves.length > 0 && k++ % 5 !== 0) {
+          const m = moves[(k * 7919) % moves.length]
+          const res = ziehe(s, m)
+          expect(res.ok, JSON.stringify(m)).toBe(true)
+          if (res.ok) s = res.state
+        } else if (mussUebergeben(s)) {
+          const u = uebergeben(s, true)
+          if (u.ok) s = u.state
+        } else s = rundeBeenden(s, true).state
+        for (const t of s.tiles) {
+          for (const [chip, v] of Object.entries(t.chips)) expect(Number.isInteger(v) && (v as number) >= 0, `${t.id} ${chip}`).toBe(true)
+          if (t.kind === 'kondensator' || t.kind === 'becken' || t.kind === 'tauscher') expect(wasser(t) + n(t, 'schwarz')).toBeLessThanOrEqual(6)
+        }
+      }
+    }
+  })
+
+  it('verträgt kaputte Einstellungen', () => {
+    expect(mergeBalance('quatsch')).toEqual(DEFAULT_BALANCE)
+    expect(mergeBalance({ handgriffe: 'x', plaetze: { kammer: 9, unfug: 3 }, bedarfKarten: [] }).plaetze.kammer).toBe(9)
+    expect(mergeMechanics({ xenon: true, foo: 1 }).xenon).toBe(true)
+  })
+})

@@ -1,0 +1,195 @@
+import { darfUebergeben, mussUebergeben, karteSpielbar, kartenZiele, antreten, rundeBeenden, spieleKarte, uebergeben } from './ablauf.ts'
+import { alle, amNetz, bedarfJetzt, cloneState, dampf, eins, heil, kaputt, n, wasser } from './anlage.ts'
+import { fuehreAus, legalMoves } from './moves.ts'
+import { nextInt } from './rng.ts'
+import { risiko } from './risiko.ts'
+import { anlageLaeuft } from './round.ts'
+import type { GameState, Move, Tile } from './types.ts'
+
+export type BotArt = 'vorsichtig' | 'gierig' | 'planlos' | 'wechselnd'
+export const BOT_ARTEN: BotArt[] = ['vorsichtig', 'gierig', 'planlos', 'wechselnd']
+
+interface Gewicht {
+  weitblick: number
+  geld: number
+  rost: number
+  spannung: number
+  waerme: number
+  /** Ab diesem Risiko wird übergeben. */
+  mut: number
+  /** Was ein sicheres Ende in Punkten kostet. */
+  angst: number
+}
+
+const GEWICHT: Record<BotArt, Gewicht> = {
+  vorsichtig: { weitblick: 4, geld: 1.2, rost: 1.5, spannung: 0.7, waerme: 1.2, mut: 0.06, angst: 130 },
+  gierig: { weitblick: 3, geld: 2.5, rost: 0.35, spannung: 0.3, waerme: 0.5, mut: 0.3, angst: 25 },
+  wechselnd: { weitblick: 4, geld: 1.6, rost: 0.8, spannung: 0.5, waerme: 0.9, mut: 1, angst: 60 },
+  planlos: { weitblick: 1, geld: 1, rost: 0, spannung: 0, waerme: 0, mut: 1, angst: 0 },
+}
+
+/** Wie weh ein schwarzer Chip auf diesem Feld tut. */
+function rostWert(s: GameState, t: Tile): number {
+  const k = n(t, 'schwarz')
+  if (k === 0) return 0
+  if (t.kind === 'fluss') return k * 0.5
+  if (t.kind === 'endlager' || t.kind === 'filter') return k * 0.12
+  const wichtig: Partial<Record<Tile['kind'], number>> = {
+    kammer: 2.2, trommel: 1, turbine: 1.2, generator: 1.2, kondensator: 1, pumpe: 1.8, stab: 1.4, werkstatt: 0.6, becken: 0.5,
+    tauscher: 0.7, bypass: 0.5, druck: 0.3, entgaser: 0.6, kuehlturm: 0.5, sicherheit: 0.4, bremse: 0.2, automatik: 0.2, notaus: 0.2,
+  }
+  const w = wichtig[t.kind] ?? 0.5
+  return w * k + (kaputt(s, t) ? w * 2.5 : 0) + (heil(s, t) === 1 ? w : 0)
+}
+
+export function bewerte(s: GameState, g: Gewicht): number {
+  let v = 0
+  let lauf = s
+  let nutz = 1
+  let bestDreh = -9
+  for (let r = 1; r <= g.weitblick; r++) {
+    const kasse = lauf.schichtkasse
+    const a = anlageLaeuft(lauf, 'leise')
+    if (a.geschmolzen || a.stillgelegt) return v - (r === 1 ? 900 : r === 2 ? 60 : r === 3 ? 14 : 5)
+    v += (a.state.schichtkasse - kasse) * g.geld * nutz
+    lauf = a.state
+    if (!amNetz(lauf) && heil(lauf, eins(lauf, 'generator')) > 0) {
+      const dreh = n(eins(lauf, 'turbine'), 'dreh')
+      bestDreh = Math.max(bestDreh, 6 - Math.abs(dreh - s.balance.syncDrehzahl) * 1.2 - r * 0.8)
+    }
+    for (const k of alle(lauf, 'kammer')) {
+      const h = n(k, 'waerme')
+      v -= g.waerme * h * h * 0.35 * nutz
+    }
+    v -= g.spannung * Math.abs(lauf.spannung) * nutz * 0.6
+    nutz *= 0.8
+  }
+  if (!amNetz(s)) v -= 14 - Math.max(-6, bestDreh)
+  for (const t of lauf.tiles) v -= rostWert(lauf, t) * g.rost
+  let reserve = 0
+  for (const t of lauf.tiles) reserve += wasser(t) * (t.kind === 'kammer' ? 0.35 : 0.2)
+  v += Math.min(4, reserve)
+  v -= n(eins(lauf, 'fluss'), 'gruen') * 0.25
+  // Dampf in der Trommel ist nächste Runde Strom.
+  if (amNetz(lauf)) v += Math.min(dampf(eins(lauf, 'trommel')), bedarfJetzt(lauf)) * 0.3
+  return v
+}
+
+function wendeAn(s: GameState, m: Move): GameState {
+  const next = cloneState(s)
+  fuehreAus(next, m)
+  return next
+}
+
+/** Schmale Strahlsuche über die Handgriffe einer Runde. */
+export function plane(s: GameState, art: BotArt, breite = 3): Move[] {
+  const g = GEWICHT[art]
+  type Ast = { s: GameState; wert: number; weg: Move[] }
+  let best: Ast = { s, wert: bewerte(s, g), weg: [] }
+  let strahl: Ast[] = [best]
+  const kandidaten: Ast[] = [best]
+  while (true) {
+    const neu: Ast[] = []
+    for (const ast of strahl) {
+      for (const m of legalMoves(ast.s)) {
+        const z = wendeAn(ast.s, m)
+        neu.push({ s: z, wert: bewerte(z, g), weg: [...ast.weg, m] })
+      }
+    }
+    if (neu.length === 0) break
+    neu.sort((a, b) => b.wert - a.wert)
+    strahl = neu.slice(0, breite)
+    kandidaten.push(...strahl)
+    if (strahl[0].s.handgriffe <= 0 || strahl[0].weg.length >= 8) break
+  }
+  kandidaten.sort((a, b) => b.wert - a.wert)
+  let hoch = -Infinity
+  for (const k of kandidaten.slice(0, 7)) {
+    const wert = k.wert - 0.02 * k.weg.length - risiko(k.s, 16) * g.angst
+    if (wert > hoch) {
+      hoch = wert
+      best = k
+    }
+  }
+  return best.weg
+}
+
+export interface Zuege {
+  state: GameState
+  beendet: boolean
+}
+
+function versucheKarte(s: GameState, art: BotArt): GameState {
+  const p = s.players[s.aktiv]
+  if (p.hand.length === 0 || s.karteGespielt) return s
+  const g = GEWICHT[art]
+  const basis = bewerte(s, g)
+  let best = s
+  let bestWert = basis + (p.hand.length >= s.balance.kartenMax ? 0.4 : 1.6)
+  p.hand.forEach((karte, i) => {
+    if (karte === 'sitzung' || karte === 'ueberstunden') return
+    if (karte === 'moskau' && dampf(eins(s, 'trommel')) === 0) return
+    if (!karteSpielbar(s, karte).ok) return
+    const ziele = kartenZiele(s, karte)
+    for (const z of ziele === 'tisch' ? [undefined] : ziele) {
+      const r = spieleKarte(s, i, z, true)
+      if (!r.ok) continue
+      let wert = bewerte(r.state, g)
+      if (karte === 'brigade') wert += s.handgriffe <= 2 ? 3 : 0.5
+      if (karte === 'bauteil') wert += 1.8
+      if (karte === 'bescheinigung') wert += s.verschleissStufe * 1.6 * g.rost
+      if (wert > bestWert) {
+        bestWert = wert
+        best = r.state
+      }
+    }
+  })
+  return best
+}
+
+export function willUebergeben(s: GameState, art: BotArt): boolean {
+  if (!darfUebergeben(s).ok) return false
+  if (mussUebergeben(s)) return true
+  if (art === 'planlos') {
+    const holder = { rng: (s.rng ^ (s.runde * 7919)) >>> 0 }
+    return nextInt(holder, 6) === 0
+  }
+  if (art === 'wechselnd') return s.rundenInSchicht >= 1 && s.schichtkasse >= 0
+  const weg = plane(s, art)
+  let z = s
+  for (const m of weg) z = wendeAn(z, m)
+  const a = anlageLaeuft(z, 'leise')
+  const droht = Boolean(a.geschmolzen) || a.stillgelegt || risiko(z, 24) > GEWICHT[art].mut
+  if (art === 'vorsichtig') return droht || (s.handgriffe <= 2 && s.schichtkasse > 0)
+  return droht && s.schichtkasse > 0
+}
+
+/** Spielt eine Runde (oder übergibt). */
+export function botZug(s: GameState, art: BotArt): GameState {
+  if (s.phase === 'uebergabe') return antreten(s)
+  if (willUebergeben(s, art)) {
+    const r = uebergeben(s, true)
+    if (r.ok) return r.state
+  }
+  let z = s
+  if (art === 'planlos') {
+    const holder = { rng: (s.rng ^ (s.runde * 104729)) >>> 0 }
+    for (let i = 0; i < 12; i++) {
+      if (nextInt(holder, 8) === 0 && z.players[z.aktiv].hand.length > 0) {
+        const idx = nextInt(holder, z.players[z.aktiv].hand.length)
+        const ziele = kartenZiele(z, z.players[z.aktiv].hand[idx])
+        const r = spieleKarte(z, idx, ziele === 'tisch' ? undefined : ziele[nextInt(holder, Math.max(1, ziele.length))], true)
+        if (r.ok) z = r.state
+        if (z.phase !== 'spiel') return z
+      }
+      const moves = legalMoves(z)
+      if (moves.length === 0) break
+      z = wendeAn(z, moves[nextInt(holder, moves.length)])
+    }
+    return rundeBeenden(z, true).state
+  }
+  z = versucheKarte(z, art)
+  if (z.phase !== 'spiel') return z
+  for (const m of plane(z, art)) z = wendeAn(z, m)
+  return rundeBeenden(z, true).state
+}
