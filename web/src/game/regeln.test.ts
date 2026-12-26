@@ -502,6 +502,17 @@ describe('Robustheit', () => {
       expect(lage.punkte).toHaveLength(s.tiles.length)
       const graph = nachbarn(lage.punkte, lage.w)
       expect(graph.every((n) => n.length > 0)).toBe(true)
+      const gesehen = new Set([0])
+      const offen = [0]
+      while (offen.length > 0) {
+        const i = offen.pop()!
+        for (const j of graph[i]) {
+          if (gesehen.has(j)) continue
+          gesehen.add(j)
+          offen.push(j)
+        }
+      }
+      expect(gesehen.size, `${s.szenario} hängt zusammen`).toBe(s.tiles.length)
     }
     const lehreLage = besteLage(lehre.tiles, 1366, 640)
     const nah = (a: string, b: string) => {

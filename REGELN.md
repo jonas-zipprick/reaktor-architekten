@@ -32,7 +32,7 @@ Dazu Münzen, eine Spannungsleiste von −5 bis +5, Bedarfskarten (1, 1, 1, 1, 1
 
 **Lehranlage, 8 Felder:** Fluss, Zwischenlager, Kammer, Turbine, Generator, Netz, dazu Kontrollstab und Kondensator. Wasser kommt aus Fluss oder Kondensator direkt in die Kammer. Dampf geht direkt von der Kammer auf die Turbine.
 
-**Fünfjahresplan, 16 Felder:** die sechs Grundfelder, dazu 10 blind gezogene. Im Beutel liegen je 3 Kontrollstäbe, Kondensatoren, Kühlbecken und Bypässe, je 2 Kammern, Dampftrommeln, Druckbehälter, Kühltürme, Sicherheitsventile, Entgaser, Wasserfilter, Werkstätten, Endlager, Turbinenbremsen und Wärmetauscher, je 1 Synchronautomatik und Notabschaltung. Was fehlt, fehlt. Ohne Trommel geht der Dampf direkt auf die Turbine. Ohne Becken kommt das Wasser aus Fluss oder Kondensator.
+**Fünfjahresplan, 16 Felder:** die sechs Grundfelder, dazu 10 blind gezogene. Die Felder liegen so, dass die Leitungen kurz bleiben. Die Lage auf dem Brett ändert an den Wegen nichts. Im Beutel liegen je 3 Kontrollstäbe, Kondensatoren, Kühlbecken und Bypässe, je 2 Kammern, Dampftrommeln, Druckbehälter, Kühltürme, Sicherheitsventile, Entgaser, Wasserfilter, Werkstätten, Endlager, Turbinenbremsen und Wärmetauscher, je 1 Synchronautomatik und Notabschaltung. Was fehlt, fehlt. Ohne Trommel geht der Dampf direkt auf die Turbine. Ohne Becken kommt das Wasser aus Fluss oder Kondensator.
 
 Startbestand: Zwischenlager 3 Uran, jeder Kontrollstab 2 Absorptions-Chips, Kammer leer, Balken 0. Kühlbecken 6 Wasser, falls eines gezogen wurde. Kondensator 4 Wasser, Fluss 2 schwarze Chips, Generator der Stecker. Jeder bekommt 10 Rubel und 2 Regierungskontakte.
 
