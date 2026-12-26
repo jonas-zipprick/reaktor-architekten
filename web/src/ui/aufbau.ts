@@ -64,9 +64,9 @@ export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
       const r = klein ? 15 : 14
       const breit = klein ? 188 : 180
       return [
-        ...fuelle(reihe(uran, klein ? -28 : -24, breit, r), [...mal(t, 'uran'), ...mal(t, 'xenon')], 0, 'uran'),
-        ...fuelle(reihe(s.balance.kammerWasser, klein ? 7 : 9, breit, r), wasserChips(t), 0, 'wasser'),
-        ...fuelle(reihe(Math.max(p, heiss + schwarz), klein ? 43 : 43, 180, klein ? 17 : 16), mal(t, 'waerme'), schwarz, 'waerme'),
+        ...fuelle(reihe(uran, klein ? -23 : -24, breit, r), [...mal(t, 'uran'), ...mal(t, 'xenon')], 0, 'uran'),
+        ...fuelle(reihe(s.balance.kammerWasser, 9, breit, r), wasserChips(t), 0, 'wasser'),
+        ...fuelle(reihe(Math.max(p, heiss + schwarz), 43, 180, klein ? 17 : 16), mal(t, 'waerme'), schwarz, 'waerme'),
       ]
     }
     case 'stab':

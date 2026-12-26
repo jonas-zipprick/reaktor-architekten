@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Szenario } from '../game/ablauf.ts'
 import { ladeEinstellungen, ladePartie, raeumeAltesAuf, sichereEinstellungen, type Einstellungen } from '../game/storage.ts'
-import { Blatt, Ende, FeldBlatt, Regelheft, Schichtbuch, Uebergabe } from './Blaetter.tsx'
+import { Blatt, Ende, FeldBlatt, Lieferschein, Regelheft, Schichtbuch, Uebergabe } from './Blaetter.tsx'
 import { Brett } from './Brett.tsx'
 import { Buero } from './Buero.tsx'
 import { tipp as naechsterTipp } from './einfuehrung.ts'
@@ -10,7 +10,7 @@ import { StartBild, zufallsSeed } from './Start.tsx'
 import { stelleTon } from './ton.ts'
 import { useSpiel } from './useSpiel.ts'
 
-type Offen = null | 'menue' | 'regeln' | 'buero' | 'log' | { feld: string }
+type Offen = null | 'lieferung' | 'menue' | 'regeln' | 'buero' | 'log' | { feld: string }
 
 const TEMPO: [Einstellungen['tempo'], string][] = [
   ['ruhig', 'Ruhig'],
@@ -35,18 +35,18 @@ export function App() {
   const [amTisch, setAmTisch] = useState(false)
   const [offen, setOffen] = useState<Offen>(null)
   const [vorschauAn, setVorschauAn] = useState(false)
-  const { s, zeige, film } = spiel
+  const { s, zeige, film, gefahr } = spiel
 
   const beginne = (szenario: Szenario, spieler: string[], seed: string) => {
     setEinst({ ...einst, namen: spieler })
     spiel.beginne({ szenario, spieler, seed, balance: einst.balance, mechanics: einst.mechanics })
     setAmTisch(true)
-    setOffen(null)
+    setOffen(szenario === 'zufall' ? 'lieferung' : null)
     setVorschauAn(false)
   }
 
   const lehrt = Boolean(s && s.szenario === 'lehre' && !einst.einfuehrungFertig && s.phase === 'spiel')
-  const tipp = useMemo(() => (lehrt && s && !film ? naechsterTipp(s) : null), [lehrt, s, film])
+  const tipp = useMemo(() => (lehrt && s && !film ? naechsterTipp(s, gefahr) : null), [lehrt, s, film, gefahr])
 
   const { hand, karte, weiter, legZurueck, zurueck, beendeRunde } = spiel
   useEffect(() => {
@@ -75,6 +75,7 @@ export function App() {
   const blaetter = (
     <>
       {offen === 'regeln' && <Regelheft s={amTisch ? s : null} onZu={zu} />}
+      {offen === 'lieferung' && s && <Lieferschein s={s} onZu={zu} />}
       {offen === 'log' && s && <Schichtbuch s={s} onZu={zu} />}
       {offen === 'buero' && (
         <Buero
@@ -173,9 +174,9 @@ export function App() {
 
   const kopfstand = film ? zeige : s
   return (
-    <div className={`tisch ${spiel.gefahr >= 0.34 && !film ? 'alarm' : ''} ${film?.steps[film.i]?.titel === 'Kernschmelze' ? 'schmilzt' : ''}`}>
+    <div className={`tisch ${gefahr >= 0.34 && !film ? 'alarm' : ''} ${film?.steps[film.i]?.titel === 'Kernschmelze' ? 'schmilzt' : ''}`}>
       <Kopf s={kopfstand} onMenue={() => setOffen('menue')} />
-      <Brett spiel={spiel} zeige={zeige} onInfo={(id) => setOffen({ feld: id })} zeigt={{ von: tipp?.von, nach: tipp?.nach }} vorschauAn={vorschauAn} />
+      <Brett spiel={spiel} zeige={zeige} onInfo={(id) => setOffen({ feld: id })} zeigt={{ von: tipp?.von, nach: tipp?.nach, n: tipp?.n }} vorschauAn={vorschauAn} />
       <Fuss spiel={spiel} tipp={tipp} vorschauAn={vorschauAn} onVorschau={setVorschauAn} onLog={() => setOffen('log')} />
       {s.phase === 'uebergabe' && !film && <Uebergabe s={s} onAntritt={spiel.antritt} />}
       {blaetter}

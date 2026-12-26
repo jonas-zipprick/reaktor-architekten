@@ -1,5 +1,5 @@
 import { darfUebergeben, karteSpielbar, kartenZiele, mussUebergeben } from '../game/ablauf.ts'
-import { feld } from '../game/anlage.ts'
+import { feld, n } from '../game/anlage.ts'
 import { CARD_INFO } from '../game/karten.ts'
 import { gratisReparatur, pruefe } from '../game/moves.ts'
 import type { Fam, GameState } from '../game/types.ts'
@@ -217,8 +217,13 @@ function keinZiel(s: GameState, fam: Fam, from: string): string {
 function gleichText(s: GameState, b: NonNullable<Spiel['blick']>): string {
   if (b.geschmolzen) return 'Kernschmelze, wenn nichts passiert.'
   if (!s.warAmNetz) {
-    const dreh = `Drehzahl ${b.drehzahl}`
-    return b.drehzahl === s.balance.syncDrehzahl ? `${dreh}, bereit fürs Netz` : dreh
+    const jetzt = n(s.tiles.find((t) => t.kind === 'turbine')!, 'dreh')
+    if (jetzt === s.balance.syncDrehzahl) return `Drehzahl ${jetzt} passt. Netzstecker jetzt ins Netz${b.drehzahl === jetzt ? '' : `, sonst sind es ${b.drehzahl}`}.`
+    if (b.drehzahl === s.balance.syncDrehzahl) return `Drehzahl ${b.drehzahl}, bereit fürs Netz`
+    if (b.drehzahl > 0) return `Drehzahl ${b.drehzahl}, das Netz will ${s.balance.syncDrehzahl}`
+    const kammern = s.tiles.filter((t) => t.kind === 'kammer')
+    if (kammern.every((t) => n(t, 'uran') === 0)) return 'Nichts. In der Kammer fehlt Uran.'
+    return b.fluesse.some((f) => f.to.startsWith('trommel')) ? 'Der erste Dampf steigt in die Trommel' : 'Kein Dampf. In der Kammer fehlt Wasser.'
   }
   const v = b.spannung
   const teile = [`${b.strom} Strom`, `Bedarf ${b.bedarf}`]

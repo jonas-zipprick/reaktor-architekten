@@ -1,4 +1,7 @@
 import { amNetz, bedarfJetzt, dampf, eins, feld, n, plaetze, wasser } from '../game/anlage.ts'
+import { mussUebergeben } from '../game/ablauf.ts'
+import { pruefe } from '../game/moves.ts'
+import { risiko } from '../game/risiko.ts'
 import type { GameState, Tile } from '../game/types.ts'
 import { vorschau } from '../game/vorschau.ts'
 
@@ -6,6 +9,8 @@ export interface Tipp {
   text: string
   von?: string
   nach?: string
+  /** So viele Chips meint der Satz. Beim Aufnehmen liegen gleich so viele in der Hand. */
+  n?: number
   knopf?: 'runde' | 'uebergabe'
 }
 
@@ -28,7 +33,7 @@ const kaputtestes = (s: GameState): Tile | undefined =>
  * Der nächste sinnvolle Satz für die Lehranlage. Folgt dem Zustand statt einem Drehbuch,
  * damit Abweichungen die Einführung nicht aus dem Tritt bringen.
  */
-export function tipp(s: GameState): Tipp | null {
+export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   const kann = kannSchon(s)
   const kammer = eins(s, 'kammer')
   const trommel = eins(s, 'trommel')
@@ -39,30 +44,44 @@ export function tipp(s: GameState): Tipp | null {
   const quelle = ['becken-1', 'kondensator-1', 'fluss-1'].map((id) => feld(s, id)).find((t) => t && (t.kind === 'fluss' || wasser(t) > 0))
   const v = vorschau(s)
 
+  if (mussUebergeben(s)) {
+    return { text: 'Deine Hände zittern, kein Handgriff übrig. Die Schicht ist vorbei. Übergib.', knopf: 'uebergabe' }
+  }
   if (v.geschmolzen && s.handgriffe > 0) {
     return { text: 'Halt. So schmilzt der Kern noch diese Runde. Wasser hinein oder Uran heraus.', von: quelle?.id, nach: kammer.id }
   }
   const kammerDanach = feld(v.nachher, kammer.id)
   const restwaerme = kammerDanach ? n(kammerDanach, 'waerme') : 0
-  if (s.runde > 1 && restwaerme >= 2 && s.handgriffe > 0 && wasser(kammer) < s.balance.kammerWasser) {
+  const jetztStecken = !amNetz(s) && dreh >= s.balance.syncDrehzahl && s.handgriffe > 0
+  if (s.runde > 1 && restwaerme >= 2 && !jetztStecken && s.handgriffe > 0 && wasser(kammer) < s.balance.kammerWasser) {
     return { text: `Das Wasser reicht nicht für alle Wärme. ${restwaerme} bleiben in der Kammer liegen, und mehr als ${plaetze(s, kammer) - n(kammer, 'schwarz')} hält sie nicht aus. Trag Wasser nach.`, von: quelle?.id, nach: kammer.id }
+  }
+  if (s.runde > 1 && gefahr >= 0.05 && !jetztStecken && s.handgriffe > 0 && wasser(kammer) < s.balance.kammerWasser) {
+    return { text: `Schmelzgefahr ${Math.round(gefahr * 100)} %: Eine schlechte Verschleißkarte, und es wird warm. Mehr Wasser in der Kammer beruhigt alle.`, von: quelle?.id, nach: kammer.id }
   }
   if (!amNetz(s)) {
     if (s.runde === 1) {
       if (blau < 3) return { text: 'Erst Wasser: Tippe auf das Kühlbecken, dann auf die Kammer.', von: quelle?.id, nach: kammer.id }
       if (uran === 0) return { text: 'Jetzt Uran vom Kontrollstab in die Kammer. In eine Hand passen drei.', von: 'stab-1', nach: kammer.id }
-      if (uran < 4 && s.handgriffe > 0) return { text: `Volllast sind 4 Uran. Hol noch ${4 - uran}.`, von: 'stab-1', nach: kammer.id }
+      if (uran < 4 && s.handgriffe > 0) return { text: `Volllast sind 4 Uran. Hol noch ${4 - uran}.`, von: 'stab-1', nach: kammer.id, n: 4 - uran }
       if (blau < 6 && s.handgriffe > 0) return { text: 'Ein Handgriff bleibt. Nimm noch 3 Wasser als Reserve.', von: quelle?.id, nach: kammer.id }
       return { text: 'Mehr brauchst du nicht zu tun. Beende die Runde, dann arbeitet die Anlage von selbst.', knopf: 'runde' }
     }
     const d = dampf(trommel)
     const danach = dreh + d
     const fehlt = s.balance.syncDrehzahl - danach
-    if (dreh === s.balance.syncDrehzahl) return { text: 'Drehzahl 8, genau richtig. Trag den Netzstecker vom Generator ins Netz.', von: 'generator-1', nach: 'netz-1' }
-    if (dreh > s.balance.syncDrehzahl) return { text: `Drehzahl ${dreh}, zu schnell. Jede Stufe über 8 kostet beim Einstecken einen schwarzen Chip. Ohne Dampf läuft sie aus.`, von: 'generator-1', nach: 'netz-1' }
+    if (jetztStecken) {
+      const zuviel = dreh - s.balance.syncDrehzahl
+      if (zuviel === 0) return { text: 'Drehzahl 8, genau richtig. Trag den Netzstecker vom Generator ins Netz.', von: 'generator-1', nach: 'netz-1' }
+      return {
+        text: `Drehzahl ${dreh}, etwas schnell. Einstecken kostet den Generator ${zuviel} schwarze${zuviel === 1 ? 'n Chip' : ' Chips'}. Warten macht es selten besser.`,
+        von: 'generator-1',
+        nach: 'netz-1',
+      }
+    }
     if (dreh + d === s.balance.syncDrehzahl) return { text: `Dreht mit ${dreh}, dazu ${d} Dampf: Nach dieser Runde steht die Turbine auf 8.`, knopf: 'runde' }
     if (d > 0 && fehlt > 0 && fehlt < uran && s.handgriffe > 0) {
-      return { text: `Nach dieser Runde dreht die Turbine mit ${danach}. Dann fehlt nur noch ${fehlt}, und dafür genügt ${fehlt} Uran. Leg ${uran - fehlt} zurück auf den Kontrollstab.`, von: kammer.id, nach: 'stab-1' }
+      return { text: `Nach dieser Runde dreht die Turbine mit ${danach}. Dann fehlt nur noch ${fehlt}, und dafür genügt ${fehlt} Uran. Leg ${uran - fehlt} zurück auf den Kontrollstab.`, von: kammer.id, nach: 'stab-1', n: uran - fehlt }
     }
     if (d > 0 && s.runde > 2) return { text: `Nach dieser Runde dreht die Turbine mit ${danach}. Das Ziel ist ${s.balance.syncDrehzahl}.`, knopf: 'runde' }
     if (d > 0) return { text: `Wärme und Wasser wurden zu Dampf. Jeder Dampf dreht die Turbine um 1 hoch, das Ziel ist 8. Beende die Runde.`, knopf: 'runde' }
@@ -73,11 +92,11 @@ export function tipp(s: GameState): Tipp | null {
   const amStab = n(feld(s, 'stab-1') ?? kammer, 'uran')
   if (!kann.netz) {
     const satz = `Jeder Dampf ist jetzt 1 Strom und 1 Rubel. Nächste Runde will das Netz ${will}, also gehören jetzt ${will} Uran in die Kammer.`
-    if (s.handgriffe > 0 && uran < will && amStab > 0) return { text: satz, von: 'stab-1', nach: kammer.id }
-    if (s.handgriffe > 0 && uran > will) return { text: satz, von: kammer.id, nach: 'stab-1' }
+    if (s.handgriffe > 0 && uran < will && amStab > 0) return { text: satz, von: 'stab-1', nach: kammer.id, n: will - uran }
+    if (s.handgriffe > 0 && uran > will) return { text: satz, von: kammer.id, nach: 'stab-1', n: uran - will }
     return { text: `Was vom Bedarf abweicht, sammelt sich als Spannung. Über +${s.balance.spannungsgrenze} trennt das Netz, unter −${s.balance.spannungsgrenze} ist die Stadt dunkel.`, knopf: 'runde' }
   }
-  if (!kann.kasse && s.schichtkasse >= 4 && s.rundenInSchicht >= 3 && !s.angefasst) {
+  if (!kann.kasse && s.schichtkasse >= 4 && s.rundenInSchicht >= 3 && !s.angefasst && gefahr < 0.1) {
     return {
       text: `Du wirst müde: noch ${s.handgriffe} Handgriff${s.handgriffe === 1 ? '' : 'e'}. Und ${s.schichtkasse} Rubel sind erst nach der Übergabe sicher. ${s.solo ? 'Übergib, ich passe eine Runde auf.' : 'Übergib.'}`,
       knopf: 'uebergabe',
@@ -92,8 +111,9 @@ export function tipp(s: GameState): Tipp | null {
   const vz = uebernaechste > 0 ? '+' : '−'
   if (Math.abs(uebernaechste) >= 3 && s.handgriffe > 0) {
     const satz = `Bleibt das so, steht die Spannung in zwei Runden bei ${vz}${Math.abs(uebernaechste)}.`
-    if (uebernaechste > 0 && uran > 0) return { text: `${satz} Leg Uran zurück auf den Kontrollstab.`, von: kammer.id, nach: 'stab-1' }
-    if (uebernaechste < 0) return { text: `${satz} Mehr Uran in die Kammer, und denk an das Wasser.`, von: amStab > 0 ? 'stab-1' : 'lager-1', nach: kammer.id }
+    if (uebernaechste > 0 && uran > 0 && pruefe(s, 'uran', kammer.id, 'stab-1').max > 0) return { text: `${satz} Leg Uran zurück auf den Kontrollstab.`, von: kammer.id, nach: 'stab-1', n: Math.min(uran, uebernaechste) }
+    const uranVon = ['stab-1', 'lager-1'].find((id) => pruefe(s, 'uran', id, kammer.id).max > 0 && (id === 'lager-1' || amStab > 0))
+    if (uebernaechste < 0 && uranVon) return { text: `${satz} Mehr Uran in die Kammer, und denk an das Wasser.`, von: uranVon, nach: kammer.id }
   }
   if (istEingefuehrt(s)) {
     return { text: 'Mehr weiß ich auch nicht. Ab jetzt steht hier, was gleich passiert. Tippe darauf, dann siehst du die Wege auf dem Plan.', knopf: 'runde' }

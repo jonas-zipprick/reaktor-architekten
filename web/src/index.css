@@ -171,6 +171,7 @@ p {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
+  overflow: clip;
   position: relative;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .6' numOctaves='3' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),
@@ -1168,6 +1169,14 @@ li.gut {
   display: grid;
   gap: 12px 24px;
   grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+}
+
+.felderliste.einspaltig {
+  grid-template-columns: 1fr;
+}
+
+.bildchen {
+  align-self: flex-start;
 }
 
 .legende li,

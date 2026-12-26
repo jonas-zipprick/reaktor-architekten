@@ -304,7 +304,7 @@ export function spieleKarte(s: GameState, index: number, zielId?: string, leise 
   next.angefasst = true
   next.stats.karten[karte] = (next.stats.karten[karte] ?? 0) + 1
   const ziel = zielId ? feld(next, zielId) : undefined
-  let text = `${CARD_INFO[karte].name}.`
+  let text = CARD_INFO[karte].text
   switch (karte) {
     case 'schwager':
       if (ziel) {

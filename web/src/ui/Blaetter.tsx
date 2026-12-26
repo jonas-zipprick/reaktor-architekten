@@ -132,6 +132,37 @@ function FeldEintrag({ kind, fehlt }: { kind: TileKind; fehlt: boolean }) {
   )
 }
 
+/** Was am meisten wehtut, wenn es fehlt, zuerst. */
+const WICHTIG: TileKind[] = ['stab', 'pumpe', 'kondensator', 'becken', 'bypass', 'kuehlturm', 'endlager', 'werkstatt']
+
+export function Lieferschein({ s, onZu }: { s: GameState; onZu: () => void }) {
+  const fehlt = WICHTIG.filter((k) => alle(s, k).length === 0).slice(0, 4)
+  const kammern = alle(s, 'kammer').length
+  return (
+    <Blatt titel="Lieferschein" onZu={onZu}>
+      <p>
+        {s.tiles.length} Felder geliefert, davon {kammern === 1 ? 'eine Kammer' : `${kammern} Kammern`}. {kammern > 1 && 'Eine genügt zum Anfahren. '}
+        {fehlt.length > 0 ? 'Der Rest ist unterwegs, seit 1974:' : 'Es fehlt nichts. Das ist verdächtig.'}
+      </p>
+      <ul className="felderliste einspaltig">
+        {fehlt.map((k) => (
+          <li key={k}>
+            <span className={`bildchen zone-${TILE_INFO[k].zone}`}>
+              <BildSvg kind={k} />
+            </span>
+            <span>
+              <b>{TILE_INFO[k].name} fehlt.</b> {TILE_INFO[k].ohne}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <button className="knopf haupt gross" onClick={onZu}>
+        Empfang bestätigen
+      </button>
+    </Blatt>
+  )
+}
+
 export function FeldBlatt({ s, id, onZu }: { s: GameState; id: string; onZu: () => void }) {
   const t = feld(s, id)
   if (!t) return null
@@ -179,6 +210,7 @@ export function Uebergabe({ s, onAntritt }: { s: GameState; onAntritt: () => voi
   const alt = s.stats.schichtBuch[s.stats.schichtBuch.length - 1]
   const maschinen = s.tiles.filter((t) => t.kind !== 'fluss' && t.kind !== 'endlager' && t.kind !== 'filter')
   const schwarz = maschinen.reduce((a, t) => a + n(t, 'schwarz'), 0)
+  const orte = maschinen.filter((t) => n(t, 'schwarz') > 0).length
   const kaputt = maschinen.filter((t) => n(t, 'schwarz') > 0 && n(t, 'schwarz') >= (s.balance.plaetze[t.kind as 'kammer'] ?? 99))
   const heiss = alle(s, 'kammer').reduce((a, k) => a + n(k, 'waerme'), 0)
   const r = Math.round(risiko(s) * 100)
@@ -193,9 +225,9 @@ export function Uebergabe({ s, onAntritt }: { s: GameState; onAntritt: () => voi
           </p>
         )}
         <ul className="maengel">
-          <li>{schwarz === 0 ? 'Kein sichtbarer Verschleiß' : `${schwarz} schwarze Chips an ${maschinen.filter((t) => n(t, 'schwarz') > 0).length} Feldern`}</li>
+          <li>{schwarz === 0 ? 'Kein sichtbarer Verschleiß' : `${schwarz} schwarze${schwarz === 1 ? 'r Chip' : ' Chips'} auf ${orte} ${orte === 1 ? 'Feld' : 'Feldern'}`}</li>
           <li>{kaputt.length === 0 ? 'Alle Felder laufen' : `Kaputt: ${kaputt.map((t) => t.name).join(', ')}`}</li>
-          <li>{heiss === 0 ? 'Keine Restwärme' : `${heiss} Wärme liegt noch in den Kammern`}</li>
+          <li>{heiss === 0 ? 'Keine Restwärme' : `${heiss} Wärme liegt noch in ${alle(s, 'kammer').length === 1 ? 'der Kammer' : 'den Kammern'}`}</li>
           <li className={r > 0 ? 'schlimm' : ''}>Schmelzgefahr ohne Eingriff: {r} %</li>
         </ul>
         <button className="knopf haupt gross" onClick={onAntritt} autoFocus>

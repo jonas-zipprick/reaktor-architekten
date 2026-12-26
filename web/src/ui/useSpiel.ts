@@ -167,7 +167,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   )
 
   const nimm = useCallback(
-    (from: string, fam: Fam) => {
+    (from: string, fam: Fam, wunsch?: number) => {
       if (!s || film) return
       const t = feld(s, from)
       const g = t && griffe(s, t).find((x) => x.fam === fam)
@@ -182,7 +182,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       TON.nehmen()
       setHand((h) => {
         if (h && h.from === from && h.fam === fam) return { ...h, n: h.n > 1 ? h.n - 1 : g.max }
-        return { from, fam, n: g.max, max: g.max }
+        return { from, fam, n: wunsch ? Math.max(1, Math.min(g.max, wunsch)) : g.max, max: g.max }
       })
     },
     [s, film, melde],

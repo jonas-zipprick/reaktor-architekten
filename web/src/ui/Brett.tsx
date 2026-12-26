@@ -13,7 +13,7 @@ interface Props {
   zeige: GameState
   onInfo: (tileId: string) => void
   /** Felder, auf die die Einführung zeigt. */
-  zeigt: { von?: string; nach?: string }
+  zeigt: { von?: string; nach?: string; n?: number }
   vorschauAn: boolean
 }
 
@@ -94,6 +94,8 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
     if (geist.current) geist.current.style.transform = `translate(${x}px, ${y}px)`
   }
 
+  const wunsch = (id: string, fam: Fam) => (fam === 'uran' && zeigt.von === id ? zeigt.n : undefined)
+
   const tippe = (t: Tile, fam: Fam | null) => {
     if (karte !== null) {
       if (ziele.has(t.id)) spiel.spiele(karte, t.id)
@@ -118,7 +120,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
       spiel.lege(t.id)
       return
     }
-    if (fam) spiel.nimm(t.id, fam)
+    if (fam) spiel.nimm(t.id, fam, wunsch(t.id, fam))
     else onInfo(t.id)
   }
 
@@ -160,7 +162,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
       if (karte !== null) return
       d.zieht = true
       setMaus(true)
-      if (!hand || hand.from !== d.id || hand.fam !== d.fam) spiel.nimm(d.id, d.fam)
+      if (!hand || hand.from !== d.id || hand.fam !== d.fam) spiel.nimm(d.id, d.fam, wunsch(d.id, d.fam))
     }
   }
 
@@ -310,7 +312,7 @@ function Leitungen({ lage, von, zu, aktiv, fam }: { lage: Lage; von: { x: number
     <svg className="leitungen" width={lage.breite} height={lage.hoehe} aria-hidden="true">
       {zu.map(({ id, p }) =>
         p ? (
-          <g key={id} opacity={aktiv && aktiv !== id ? 0.18 : aktiv === id ? 1 : 0.5}>
+          <g key={id} opacity={aktiv && aktiv !== id && zu.some((z) => z.id === aktiv) ? 0.25 : aktiv === id ? 1 : 0.8}>
             <path d={kurve(von, p)} stroke="#1d1a17" strokeWidth={dick + 4} />
             <path d={kurve(von, p)} stroke={FARBE[fam]} strokeWidth={dick} />
             <path d={kurve(von, p)} stroke="#fff" strokeOpacity=".7" strokeWidth={dick * 0.3} strokeDasharray="3 14" className="stroemt" />

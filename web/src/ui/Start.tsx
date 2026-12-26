@@ -42,8 +42,8 @@ function Plakat() {
         <path d="M344 212l9-86h8l9 86M336 146h42M340 164h34M348 186l20-22M366 186l-20-22" />
         <path d="M400 150q-26 4-26-4M400 168q-28 4-28-4" strokeWidth="2" />
       </g>
-      <g transform="translate(92 214)">
-        <path d="M0 86V36q0-16 22-16t22 16v50z" fill="#c5402d" />
+      <g transform="translate(92 206)">
+        <path d="M0 98V36q0-16 22-16t22 16v62z" fill="#c5402d" />
         <circle cx="22" cy="4" r="14" fill="#f0c9a0" />
         <path d="M6 0q0-17 16-17T38 0l4 3H2z" fill="#2f7f88" />
         <path d="M40 40L86 6l6 8-44 44z" fill="#c5402d" />

@@ -131,7 +131,7 @@ export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProp
   if (gehoben) liste = hebeAb(liste, gehoben.fam, t.kind === 'fluss' && gehoben.fam === 'wasser' ? 0 : t.kind === 'lager' ? 0 : gehoben.n)
   const kaputt = liste.length > 0 && t.kind !== 'endlager' && t.kind !== 'filter' && n(t, 'schwarz') > 0 && n(t, 'schwarz') >= (s.balance.plaetze[t.kind as 'kammer'] ?? 99)
   const breite = klein ? 184 : 172
-  const schrift = Math.min(klein ? 25 : 18.5, breite / (t.name.length * 0.62))
+  const schrift = Math.min(klein ? 24 : 18.5, breite / (t.name.length * 0.62))
   const marken = t.kind === 'fluss' ? n(t, 'schwarz') + n(t, 'gruen') : 0
   return (
     <svg viewBox="-100 -116 200 238" className={`feld-svg ${rolle ? `ist-${rolle}` : ''}`} aria-hidden="true">
@@ -144,7 +144,7 @@ export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProp
         </g>
       </g>
       <path d="M-98-60H98" stroke="#2b2420" strokeWidth="1.6" opacity=".55" />
-      <text y={klein ? -41 : -44} className="f-titel" fontSize={schrift} textAnchor="middle">
+      <text y={klein ? -42 : -44} className="f-titel" fontSize={schrift} textAnchor="middle">
         {t.name}
       </text>
       <path d={HEX} fill="none" stroke="#2b2420" strokeOpacity=".45" strokeWidth="1.6" transform="scale(.955)" />

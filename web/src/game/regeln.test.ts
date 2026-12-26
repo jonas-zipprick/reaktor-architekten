@@ -7,6 +7,7 @@ import { risiko } from './risiko.ts'
 import { anlageLaeuft } from './round.ts'
 import type { Fam, GameState, TileKind } from './types.ts'
 import { vorschau } from './vorschau.ts'
+import { tipp } from '../ui/einfuehrung.ts'
 
 const ohneRost = { ...DEFAULT_MECHANICS, alterung: false, kontakte: false }
 
@@ -329,5 +330,27 @@ describe('Robustheit', () => {
     expect(mergeBalance('quatsch')).toEqual(DEFAULT_BALANCE)
     expect(mergeBalance({ handgriffe: 'x', plaetze: { kammer: 9, unfug: 3 }, bedarfKarten: [] }).plaetze.kammer).toBe(9)
     expect(mergeMechanics({ xenon: true, foo: 1 }).xenon).toBe(true)
+  })
+
+  it('bringt die Lehranlage allein mit Wassilis Hinweisen ans Netz', () => {
+    for (let i = 0; i < 40; i++) {
+      let s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: `lehre${i}` })
+      for (let k = 0; k < 60 && !amNetz(s); k++) {
+        const t = tipp(s)
+        expect(t, `Runde ${s.runde}`).not.toBeNull()
+        if (t?.von && t.nach) {
+          const [von, nach] = [t.von, t.nach]
+          const m = legalMoves(s)
+            .filter((x) => x.from === von && x.to === nach && x.n <= (t.n ?? 3))
+            .sort((a, b) => b.n - a.n)[0]
+          expect(m, `Runde ${s.runde}: ${t.text}`).toBeDefined()
+          s = zug(s, m.fam, m.from, m.to, m.n)
+        } else if (t?.knopf === 'uebergabe') {
+          const u = uebergeben(s, true)
+          if (u.ok) s = u.state
+        } else s = rundeBeenden(s, true).state
+      }
+      expect(amNetz(s), `lehre${i}`).toBe(true)
+    }
   })
 })
