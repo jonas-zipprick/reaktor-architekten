@@ -224,7 +224,7 @@ function dampfNach(s: GameState, from: Tile, to: Tile): Pruefung {
 }
 
 function schwarzNach(s: GameState, from: Tile, to: Tile): Pruefung {
-  if (from.kind === 'kammer' && n(from, 'uran') > 0) return nein('In eine strahlende Kammer geht niemand hinein. Erst das Uran herausholen.')
+  if (from.kind === 'kammer') return nein('In die Kammer geht niemand hinein. Schwarze Chips bleiben dort.')
   if (to.kind === 'endlager') {
     if (from.kind === 'endlager') return nein('Umlagern gilt nicht als Lösung.')
     const frei = heil(s, to)

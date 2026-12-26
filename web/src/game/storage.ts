@@ -26,6 +26,16 @@ export interface Rekord {
   szenario: string
 }
 
+/** Die Werkskammer hatte 5 Wärmeplätze. Wer sie nicht selbst verstellt hat, bekommt die neuen 6. */
+function alteKammer(balance: Balance, roh: unknown): Balance {
+  const plaetze = roh && typeof roh === 'object' ? (roh as { plaetze?: { kammer?: unknown } }).plaetze : undefined
+  if (plaetze?.kammer !== 5) return balance
+  const andereWieWerk = (Object.keys(DEFAULT_BALANCE.plaetze) as (keyof Balance['plaetze'])[])
+    .every((k) => k === 'kammer' || balance.plaetze[k] === DEFAULT_BALANCE.plaetze[k])
+  if (andereWieWerk) balance.plaetze.kammer = DEFAULT_BALANCE.plaetze.kammer
+  return balance
+}
+
 function lies(key: string): unknown {
   try {
     const text = localStorage.getItem(key)
@@ -66,7 +76,7 @@ export function alsPartie(x: unknown): GameState | null {
   if (s.phase === 'ende' && !s.ende) return null
   return {
     ...s,
-    balance: mergeBalance(s.balance),
+    balance: alteKammer(mergeBalance(s.balance), s.balance),
     mechanics: mergeMechanics(s.mechanics),
     players: s.players.map((p) => ({ ...p, hand: p.hand.filter((c) => c in CARD_INFO) })),
     log: Array.isArray(s.log) ? s.log : [],
@@ -90,7 +100,7 @@ export function sicherePartie(s: GameState | null): void {
 export function ladeEinstellungen(): Einstellungen {
   const x = lies(EINSTELLUNGEN) as Partial<Einstellungen> | null
   return {
-    balance: mergeBalance(x?.balance),
+    balance: alteKammer(mergeBalance(x?.balance), x?.balance),
     mechanics: mergeMechanics(x?.mechanics),
     tempo: x?.tempo === 'flott' || x?.tempo === 'aus' ? x.tempo : 'ruhig',
     ton: x?.ton !== false,

@@ -525,7 +525,7 @@ function berichtText(s: GameState): string {
   return zeilen.join('\n')
 }
 
-const BOT_NAME: Record<BotArt, string> = { vorsichtig: 'Vorsichtig', gierig: 'Gierig', wechselnd: 'Übergibt sofort', planlos: 'Planlos' }
+const BOT_NAME: Record<BotArt, string> = { vorsichtig: 'Vorsichtig', gierig: 'Gierig', wechselnd: 'Übergibt sofort', planlos: 'Planlos', repariert: 'Repariert zuerst' }
 
 function Bericht({ spiel, einst, sag }: { spiel: Spiel; einst: Einstellungen; sag: (t: string) => void }) {
   const s = spiel.s
@@ -569,7 +569,7 @@ function Bericht({ spiel, einst, sag }: { spiel: Spiel; einst: Einstellungen; sa
         </button>
       </div>
       <h3>Automatische Partien</h3>
-      <p>Vier Spielweisen spielen mit den eingestellten Werten allein gegen die Anlage.</p>
+      <p>Fünf Spielweisen spielen mit den eingestellten Werten allein gegen die Anlage.</p>
       <div className="reihe">
         <select value={szenario} onChange={(e) => setSzenario(e.target.value as 'lehre' | 'zufall')} aria-label="Anlage">
           <option value="zufall">Zufallsanlagen</option>

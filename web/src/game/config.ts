@@ -10,7 +10,7 @@ export const DEFAULT_BALANCE: Balance = {
   volleLadung: 4,
   kammerWasser: 6,
   plaetze: {
-    kammer: 5,
+    kammer: 6,
     trommel: 8,
     turbine: 6,
     generator: 8,

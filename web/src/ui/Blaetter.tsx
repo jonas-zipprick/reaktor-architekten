@@ -62,7 +62,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Du hast 6 je Runde. Ab der vierten Runde einer Schicht wird es weniger, aber nie unter 5. Übergeben darfst du nach der ersten Runde.
         </p>
         <p>
-          <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. Eine Kammer ohne freien Wärmeplatz schmilzt, wenn noch Uran, verbrauchtes Uran oder Wärme darin liegt.
+          <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. In die Kammer geht niemand hinein. Ist dort kein Wärmeplatz mehr frei, schmilzt der Kern.
         </p>
         <p>
           <b>Anfahren.</b> Ohne Netz dreht jeder frische Dampf die Turbine um 1 hoch. Du kannst Dampf sammeln und mehrere auf einmal legen. Bei 4 trägst du den Stecker vom Generator ins Netz, ab da ist jeder Dampf 1 Strom und 1 Rubel.

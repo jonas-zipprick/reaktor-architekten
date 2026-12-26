@@ -45,7 +45,7 @@ if (!isMainThread) {
 } else {
   const partien = Number(args.find((a) => /^\d+$/.test(a)) ?? 60)
   const nur = wert('--nur')
-  const arten = (wert('--art')?.split(',') ?? ['vorsichtig', 'gierig', 'wechselnd', 'planlos']) as BotArt[]
+  const arten = (wert('--art')?.split(',') ?? ['vorsichtig', 'gierig', 'wechselnd', 'planlos', 'repariert']) as BotArt[]
   const patch = balancePatch(wert('--b'))
   const felder = wert('--felder')?.split(',') as TileKind[] | undefined
   const auftraege: Auftrag[] = []
@@ -75,7 +75,7 @@ if (!isMainThread) {
   const zeile = (name: string, ps: PartieErgebnis[]) => {
     const z = fasseZusammen(ps)
     console.log(
-      `${name.padEnd(22)} n=${z.partien} Runden ${z.runden10}/${z.rundenMedian}/${z.runden90} lebt ${(z.ueberleben * 100).toFixed(0)}% nie am Netz ${(z.nichtAngefahren * 100).toFixed(0)}% an R${z.anfahrMedian} Rubel ~${z.rubelMedian} (${z.rubelSchnitt.toFixed(0)}) Wassili ${(z.wassili * 100).toFixed(0)}% Schicht ${z.schichtlaenge.toFixed(1)} Blackout ${z.blackout.toFixed(1)} Übersp. ${z.ueberspannung.toFixed(1)} Strom ${z.strom.toFixed(0)} Rep ${z.reparaturen.toFixed(0)}`,
+      `${name.padEnd(22)} n=${z.partien} Runden ${z.runden10}/${z.rundenMedian}/${z.runden90} max ${z.rundenMax} lebt ${(z.ueberleben * 100).toFixed(0)}% nie am Netz ${(z.nichtAngefahren * 100).toFixed(0)}% an R${z.anfahrMedian} Rubel ~${z.rubelMedian} (${z.rubelSchnitt.toFixed(0)}) Wassili ${(z.wassili * 100).toFixed(0)}% Schicht ${z.schichtlaenge.toFixed(1)} Blackout ${z.blackout.toFixed(1)} Übersp. ${z.ueberspannung.toFixed(1)} Strom ${z.strom.toFixed(0)} Rep ${z.reparaturen.toFixed(0)}`,
     )
     console.log(`${''.padEnd(22)} ${Object.entries(z.ursachen).map(([k, v]) => `${k}: ${v}`).join(' · ')}`)
   }

@@ -6,8 +6,8 @@ import { risiko } from './risiko.ts'
 import { anlageLaeuft } from './round.ts'
 import type { GameState, Move, Tile } from './types.ts'
 
-export type BotArt = 'vorsichtig' | 'gierig' | 'planlos' | 'wechselnd'
-export const BOT_ARTEN: BotArt[] = ['vorsichtig', 'gierig', 'planlos', 'wechselnd']
+export type BotArt = 'vorsichtig' | 'gierig' | 'planlos' | 'wechselnd' | 'repariert'
+export const BOT_ARTEN: BotArt[] = ['vorsichtig', 'gierig', 'planlos', 'wechselnd', 'repariert']
 
 interface Gewicht {
   weitblick: number
@@ -26,6 +26,7 @@ const GEWICHT: Record<BotArt, Gewicht> = {
   gierig: { weitblick: 3, geld: 2.5, rost: 0.35, spannung: 0.3, waerme: 0.5, mut: 0.3, angst: 25 },
   wechselnd: { weitblick: 4, geld: 1.6, rost: 0.8, spannung: 0.5, waerme: 0.9, mut: 1, angst: 60 },
   planlos: { weitblick: 1, geld: 1, rost: 0, spannung: 0, waerme: 0, mut: 1, angst: 0 },
+  repariert: { weitblick: 4, geld: 1.2, rost: 0.7, spannung: 0.7, waerme: 1.2, mut: 0.06, angst: 130 },
 }
 
 /** Wie weh ein schwarzer Chip auf diesem Feld tut. */
@@ -218,6 +219,23 @@ function ladeFrisch(s: GameState, wege: Move[]): void {
   }
 }
 
+/** Trägt schwarze Chips weg, bevor irgendetwas anderes geschieht. Die Kammer gibt nichts her. */
+function repariereZuerst(s: GameState): void {
+  for (let schutz = 0; schutz < 24; schutz++) {
+    const rost = s.tiles
+      .filter((t) => t.kind !== 'fluss' && t.kind !== 'endlager' && t.kind !== 'filter' && n(t, 'schwarz') > 0)
+      .filter((t) => legalMoves(s).some((m) => m.fam === 'schwarz' && m.from === t.id))
+      .sort((a, b) => heil(s, a) - heil(s, b) || n(b, 'schwarz') - n(a, 'schwarz'))[0]
+    if (!rost) return
+    const ziel = s.tiles.find((t) => t.kind === 'endlager' && heil(s, t) > 0)?.id ?? 'fluss-1'
+    const m = legalMoves(s)
+      .filter((x) => x.fam === 'schwarz' && x.from === rost.id && x.to === ziel)
+      .sort((a, b) => b.n - a.n)[0]
+    if (!m) return
+    fuehreAus(s, m)
+  }
+}
+
 function raeumeNebenfelder(s: GameState): void {
   for (const turm of alle(s, 'kuehlturm')) {
     if (s.handgriffe <= 0 || n(turm, 'waerme') <= 0) continue
@@ -376,7 +394,7 @@ export function willUebergeben(s: GameState, art: BotArt): boolean {
   for (const m of weg) z = wendeAn(z, m)
   const a = anlageLaeuft(z, 'leise')
   const droht = Boolean(a.geschmolzen) || a.stillgelegt || risiko(z, 24) > GEWICHT[art].mut
-  if (art === 'vorsichtig') return droht || (s.handgriffe <= 2 && s.schichtkasse > 0)
+  if (art === 'vorsichtig' || art === 'repariert') return droht || (s.handgriffe <= 2 && s.schichtkasse > 0)
   return droht && s.schichtkasse > 0
 }
 
@@ -388,6 +406,7 @@ export function botZug(s: GameState, art: BotArt): GameState {
     if (r.ok) return r.state
   }
   let z = s
+  if (art === 'repariert') repariereZuerst(z)
   if (art === 'planlos') {
     const holder = { rng: (s.rng ^ (s.runde * 104729)) >>> 0 }
     for (let i = 0; i < 12; i++) {

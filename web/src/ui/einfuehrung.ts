@@ -26,7 +26,7 @@ export const istEingefuehrt = (s: GameState): boolean => Object.values(kannSchon
 
 const kaputtestes = (s: GameState): Tile | undefined =>
   s.tiles
-    .filter((t) => t.kind !== 'fluss' && t.kind !== 'endlager' && t.kind !== 'filter' && n(t, 'schwarz') > 0 && !(t.kind === 'kammer' && n(t, 'uran') > 0))
+    .filter((t) => t.kind !== 'fluss' && t.kind !== 'endlager' && t.kind !== 'filter' && t.kind !== 'kammer' && n(t, 'schwarz') > 0)
     .sort((a, b) => n(b, 'schwarz') - n(a, 'schwarz'))[0]
 
 function wasserQuelle(s: GameState, kammer: Tile): Tile | undefined {

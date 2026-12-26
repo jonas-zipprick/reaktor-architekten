@@ -86,6 +86,7 @@ export interface Zusammenfassung {
   rundenMedian: number
   runden10: number
   runden90: number
+  rundenMax: number
   ueberleben: number
   nichtAngefahren: number
   anfahrMedian: number
@@ -117,6 +118,7 @@ export function fasseZusammen(ps: PartieErgebnis[]): Zusammenfassung {
     rundenMedian: quantil(runden, 0.5),
     runden10: quantil(runden, 0.1),
     runden90: quantil(runden, 0.9),
+    rundenMax: runden.length === 0 ? 0 : Math.max(...runden),
     ueberleben: ps.filter((p) => p.abgebrochen).length / Math.max(1, ps.length),
     nichtAngefahren: ps.filter((p) => p.angefahren === 0).length / Math.max(1, ps.length),
     anfahrMedian: quantil(an, 0.5),

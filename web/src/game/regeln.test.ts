@@ -226,7 +226,7 @@ describe('Dampf', () => {
 describe('Ende', () => {
   it('schmilzt, wenn die Wärme nicht mehr auf die freien Plätze passt', () => {
     const s = werk([])
-    auf(s, 'kammer-1').chips = { uran: 4, waerme: 5 }
+    auf(s, 'kammer-1').chips = { uran: 4, waerme: 6 }
     s.schichtkasse = 9
     s.players[0].rubel = 21
     const v = vorschau(s)
@@ -240,9 +240,20 @@ describe('Ende', () => {
 
   it('kündigt das Risiko an, bevor eine Verschleißkarte zuschlägt', () => {
     const s = werk([], { mechanics: { ...DEFAULT_MECHANICS, kontakte: false } })
-    auf(s, 'kammer-1').chips = { uran: 1, waerme: 3 }
+    auf(s, 'kammer-1').chips = { uran: 1, waerme: 4 }
     s.verschleissStapel = ['kammer-1', 'ruhe', 'turbine-1', 'generator-1']
     expect(risiko(s)).toBeCloseTo(0.25)
+  })
+
+  it('lässt niemanden in die Kammer und schmilzt, sobald kein Wärmeplatz frei ist', () => {
+    const s = werk(['stab'])
+    auf(s, 'kammer-1').chips = { schwarz: 3 }
+    expect(pruefe(s, 'schwarz', 'kammer-1', 'fluss-1').max).toBe(0)
+    expect(pruefe(s, 'schwarz', 'kammer-1', 'fluss-1').grund).toContain('niemand')
+    auf(s, 'kammer-1').chips = { schwarz: 6 }
+    const t = rundeBeenden(s).state
+    expect(t.phase).toBe('ende')
+    expect(t.ende?.art).toBe('schmelze')
   })
 
   it('lädt nach einem Blackout die Kammer nicht von selbst', () => {
@@ -394,7 +405,7 @@ describe('Robustheit', () => {
 
   it('meldet eine sichere Schmelze, wenn jede Karte sie auslöst', () => {
     const s = werk([], { mechanics: { ...DEFAULT_MECHANICS, kontakte: false } })
-    auf(s, 'kammer-1').chips = { uran: 1, waerme: 5 }
+    auf(s, 'kammer-1').chips = { uran: 1, waerme: 6 }
     s.verschleissStapel = ['ruhe', 'ruhe', 'ruhe', 'ruhe']
     expect(risiko(s)).toBe(1)
   })

@@ -27,7 +27,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   kammer: {
     name: 'Kammer',
     regel: 'Je Runde rutscht 1 frisches Uran nach unten auf 1 Wasser. Das Wasser wird strahlender Dampf, das Uran liegt umgedreht. Liegt nur noch verbrauchtes Uran, gibt die Kammer jede Runde 1 Wärme ab. Dampf und verbrauchtes Uran trägst du selbst fort.',
-    schwarz: 'Schwarze Chips nehmen der Wärme Platz weg. Ist kein Platz mehr frei und liegt noch Uran oder Wärme darin, schmilzt der Kern.',
+    schwarz: 'Schwarze Chips bleiben liegen. Niemand geht in die Kammer. Ist kein Wärmeplatz mehr frei, schmilzt der Kern.',
     zone: 'kern',
   },
   trommel: {

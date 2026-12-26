@@ -9,8 +9,8 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel. Wer übergibt
 ## Drei Grundsätze
 
 1. **Ein Handgriff** trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Nicht jedes Feld nimmt jeden Chip: Wasser gehört in Kammer, Becken, Kondensator, Wärmetauscher oder Fluss, Uran in Kammer oder auf den Kontrollstab, Dampf in die Dampffelder, den Kondensator oder den Fluss, Wärme in den Kühlturm oder den Wärmetauscher. Die Felder sagen es, die App zeigt jeden erlaubten Weg dauerhaft als Leitung, auch wenn die Felder nicht nebeneinander liegen. Entfernung spielt keine Rolle.
-2. **Schwarze Chips nehmen Plätze weg.** Sind alle Plätze eines Felds schwarz, ist es kaputt. Eine volle Kammer mit Uran oder verbrauchtem Uran schmilzt.
-3. **Es gibt nur ein Ende.** Liegt in einer Kammer mehr Wärme, als freie Wärmeplätze da sind, schmilzt der Kern. Dasselbe gilt, wenn kein Wärmeplatz mehr frei ist und noch Uran oder verbrauchtes Uran in der Kammer liegt.
+2. **Schwarze Chips nehmen Plätze weg.** Sind alle Plätze eines Felds schwarz, ist es kaputt. In die Kammer geht niemand hinein, ihre schwarzen Chips bleiben liegen.
+3. **Es gibt nur ein Ende.** Liegt in einer Kammer mehr Wärme, als freie Wärmeplätze da sind, schmilzt der Kern. Dasselbe gilt, sobald kein Wärmeplatz mehr frei ist.
 
 ## Material
 
@@ -45,7 +45,7 @@ Du hast 6 Handgriffe und darfst eine Karte spielen, in beliebiger Reihenfolge. D
 
 1. **Verschleiß.** Verschleißkarten ziehen. Das genannte Feld bekommt 1 schwarzen Chip aus dem Vorrat. *Abbrand:* Jede Kammer mit frischem Uran schiebt ein weiteres Uran nach unten. *Zwischenfall:* zwei weitere Karten. Liegt Dampf im Entgaser, wird 1 Karte weniger gezogen; der Dampf ist dann verbraucht. Ist der Stapel leer, wird neu gemischt, und ab dann werden je Runde mehr Karten gezogen: 1, 2, 3, 5, 8.
 2. **Turbine.** Frischer Dampf, den du auf die Turbine gelegt hast, arbeitet einmal. Ohne Netz dreht jeder die Turbine um 1 hoch. Am Netz wird jeder 1 Strom. Danach liegt er als Abdampf auf derselben Turbine. Du trägst den Abdampf selbst zum Kondensator oder in den Fluss. Ohne frischen Dampf und ohne Netz läuft die Turbine um 2 aus.
-3. **Kern.** In jeder Kammer mit frischem Uran rutscht 1 Uran nach unten. Liegt Wasser da, wird dieses eine Wasser zu strahlendem Dampf in der Kammer, und das Uran liegt umgedreht als verbraucht. Liegt kein Wasser da, bleibt 1 Wärme zurück. Liegt zu Rundenbeginn kein frisches Uran mehr, aber noch verbrauchtes, gibt die Kammer 1 Wärme ab. Wer das verbrauchte Uran liegen lässt, muss weiter Wasser nachtragen. Übrige Wärme und übriges Wasser in der Kammer werden ebenfalls zu Dampf, der in der Kammer bleibt. Liegen Wärme und Wasser schon auf dem Wärmetauscher, werden sie dort zu sauberem Dampf. Diesen Dampf trägst du selbst weiter. Wärme auf dem Kühlturm und Drehzahl auf der Bremse bleiben liegen, bis du sie fortträgst. Passt die Wärme nicht mehr auf die freien Plätze, schmilzt der Kern.
+3. **Kern.** In jeder Kammer mit frischem Uran rutscht 1 Uran nach unten. Liegt Wasser da, wird dieses eine Wasser zu strahlendem Dampf in der Kammer, und das Uran liegt umgedreht als verbraucht. Liegt kein Wasser da, bleibt 1 Wärme zurück. Liegt zu Rundenbeginn kein frisches Uran mehr, aber noch verbrauchtes, gibt die Kammer 1 Wärme ab. Wer das verbrauchte Uran liegen lässt, muss weiter Wasser nachtragen. Übrige Wärme und übriges Wasser in der Kammer werden ebenfalls zu Dampf, der in der Kammer bleibt. Liegen Wärme und Wasser schon auf dem Wärmetauscher, werden sie dort zu sauberem Dampf. Diesen Dampf trägst du selbst weiter. Wärme auf dem Kühlturm und Drehzahl auf der Bremse bleiben liegen, bis du sie fortträgst. Passt die Wärme nicht mehr auf die freien Plätze, schmilzt der Kern. Dasselbe gilt, sobald kein Wärmeplatz mehr frei ist.
 4. **Netz.** Je Strom 1 Rubel in die Schichtkasse. Strom minus Bedarf verschiebt die Spannung. Liegt sie danach genau auf 0, gibt es 2 Rubel extra. Je 3 Chips im Fluss kosten 1 Rubel. Die Chips bleiben im Fluss, bis jemand Wasser nimmt oder aufräumt. Nach einem Blackout lädt niemand die Kammer; das tust du selbst.
 
 Dampf in den Fluss zu blasen kostet das Wasser. Strahlender Dampf lässt dabei 1 grünen Chip im Fluss, und der kann mit dem nächsten Wasser zurückkommen. Der Kondensator gibt das Wasser zurück, solange dort Platz ist.
@@ -68,7 +68,7 @@ Der Bedarf zählt, sobald das Werk einmal am Netz war. Die Bedarfskarten sind 1,
 
 ## Reparieren und Abfall
 
-Reparieren heißt: einen schwarzen Chip wegtragen, 1 je Handgriff. Er verschwindet nicht. Er liegt danach im Endlager oder im Fluss. In eine Kammer mit Uran geht niemand hinein.
+Reparieren heißt: einen schwarzen Chip wegtragen, 1 je Handgriff. Er verschwindet nicht. Er liegt danach im Endlager oder im Fluss. In die Kammer geht niemand hinein. Ihre schwarzen Chips bleiben liegen.
 
 Wer Wasser aus dem Fluss nimmt, nimmt zuerst mit, was darin schwimmt. Ein schwarzer Chip macht das Wasser schmutzig und wird in Kammer oder Wärmetauscher zu Kesselstein, also zu 1 schwarzen Chip. Strahlendes Wasser und strahlender Dampf, die im Fluss landen, lassen je 1 grünen Chip zurück. Sauberer Dampf im Fluss ist nur verloren.
 
@@ -80,7 +80,7 @@ Die Zahl nennt die Plätze.
 |---|---|---|
 | Fluss | Gibt immer Wasser und nimmt alles, auch Dampf und schwarze Chips. Strahlender Dampf lässt 1 grünen Chip zurück. Was drin schwimmt, kommt mit dem nächsten Wasser zurück. | fehlt nie |
 | Uranlager | Gibt immer Uran. In eine Kammer kippt der Kran nur bis zur vollen Ladung von 4, auf den Kontrollstab legt er einzelne Stücke. | fehlt nie |
-| Kammer (6 Uran, 6 Wasser, 5 Wärme) | Je Runde rutscht 1 frisches Uran nach unten. Ein Wasser wird zu strahlendem Dampf, das Uran liegt umgedreht und ist verbraucht. Ohne Wasser bleibt 1 Wärme. Liegt nur noch verbrauchtes Uran, gibt die Kammer jede Runde 1 Wärme ab. Übrige Wärme und Wasser werden ebenfalls Dampf in der Kammer. Den Dampf und das verbrauchte Uran trägst du selbst fort. Geht das letzte Uran heraus, bleibt 1 Nachwärme zurück. | fehlt nie |
+| Kammer (6 Uran, 6 Wasser, 6 Wärme) | Je Runde rutscht 1 frisches Uran nach unten. Ein Wasser wird zu strahlendem Dampf, das Uran liegt umgedreht und ist verbraucht. Ohne Wasser bleibt 1 Wärme. Liegt nur noch verbrauchtes Uran, gibt die Kammer jede Runde 1 Wärme ab. Übrige Wärme und Wasser werden ebenfalls Dampf in der Kammer. Den Dampf und das verbrauchte Uran trägst du selbst fort. Geht das letzte Uran heraus, bleibt 1 Nachwärme zurück. Schwarze Chips bleiben liegen. Ist kein Wärmeplatz mehr frei, schmilzt der Kern. | fehlt nie |
 | Dampftrommel (8) | Nimmt Dampf auf, den ein Spieler herträgt. Zur Turbine oder auf den Bypass trägt man ihn selbst. Was liegen bleibt, bleibt liegen. | fehlt nie |
 | Turbine (6) | Nimmt Dampf auf, den ein Spieler herträgt. Am Rundenende wird frischer Dampf zu Drehzahl oder Strom und liegt danach als Abdampf auf der Turbine. Den Abdampf trägst du selbst zum Kondensator oder in den Fluss. Mehr als die freien Plätze nimmt sie nicht. | fehlt nie |
 | Generator (8) | Hier liegt der Stecker. Er liefert höchstens so viel Strom, wie Plätze frei sind. | fehlt nie |

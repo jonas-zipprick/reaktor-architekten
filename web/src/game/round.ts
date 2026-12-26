@@ -241,10 +241,16 @@ function kern(l: Lauf): string | null {
   let geschmolzen: string | null = null
   for (const k of kammern) {
     const heiss = n(k, 'waerme')
-    if (heiss === 0) continue
     const platz = heil(s, k)
-    const voll = platz <= 0 && (heiss > 0 || n(k, 'uran') > 0 || n(k, 'xenon') > 0)
-    if (heiss > platz || voll) {
+    if (platz <= 0) {
+      geschmolzen = geschmolzen ?? k.id
+      l.treffer.add(k.id)
+      sag(l, `${k.name}: kein Wärmeplatz mehr frei.`, 'schlimm')
+      merke(l, `${k.name} hat keinen freien Wärmeplatz mehr.`)
+      continue
+    }
+    if (heiss === 0) continue
+    if (heiss > platz) {
       geschmolzen = geschmolzen ?? k.id
       l.treffer.add(k.id)
       sag(l, `${k.name}: ${heiss} Wärme auf ${platz} Plätzen.`, 'schlimm')
