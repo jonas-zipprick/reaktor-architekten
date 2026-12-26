@@ -85,10 +85,13 @@ function schaden(l: Lauf, t: Tile, k: number): number {
     const zuviel = n(t, 'absorption') - platz
     if (zuviel > 0) add(t, 'absorption', -zuviel)
   } else if (t.kind === 'trommel' || t.kind === 'turbine') {
-    let zuviel = dampf(t) - platz
+    let zuviel = dampf(t) + (t.kind === 'turbine' ? wasser(t) : 0) - platz
     while (zuviel-- > 0) {
-      const sorte = n(t, 'strahlabdampf') > 0 ? 'strahlabdampf' : n(t, 'abdampf') > 0 ? 'abdampf' : n(t, 'strahldampf') > 0 ? 'strahldampf' : 'dampf'
-      nimmDampfChip(t, sorte)
+      if (t.kind === 'turbine' && wasser(t) > 0) nimmWasserChip(t, n(t, 'strahl') > 0 ? 'strahl' : n(t, 'wasser') > 0 ? 'wasser' : 'schmutz')
+      else {
+        const sorte = n(t, 'strahlabdampf') > 0 ? 'strahlabdampf' : n(t, 'abdampf') > 0 ? 'abdampf' : n(t, 'strahldampf') > 0 ? 'strahldampf' : 'dampf'
+        nimmDampfChip(t, sorte)
+      }
     }
   } else if (t.kind === 'tauscher') {
     let zuviel = wasser(t) + dampf(t) + n(t, 'waerme') - platz
@@ -114,7 +117,8 @@ function dampfPhase(l: Lauf): void {
   const d = frisch(turbine)
   const steht = kaputt(s, turbine)
   if (trommel && dampf(trommel) > 0) sag(l, `${dampf(trommel)} Dampf ${dampf(trommel) === 1 ? 'bleibt' : 'bleiben'} in der Trommel. Trag ihn selbst zur Turbine oder am Bypass vorbei.`)
-  if (abdampf(turbine) > 0) sag(l, `${abdampf(turbine)} Abdampf ${abdampf(turbine) === 1 ? 'liegt' : 'liegen'} auf der Turbine. Trag ihn selbst zum Kondensator oder in den Fluss.`)
+  if (wasser(turbine) > 0) sag(l, `${wasser(turbine)} Wasser ${wasser(turbine) === 1 ? 'liegt' : 'liegen'} auf der Turbine. Der Würfel zeigt 1. Trag es selbst fort.`)
+  if (abdampf(turbine) > 0) sag(l, `${abdampf(turbine)} Dampf ${abdampf(turbine) === 1 ? 'zeigt' : 'zeigen'} noch mehr als 1. Trag ihn zum Kondensator oder in den Fluss.`)
   if (steht) {
     if (d > 0) sag(l, 'Die Turbine ist kaputt. Der Dampf bleibt liegen.', 'schlimm')
     turbine.chips.dreh = 0
@@ -128,12 +132,12 @@ function dampfPhase(l: Lauf): void {
     if (amNetz(s)) {
       l.strom = Math.min(d, heil(s, generator))
       fliesse(l, turbine.id, netz.id, 'strom', l.strom)
-      sag(l, `${d} Dampf, ${l.strom} Strom. Der Abdampf zeigt 1 weniger und bleibt auf der Turbine.`, 'gut')
+      sag(l, `${d} Dampf, ${l.strom} Strom. Der Würfel zeigt 1 weniger und ist wieder Wasser.`, 'gut')
       if (l.strom < d) sag(l, `Der Generator schafft nur ${l.strom}. ${d - l.strom} Dampf umsonst.`, 'warn')
     } else {
       const neu = n(turbine, 'dreh') + d
       turbine.chips.dreh = Math.min(s.balance.maxDrehzahl, neu)
-      sag(l, `Turbine dreht hoch auf ${turbine.chips.dreh}. Der Abdampf zeigt 1 weniger und bleibt liegen.`)
+      sag(l, `Turbine dreht hoch auf ${turbine.chips.dreh}. Der Würfel zeigt 1 weniger und ist wieder Wasser.`)
       const drueber = turbine.chips.dreh - s.balance.sicherBisDrehzahl
       if (s.mechanics.ueberdrehzahl && drueber > 0) {
         const k = schaden(l, turbine, drueber)

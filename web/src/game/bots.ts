@@ -1,6 +1,6 @@
 import { darfUebergeben, mussUebergeben, antreten, rundeBeenden, uebergeben } from './ablauf.ts'
 import { abdampf, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, freiDampf, freiWasser, frisch, heil, kaputt, n, wasser } from './anlage.ts'
-import { fuehreAus, legalMoves } from './moves.ts'
+import { fuehreAus, legalMoves, pruefe } from './moves.ts'
 import { nextInt } from './rng.ts'
 import { risiko } from './risiko.ts'
 import { uranAugen } from './wasser.ts'
@@ -76,17 +76,28 @@ export function bewerte(s: GameState, g: Gewicht): number {
   v -= n(eins(lauf, 'fluss'), 'gruen') * 0.25
   // Nur Dampf auf der Turbine wird diese Runde Strom. Trommel und Kammer muss der Spieler erst tragen.
   if (amNetz(lauf)) v += Math.min(dampf(eins(lauf, 'turbine')), bedarfJetzt(lauf)) * 0.3
-  v -= abdampf(eins(lauf, 'turbine')) * 0.8
+  v -= (abdampf(eins(lauf, 'turbine')) + wasser(eins(lauf, 'turbine'))) * 0.8
   for (const k of alle(lauf, 'kammer')) v -= dampf(k) * 0.45
   for (const t of alle(lauf, 'tauscher')) v -= dampf(t) * 0.45
   for (const t of alle(lauf, 'trommel')) v -= dampf(t) * 0.2
   return v
 }
 
-/** Schafft Abdampf von der Turbine, dann frischen Dampf auf die Turbine. Eine Trommel nimmt Dampf nur auf, wenn sie da ist. */
+/** Schafft Wasser und übrigen Dampf von der Turbine, dann frischen Dampf auf die Turbine. Eine Trommel nimmt Dampf nur auf, wenn sie da ist. */
 function trageDampf(s: GameState, wege?: Move[]): void {
   const turbine = eins(s, 'turbine')
   const trommel = alle(s, 'trommel').find((t) => !kaputt(s, t))
+  while (s.handgriffe > 0 && wasser(turbine) > 0) {
+    const kammer = alle(s, 'kammer').find((k) => pruefe(s, 'wasser', turbine.id, k.id).max > 0)
+    const kond = alle(s, 'kondensator').find((k) => freiWasser(s, k) > 0)
+    const ziel = kammer ?? kond ?? eins(s, 'fluss')
+    const m = legalMoves(s)
+      .filter((x) => x.fam === 'wasser' && x.from === turbine.id && x.to === ziel.id)
+      .sort((a, b) => b.n - a.n)[0]
+    if (!m) break
+    fuehreAus(s, m)
+    wege?.push(m)
+  }
   while (s.handgriffe > 0 && abdampf(turbine) > 0) {
     const kond = alle(s, 'kondensator').find((k) => freiWasser(s, k) > 0)
     const ziel = kond ?? eins(s, 'fluss')
@@ -142,8 +153,8 @@ function wendeAn(s: GameState, m: Move): GameState {
 function fuelleWasser(s: GameState, ziel: Tile, braucht: number, wege: Move[]): void {
   const da = () => ziel.kind === 'kammer' || ziel.kind === 'tauscher' ? wasser(ziel) + dampf(ziel) : wasser(ziel)
   while (s.handgriffe > 0 && da() < braucht) {
-    const quelle = [...alle(s, 'kondensator'), ...alle(s, 'becken')].sort((a, b) => wasser(b) - wasser(a))[0]
-    const von = quelle && wasser(quelle) >= 3 ? quelle : eins(s, 'fluss')
+    const quelle = [eins(s, 'turbine'), ...alle(s, 'kondensator'), ...alle(s, 'becken')].sort((a, b) => wasser(b) - wasser(a))[0]
+    const von = quelle && wasser(quelle) > 0 ? quelle : eins(s, 'fluss')
     const m = legalMoves(s)
       .filter((x) => x.fam === 'wasser' && x.from === von.id && x.to === ziel.id)
       .sort((a, b) => b.n - a.n)[0]

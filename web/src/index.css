@@ -713,7 +713,7 @@ p {
 
 .fuss {
   display: grid;
-  grid-template-columns: minmax(0, 300px) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px;
   align-items: end;
   padding: 0 14px 12px;
@@ -1863,7 +1863,7 @@ td {
 
 @media (max-width: 1040px) and (min-aspect-ratio: 5/4) {
   .fuss {
-    grid-template-columns: minmax(0, 150px) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px;
   }
 

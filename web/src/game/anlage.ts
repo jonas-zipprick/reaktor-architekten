@@ -82,6 +82,7 @@ export function freiWasser(s: GameState, t: Tile): number {
 
 export function freiDampf(s: GameState, t: Tile): number {
   if (t.kind === 'entgaser') return kaputt(s, t) ? 0 : Math.max(0, 1 - dampf(t))
+  if (t.kind === 'turbine') return Math.max(0, heil(s, t) - dampf(t) - wasser(t))
   return Math.max(0, heil(s, t) - dampf(t))
 }
 

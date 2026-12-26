@@ -34,7 +34,7 @@ function flussSchmutzig(s: GameState): boolean {
 }
 
 function wasserQuelle(s: GameState, kammer: Tile, nurSauber = false): Tile | undefined {
-  return ['kondensator-1', 'becken-1', 'fluss-1'].map((id) => feld(s, id)).find((t) => {
+  return ['turbine-1', 'kondensator-1', 'becken-1', 'fluss-1'].map((id) => feld(s, id)).find((t) => {
     if (!t || !(t.kind === 'fluss' || wasser(t) > 0) || pruefe(s, 'wasser', t.id, kammer.id).max <= 0) return false
     if (nurSauber && t.kind === 'fluss' && flussSchmutzig(s)) return false
     return true
@@ -95,19 +95,24 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
     }
   }
 
+  const nass = wasser(turbine)
+  if (nass > 0 && s.handgriffe > 0) {
+    if (pruefe(s, 'wasser', turbine.id, kammer.id).max > 0) {
+      return { text: 'Der Würfel hat die Turbine gedreht und zeigt 1. Er ist schon Wasser. Trag ihn in die Kammer.', von: turbine.id, nach: kammer.id, n: Math.min(3, nass, pruefe(s, 'wasser', turbine.id, kammer.id).max) }
+    }
+    const kond = feld(s, 'kondensator-1')
+    if (kond && pruefe(s, 'wasser', turbine.id, kond.id).max > 0) {
+      return { text: 'Der Würfel zeigt 1 und ist schon Wasser. In der Kammer ist kein Platz. Trag ihn in den Kondensator.', von: turbine.id, nach: kond.id, n: Math.min(3, nass) }
+    }
+    return { text: 'Der Würfel zeigt 1 und ist schon Wasser. Trag ihn in den Fluss, sonst bleibt die Turbine belegt.', von: turbine.id, nach: 'fluss-1', n: Math.min(3, nass) }
+  }
   const abd = abdampf(turbine)
   if (abd > 0 && s.handgriffe > 0) {
     const kond = feld(s, 'kondensator-1')
     if (kond && pruefe(s, 'dampf', turbine.id, kond.id).max > 0) {
-      return { text: 'Der Dampf hat die Turbine gedreht und zeigt jetzt 1 weniger. Trag ihn in den Kondensator, dort wird er wieder Wasser.', von: turbine.id, nach: kond.id, n: Math.min(3, abd) }
+      return { text: 'Dieser Dampf zeigt noch mehr als 1. Trag ihn in den Kondensator, dort wird er wieder Wasser.', von: turbine.id, nach: kond.id, n: Math.min(3, abd) }
     }
-    if (kond && n(kond, 'schwarz') > 0 && pruefe(s, 'schwarz', kond.id, 'fluss-1').max > 0) {
-      return { text: 'Im Kondensator nehmen schwarze Chips den Platz weg. Trag einen in den Fluss, dann passt der Abdampf wieder hinein.', von: kond.id, nach: 'fluss-1' }
-    }
-    if (kond && wasser(kond) > 0 && pruefe(s, 'wasser', kond.id, kammer.id).max > 0 && wasser(kammer) < 2) {
-      return { text: 'Im Kondensator ist Wasser, aber kein freier Platz für neuen Dampf. Trag zuerst Wasser in die Kammer.', von: kond.id, nach: kammer.id, n: 1 }
-    }
-    return { text: 'Im Kondensator ist kein Platz. Blas den Abdampf in den Fluss. Das Wasser ist dann verloren, strahlender Dampf lässt einen grünen Chip zurück.', von: turbine.id, nach: 'fluss-1', n: Math.min(3, abd) }
+    return { text: 'Im Kondensator ist kein Platz. Blas den Dampf in den Fluss. Das Wasser ist dann verloren.', von: turbine.id, nach: 'fluss-1', n: Math.min(3, abd) }
   }
 
   const inKammer = dampf(kammer)
@@ -130,7 +135,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   if ((uran > 0 || n(kammer, 'waerme') > 0) && wasser(kammer) < wasserSoll && s.handgriffe > 0 && wasserVon) {
     const nimm = Math.min(wasserSoll - wasser(kammer), pruefe(s, 'wasser', wasserVon.id, kammer.id).max)
     if (nimm > 0) {
-      const woher = wasserVon.kind === 'fluss' ? 'Im Kondensator ist kein Wasser mehr. Nimm es aus dem Fluss. Was dort schwimmt, kommt mit.' : wasserVon.kind === 'kondensator' ? 'Nimm das Wasser aus dem Kondensator.' : 'Trag Wasser nach.'
+      const woher = wasserVon.kind === 'fluss' ? 'Im Kondensator ist kein Wasser mehr. Nimm es aus dem Fluss. Was dort schwimmt, kommt mit.' : wasserVon.kind === 'turbine' ? 'Auf der Turbine liegt Wasser, der Würfel zeigt 1.' : wasserVon.kind === 'kondensator' ? 'Nimm das Wasser aus dem Kondensator.' : 'Trag Wasser nach.'
       return { text: n(kammer, 'waerme') > 0 ? `In der Kammer liegt noch Wärme. ${woher}` : `In der Kammer fehlt Wasser. Ohne Wasser bleibt die Hitze liegen. ${woher}`, von: wasserVon.id, nach: kammer.id, n: nimm }
     }
   }
@@ -183,7 +188,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
       const nimm = Math.min(Math.max(1, hitze) - wasser(kammer), pruefe(s, 'wasser', sauber.id, kammer.id).max)
       if (nimm > 0) return { text: 'Das Werk ist am Netz. Füll zuerst Wasser nach, sonst bleibt die nächste Hitze liegen.', von: sauber.id, nach: kammer.id, n: nimm }
     }
-    return { text: 'Jeder Dampf auf der Turbine ist jetzt 1 Strom und 1 Rubel. Der Abdampf bleibt liegen, bis du ihn fortträgst. Danach Wasser nachfüllen.', knopf: 'runde' }
+    return { text: 'Jeder Dampf auf der Turbine ist jetzt 1 Strom und 1 Rubel. Danach zeigt der Würfel 1 und ist wieder Wasser. Trag ihn zurück in die Kammer.', knopf: 'runde' }
   }
   if (s.handgriffe > 0 && gefahr >= 0.05 && stab && n(stab, 'absorption') > 0 && pruefe(s, 'absorption', stab.id, kammer.id).max > 0) {
     return { text: `Schmelzgefahr ${Math.round(gefahr * 100)} %. Leg Absorption auf den Reaktor.`, von: stab.id, nach: kammer.id, n: 1 }
@@ -212,5 +217,5 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   if (s.handgriffe > 0 && s.kritikalitaet + augen - n(kammer, 'absorption') > 4 && stab && n(stab, 'absorption') > 0 && pruefe(s, 'absorption', stab.id, kammer.id).max > 0) {
     return { text: 'Der Balken steht hoch. Leg Absorption auf den Reaktor.', von: stab.id, nach: kammer.id, n: 1 }
   }
-  return { text: 'Trag Abdampf zum Kondensator, Wasser aus dem Kondensator in die Kammer und Dampf auf die Turbine. Was die Runde nicht schafft, bleibt liegen.', knopf: 'runde' }
+  return { text: 'Trag Wasser von der Turbine in die Kammer und Dampf auf die Turbine. Was die Runde nicht schafft, bleibt liegen.', knopf: 'runde' }
 }

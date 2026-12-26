@@ -139,19 +139,52 @@ export function hebeMitHitze(s: GameState, t: Tile): HitzeErgebnis {
   return out
 }
 
-/** Frischer Dampf auf der Turbine wird Abdampf und zeigt danach 1 weniger, mindestens 1. */
+/**
+ * Frischer Dampf auf der Turbine zeigt danach 1 weniger.
+ * Zeigt der Würfel 1, ist er wieder Wasser und bleibt auf der Turbine.
+ * Nur ein Würfel über 1 bleibt Dampf.
+ */
 export function frischZuAbdampf(t: Tile): void {
   gleicheWuerfe(t)
-  const frisch = n(t, 'strahldampf') + n(t, 'dampf')
-  const zahlen = (t.dampfWurf ?? []).slice(0, frisch).map((wurf) => Math.max(1, wurf - 1))
-  const rest = (t.dampfWurf ?? []).slice(frisch)
-  const sauber = n(t, 'dampf')
-  const strahlend = n(t, 'strahldampf')
+  const zahlen = t.dampfWurf ?? []
+  const strahlFrisch = n(t, 'strahldampf')
+  const sauberFrisch = n(t, 'dampf')
+  const strahlAlt = n(t, 'strahlabdampf')
+  const sauberAlt = n(t, 'abdampf')
+  const strahlZahlen = zahlen.slice(0, strahlFrisch)
+  const sauberZahlen = zahlen.slice(strahlFrisch, strahlFrisch + sauberFrisch)
+  const altStrahl = zahlen.slice(strahlFrisch + sauberFrisch, strahlFrisch + sauberFrisch + strahlAlt)
+  const altSauber = zahlen.slice(strahlFrisch + sauberFrisch + strahlAlt, strahlFrisch + sauberFrisch + strahlAlt + sauberAlt)
   t.chips.dampf = 0
   t.chips.strahldampf = 0
-  add(t, 'strahlabdampf', strahlend)
-  add(t, 'abdampf', sauber)
-  t.dampfWurf = [...zahlen, ...rest]
+  t.chips.abdampf = 0
+  t.chips.strahlabdampf = 0
+  const dampfZahlen: number[] = []
+  const kuehle = (wurf: number, strahlend: boolean) => {
+    const zahl = Math.max(1, wurf - 1)
+    if (zahl <= 1) legeWasserChip(t, strahlend ? 'strahl' : 'wasser', 1)
+    else {
+      add(t, strahlend ? 'strahlabdampf' : 'abdampf', 1)
+      dampfZahlen.push(zahl)
+    }
+  }
+  for (const wurf of strahlZahlen) kuehle(wurf, true)
+  for (const wurf of sauberZahlen) kuehle(wurf, false)
+  for (const wurf of altStrahl) {
+    if (wurf <= 1) legeWasserChip(t, 'strahl', 1)
+    else {
+      add(t, 'strahlabdampf', 1)
+      dampfZahlen.push(wurf)
+    }
+  }
+  for (const wurf of altSauber) {
+    if (wurf <= 1) legeWasserChip(t, 'wasser', 1)
+    else {
+      add(t, 'abdampf', 1)
+      dampfZahlen.push(wurf)
+    }
+  }
+  t.dampfWurf = dampfZahlen
   gleicheWuerfe(t)
 }
 

@@ -6,7 +6,8 @@ export interface Weg {
   nach: string
 }
 
-const WASSER: TileKind[] = ['fluss', 'kammer', 'kondensator', 'becken', 'tauscher']
+const WASSER_QUELLE: TileKind[] = ['fluss', 'kammer', 'kondensator', 'becken', 'tauscher', 'turbine']
+const WASSER_ZIEL: TileKind[] = ['fluss', 'kammer', 'kondensator', 'becken', 'tauscher']
 const DAMPF_ZIEL: TileKind[] = ['turbine', 'trommel', 'bypass', 'druck', 'sicherheit', 'entgaser', 'kondensator', 'fluss']
 const DAMPF_QUELLE: TileKind[] = ['kammer', 'trommel', 'druck', 'bypass', 'tauscher', 'turbine', 'entgaser', 'sicherheit']
 const WAERME_QUELLE: TileKind[] = ['kammer', 'tauscher', 'kuehlturm']
@@ -34,7 +35,7 @@ export function familienVon(kind: TileKind): Fam[] {
     case 'sicherheit':
       return ['dampf', 'schwarz']
     case 'turbine':
-      return ['dampf', 'dreh', 'schwarz']
+      return ['wasser', 'dampf', 'dreh', 'schwarz']
     case 'generator':
       return ['stecker', 'schwarz']
     case 'netz':
@@ -60,7 +61,7 @@ export function darfWeg(_s: GameState, fam: Fam, from: Tile, to: Tile): boolean 
   if (from.id === to.id) return false
   switch (fam) {
     case 'wasser':
-      return WASSER.includes(from.kind) && WASSER.includes(to.kind)
+      return WASSER_QUELLE.includes(from.kind) && WASSER_ZIEL.includes(to.kind)
     case 'uran':
       return uranWeg(from, to)
     case 'absorption':

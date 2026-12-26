@@ -51,13 +51,15 @@ describe('Grundkreislauf', () => {
     s = zug(s, 'dampf', 'kammer-1', 'turbine-1', 1)
     s = rundeBeenden(s).state
     expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(1)
-    expect(n(auf(s, 'turbine-1'), 'strahlabdampf')).toBe(1)
-    expect(auf(s, 'turbine-1').dampfWurf).toEqual([1])
+    expect(n(auf(s, 'turbine-1'), 'strahlabdampf')).toBe(0)
+    expect(n(auf(s, 'turbine-1'), 'strahl')).toBe(1)
+    expect(auf(s, 'turbine-1').wurf).toEqual([1])
     expect(auf(s, 'kammer-1').dampfWurf).toEqual([2])
     expect(n(auf(s, 'kondensator-1'), 'strahl')).toBe(0)
-    s = zug(s, 'dampf', 'turbine-1', 'kondensator-1', 1)
-    expect(n(auf(s, 'kondensator-1'), 'strahl')).toBe(1)
-    expect(n(auf(s, 'turbine-1'), 'strahlabdampf')).toBe(0)
+    s = zug(s, 'wasser', 'turbine-1', 'kammer-1', 1)
+    expect(n(auf(s, 'kammer-1'), 'strahl')).toBe(1)
+    expect(auf(s, 'kammer-1').wurf).toEqual([1])
+    expect(n(auf(s, 'turbine-1'), 'strahl')).toBe(0)
   })
 
   it('dreht mit gesammeltem Dampf genau auf die Netzdrehzahl', () => {
@@ -463,10 +465,10 @@ describe('Zufallsanlagen', () => {
           s = zug(s, 'stecker', 'generator-1', 'netz-1', 1)
           break
         }
-        const abd = (auf(s, 'turbine-1').chips.abdampf ?? 0) + (auf(s, 'turbine-1').chips.strahlabdampf ?? 0)
-        if (abd > 0 && s.handgriffe > 0) {
-          const kond = s.tiles.find((t) => t.kind === 'kondensator' && pruefe(s, 'dampf', 'turbine-1', t.id).max > 0)
-          s = zug(s, 'dampf', 'turbine-1', kond?.id ?? 'fluss-1', Math.min(3, abd))
+        const nass = wasser(auf(s, 'turbine-1'))
+        if (nass > 0 && s.handgriffe > 0) {
+          const ziel = pruefe(s, 'wasser', 'turbine-1', 'kammer-1').max > 0 ? 'kammer-1' : (s.tiles.find((t) => t.kind === 'kondensator' && pruefe(s, 'wasser', 'turbine-1', t.id).max > 0)?.id ?? 'fluss-1')
+          s = zug(s, 'wasser', 'turbine-1', ziel, Math.min(3, nass, pruefe(s, 'wasser', 'turbine-1', ziel).max))
         }
         const dampfDa = (auf(s, 'kammer-1').chips.dampf ?? 0) + (auf(s, 'kammer-1').chips.strahldampf ?? 0)
         const fehlt = Math.max(0, 4 - n(auf(s, 'turbine-1'), 'dreh'))
@@ -679,6 +681,24 @@ describe('Robustheit', () => {
       }
       expect(amNetz(s), `lehre${i}`).toBe(true)
     }
+  })
+
+  it('schickt den Würfel mit 1 von der Turbine nicht extra in den Kondensator', () => {
+    let s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'eins' })
+    s = zug(s, 'wasser', 'kondensator-1', 'kammer-1', 2)
+    s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
+    auf(s, 'kammer-1').uranWurf = [1]
+    s = rundeBeenden(s, true).state
+    const dampfDa = (auf(s, 'kammer-1').chips.strahldampf ?? 0) + (auf(s, 'kammer-1').chips.dampf ?? 0)
+    expect(dampfDa).toBeGreaterThan(0)
+    s = zug(s, 'dampf', 'kammer-1', 'turbine-1', 1)
+    s = rundeBeenden(s, true).state
+    expect(wasser(auf(s, 'turbine-1'))).toBe(1)
+    expect(auf(s, 'turbine-1').wurf).toEqual([1])
+    const t = tipp(s)
+    expect(t?.von).toBe('turbine-1')
+    expect(t?.nach).toBe('kammer-1')
+    expect(t?.text).not.toContain('Kondensator')
   })
 
   it('nennt im ersten Wasserzug den Kondensator und noch nicht den Fluss', () => {

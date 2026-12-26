@@ -86,6 +86,7 @@ export function griffe(s: GameState, t: Tile): Griff[] {
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
     case 'turbine':
+      push('wasser', wasser(t))
       push('dampf', dampf(t))
       push('dreh', n(t, 'dreh'))
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
@@ -123,6 +124,10 @@ export function syncSchaden(s: GameState): number {
 }
 
 function wasserNach(s: GameState, from: Tile, to: Tile): Pruefung {
+  if (from.kind !== 'fluss' && from.kind !== 'kammer' && from.kind !== 'kondensator' && from.kind !== 'becken' && from.kind !== 'tauscher' && from.kind !== 'turbine') {
+    return nein('Wasser liegt in Kammer, Becken, Kondensator, Wärmetauscher, auf der Turbine oder im Fluss.')
+  }
+  if (from.kind !== 'fluss' && wasser(from) <= 0) return nein(`${from.name} hat kein Wasser.`)
   if (to.kind === 'fluss') {
     const gruen = n(from, 'strahl') > 0
     return {

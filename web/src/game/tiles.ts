@@ -38,7 +38,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   turbine: {
     name: 'Turbine',
-    regel: 'Frischer Dampf dreht sie ohne Netz um 1 hoch, am Netz wird er zu Strom. Danach liegt er als Abdampf und zeigt 1 weniger, aus 2 wird 1. Du trägst ihn selbst zum Kondensator oder in den Fluss.',
+    regel: 'Frischer Dampf dreht sie ohne Netz um 1 hoch, am Netz wird er zu Strom. Danach zeigt der Würfel 1 weniger, aus 2 wird 1. Ein Würfel mit 1 ist wieder Wasser. Du trägst dieses Wasser selbst fort.',
     schwarz: 'Mehr Dampf als freie Plätze geht durch, kostet aber je 1 schwarzen Chip.',
     zone: 'strom',
   },

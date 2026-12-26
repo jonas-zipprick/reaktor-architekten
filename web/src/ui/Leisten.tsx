@@ -1,5 +1,5 @@
 import { darfUebergeben, mussUebergeben } from '../game/ablauf.ts'
-import { dampf, feld, n } from '../game/anlage.ts'
+import { dampf, feld, n, wasser } from '../game/anlage.ts'
 import { gratisReparatur, pruefe } from '../game/moves.ts'
 import type { Fam, GameState } from '../game/types.ts'
 import { handWuerfe } from '../game/wasser.ts'
@@ -229,7 +229,8 @@ function gleichText(s: GameState, b: NonNullable<Spiel['blick']>): string {
     const kammern = s.tiles.filter((t) => t.kind === 'kammer')
     if (kammern.every((t) => n(t, 'uran') === 0)) return 'Nichts. In der Kammer fehlt Uran.'
     if (dampf(s.tiles.find((t) => t.kind === 'turbine')!) > 0) return b.drehzahl === s.balance.syncDrehzahl ? `Drehzahl ${b.drehzahl}, bereit fürs Netz` : `Drehzahl ${b.drehzahl}, das Netz will ${s.balance.syncDrehzahl}`
-    if (s.tiles.some((t) => t.kind === 'turbine' && ((t.chips.abdampf ?? 0) + (t.chips.strahlabdampf ?? 0)) > 0)) return 'Abdampf liegt noch auf der Turbine. Trag ihn zum Kondensator oder in den Fluss.'
+    if (s.tiles.some((t) => t.kind === 'turbine' && wasser(t) > 0)) return 'Auf der Turbine liegt Wasser. Der Würfel zeigt 1. Trag es in die Kammer.'
+    if (s.tiles.some((t) => t.kind === 'turbine' && ((t.chips.abdampf ?? 0) + (t.chips.strahlabdampf ?? 0)) > 0)) return 'Auf der Turbine liegt Dampf, der noch mehr als 1 zeigt. Trag ihn zum Kondensator oder in den Fluss.'
     if (s.tiles.some((t) => (t.kind === 'kammer' || t.kind === 'tauscher' || t.kind === 'trommel') && dampf(t) > 0)) return 'Dampf liegt noch nicht auf der Turbine. Trag ihn selbst hin.'
     return 'Kein frischer Dampf auf der Turbine. In der Kammer fehlt Wasser, oder der Dampf liegt noch dort.'
   }
