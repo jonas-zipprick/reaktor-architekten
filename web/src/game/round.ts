@@ -4,7 +4,7 @@ import {
 import { giesse, trenne } from './moves.ts'
 import { nextInt, shuffled } from './rng.ts'
 import type { Flow, GameState, LogEntry, Step, Tile } from './types.ts'
-import { frischZuAbdampf, hebeMitHitze, nimmDampfChip, nimmWasserChip, wuerfleUran } from './wasser.ts'
+import { frischZuAbdampf, hebeMitHitze, hebeNachUran, nimmDampfChip, nimmWasserChip, wuerfleUran } from './wasser.ts'
 
 type Ton = LogEntry['ton']
 
@@ -208,11 +208,12 @@ function kern(l: Lauf, extra = 0): string | null {
   }
   let inKammer = 0
   for (const k of kammern) {
-    const gehoben = hebeMitHitze(s, k)
+    const gehoben = hebeNachUran(s, k)
     inKammer += gehoben.dampf
-    if (gehoben.dampf > 0) {
+    if (gehoben.zahlen.length > 0) {
       l.treffer.add(k.id)
-      sag(l, `${k.name}: Hitze hebt das Wasser auf ${gehoben.zahlen.join(', ')}. Daraus wird Dampf.`)
+      const reihe = (k.lage ?? []).map((w) => w.wurf).join(', ')
+      sag(l, `${k.name}: Das Uran darüber erhitzt die Würfel auf ${reihe}. Ab 2 ist das Dampf.`)
     }
     if (gehoben.stein > 0) schaden(l, k, gehoben.stein)
   }

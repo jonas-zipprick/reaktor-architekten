@@ -26,7 +26,7 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   kammer: {
     name: 'Kammer',
-    regel: 'Uran in der Kammer wird gewürfelt. Seine Augenzahl hebt am Rundenende den Balken, jeder Absorptions-Chip auf dem Reaktor senkt ihn um 1. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Jede Hitze hebt einen Wasserwürfel um 1. Ab 2 wird daraus Dampf. Ohne Uran fällt der Balken auf 0.',
+    regel: 'Uran in der Kammer wird gewürfelt. Seine Augenzahl hebt am Rundenende den Balken, jeder Absorptions-Chip auf dem Reaktor senkt ihn um 1. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Der Uranwürfel darüber erhitzt zuerst den Würfel unter sich, höchstens so weit, wie er zeigt, und höchstens bis 3. Eine 3 erhitzt zuerst bis auf 3, erst dann geht es zum Würfel rechts daneben. Ab 2 wird daraus Dampf. Ohne Uran fällt der Balken auf 0.',
     schwarz: 'Schwarze Chips bleiben liegen. Niemand geht in die Kammer. Ist kein Wärmeplatz mehr frei, schmilzt der Kern.',
     zone: 'kern',
   },

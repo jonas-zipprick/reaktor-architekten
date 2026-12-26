@@ -173,14 +173,14 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
         const nimm = Math.min(ersteAugen - blau, pruefe(s, 'wasser', quelle.id, kammer.id).max)
         return { text: `Das Uran zeigt ${ersteAugen}. Trag noch ${nimm} Wasser in die Kammer, sonst bleibt Hitze liegen.`, von: quelle.id, nach: kammer.id, n: nimm }
       }
-      return { text: 'Mehr brauchst du nicht zu tun. Beende die Runde. Das Wasser zeigt 1. Die Hitze hebt es, ab 2 wird daraus Dampf.', knopf: 'runde' }
+      return { text: 'Mehr brauchst du nicht zu tun. Beende die Runde. Das Wasser zeigt 1. Der Uranwürfel darüber erhitzt zuerst den Würfel unter sich, ab 2 wird daraus Dampf.', knopf: 'runde' }
     }
     if (uran === 0 && wasser(kammer) > 0 && s.kritikalitaet + 3 - n(kammer, 'absorption') <= heil(s, kammer) && n(lager, 'uran') > 0 && s.handgriffe > 0 && pruefe(s, 'uran', lager.id, kammer.id).max > 0) {
       return { text: 'In der Kammer liegt kein Uran. Trag 1 aus dem Zwischenlager hinein.', von: lager.id, nach: kammer.id, n: 1 }
     }
     if (frisch(turbine) > 0) return { text: `Dampf liegt auf der Turbine. Am Rundenende dreht er sie hoch. Das Ziel ist ${s.balance.syncDrehzahl}.`, knopf: 'runde' }
     if (uran === 0) return { text: 'Ohne Uran in der Kammer bleibt der Balken auf 0, und es entsteht keine Wärme.', von: lager.id, nach: kammer.id, n: 1 }
-    return { text: 'Am Rundenende hebt die Hitze das Wasser. Ab 2 wird daraus Dampf. Beende die Runde.', knopf: 'runde' }
+    return { text: 'Am Rundenende erhitzt der Uranwürfel darüber zuerst den Würfel unter sich. Ab 2 wird daraus Dampf. Beende die Runde.', knopf: 'runde' }
   }
 
   if (!kann.netz) {

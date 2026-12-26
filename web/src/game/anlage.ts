@@ -4,7 +4,7 @@ import type { Chip, GameState, Tile, TileKind } from './types.ts'
 export function cloneState(s: GameState): GameState {
   return {
     ...s,
-    tiles: s.tiles.map((t) => ({ ...t, chips: { ...t.chips }, wurf: t.wurf?.slice(), dampfWurf: t.dampfWurf?.slice(), uranWurf: t.uranWurf?.slice() })),
+    tiles: s.tiles.map((t) => ({ ...t, chips: { ...t.chips }, wurf: t.wurf?.slice(), dampfWurf: t.dampfWurf?.slice(), uranWurf: t.uranWurf?.slice(), lage: t.lage?.map((w) => ({ ...w })) })),
     players: s.players.map((p) => ({ ...p, hand: p.hand.slice() })),
     bedarf: s.bedarf.slice(),
     bedarfStapel: s.bedarfStapel.slice(),

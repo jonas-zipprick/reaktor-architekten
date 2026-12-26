@@ -55,6 +55,8 @@ export interface Tile {
   dampfWurf?: number[]
   /** Augenzahl jedes Uranwürfels, Reihenfolge Uran, verbrauchtes Uran. 0 heißt noch nicht gewürfelt. */
   uranWurf?: number[]
+  /** Kammer: Wasser- und Dampfwürfel von links nach rechts, damit jeder unter seinem Uran bleibt. */
+  lage?: { chip: Chip; wurf: number }[]
   /** Fertige Beschriftung, z. B. „Kammer 2“. */
   name: string
 }

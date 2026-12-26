@@ -34,6 +34,10 @@ function uranEins(s: GameState, id = 'kammer-1'): void {
   t.uranWurf = Array.from({ length: (t.chips.uran ?? 0) + (t.chips.xenon ?? 0) }, () => 1)
 }
 
+function uranAugen(s: GameState, augen: number[], id = 'kammer-1'): void {
+  auf(s, id).uranWurf = augen.slice()
+}
+
 describe('Grundkreislauf', () => {
   it('macht aus der Hitze des Balkens Dampf und lässt den Abdampf auf der Turbine', () => {
     let s = werk(['stab', 'kondensator'])
@@ -54,7 +58,7 @@ describe('Grundkreislauf', () => {
     expect(n(auf(s, 'turbine-1'), 'strahlabdampf')).toBe(0)
     expect(n(auf(s, 'turbine-1'), 'strahl')).toBe(1)
     expect(auf(s, 'turbine-1').wurf).toEqual([1])
-    expect(auf(s, 'kammer-1').dampfWurf).toEqual([2])
+    expect(auf(s, 'kammer-1').dampfWurf).toEqual([3])
     expect(n(auf(s, 'kondensator-1'), 'strahl')).toBe(0)
     s = zug(s, 'wasser', 'turbine-1', 'kammer-1', 1)
     expect(n(auf(s, 'kammer-1'), 'strahl')).toBe(1)
@@ -233,6 +237,25 @@ describe('Wasser, Dreck und Strahlung', () => {
     s = zug(s, 'dampf', 'kammer-1', 'fluss-1', 1)
     expect(n(auf(s, 'fluss-1'), 'gruen')).toBe(1)
     expect(n(auf(s, 'kammer-1'), 'strahldampf') + n(auf(s, 'kammer-1'), 'dampf')).toBe(0)
+  })
+
+  it('erhitzt mit einer 3 zuerst den Würfel darunter bis auf 3 und erst dann den rechts daneben', () => {
+    let s = werk(['stab', 'kondensator'])
+    auf(s, 'kammer-1').chips = { wasser: 3 }
+    auf(s, 'kammer-1').wurf = [1, 1, 1]
+    s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
+    uranAugen(s, [3])
+    s = rundeBeenden(s).state
+    expect(s.kritikalitaet).toBe(3)
+    expect(auf(s, 'kammer-1').lage?.map((w) => w.wurf)).toEqual([3, 2, 1])
+    expect(n(auf(s, 'kammer-1'), 'strahldampf')).toBe(2)
+    expect(wasser(auf(s, 'kammer-1'))).toBe(1)
+    expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(0)
+    s = zug(s, 'dampf', 'kammer-1', 'turbine-1', 1)
+    s = rundeBeenden(s).state
+    expect(n(auf(s, 'turbine-1'), 'strahlabdampf')).toBe(1)
+    expect(auf(s, 'turbine-1').dampfWurf).toEqual([2])
+    expect(wasser(auf(s, 'turbine-1'))).toBe(0)
   })
 
   it('lässt Wasser als Würfel mit 1 liegen und hebt es erst mit der Hitze', () => {
@@ -761,6 +784,9 @@ describe('Tippen', () => {
     const erlaubt = griffe(s, kammer).map((g) => g.fam)
     expect(naechsteFam(plaetze, 0, -70, erlaubt, false, false, 'dampf')).toBe('dampf')
     expect(naechsteFam(plaetze, 0, -70, erlaubt, false, false)).toBe('uran')
+    const uranPlatz = plaetze.find((p) => p.chip === 'uran')
+    const dampfPlatz = plaetze.find((p) => p.chip === 'strahldampf')
+    expect(uranPlatz?.x).toBe(dampfPlatz?.x)
   })
 
   it('trifft das sichtbare Sechseck, auch wenn die Flussfläche darüberliegt', () => {

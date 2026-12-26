@@ -36,7 +36,7 @@ export function Blatt({ titel, onZu, children, breit }: { titel: string; onZu: (
 }
 
 const LEGENDE: { chip: Chip | 'strom'; name: string; text: string }[] = [
-  { chip: 'wasser', name: 'Wasser', text: 'Liegt immer als Würfel und zeigt 1. Jede Hitze hebt einen Wasserwürfel um 1. Ab 2 wird daraus Dampf.' },
+  { chip: 'wasser', name: 'Wasser', text: 'Liegt immer als Würfel und zeigt 1. In der Kammer erhitzt der Uranwürfel darüber zuerst den Würfel unter sich. Ab 2 wird daraus Dampf.' },
   { chip: 'waerme', name: 'Wärme', text: 'So hoch steht der Balken. Zu viel davon schmilzt die Kammer.' },
   { chip: 'uran', name: 'Uran', text: 'Liegt als Würfel. Im Zwischenlager tut es nichts. In der Kammer wird 1, 2 oder 3 gewürfelt. Der Balken steigt um die Augenzahl.' },
   { chip: 'absorption', name: 'Absorption', text: 'Liegt auf dem Kontrollstab oder dem Reaktor. Auf dem Reaktor senkt jeder Chip den Balken.' },
@@ -73,7 +73,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Turbine.</b> Frischer Dampf, den du hingelegt hast, wird am Netz zu Strom, sonst zu Drehzahl. Der Würfel zeigt dann 1 weniger, aus 2 wird 1. Ein Würfel mit 1 ist wieder Wasser und liegt auf der Turbine. Dieses Wasser trägst du selbst fort.
         </li>
         <li>
-          <b>Kern.</b> Uran in der Kammer wird gewürfelt. Der Balken steigt um die Augenzahl und sinkt um jeden Absorptions-Chip auf dem Reaktor, nie unter 0. Ohne Uran fällt er auf 0. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Jede Hitze hebt einen Wasserwürfel um 1. Ab 2 wird daraus Dampf, der Würfel bleibt. Übrige Wärme bleibt liegen. Wärme und Wasser auf dem Wärmetauscher werden dort zu sauberem Dampf.
+          <b>Kern.</b> Uran in der Kammer wird gewürfelt. Der Balken steigt um die Augenzahl und sinkt um jeden Absorptions-Chip auf dem Reaktor, nie unter 0. Ohne Uran fällt er auf 0. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Der Uranwürfel darüber erhitzt zuerst den Würfel unter sich, höchstens so weit, wie er zeigt, und höchstens bis 3. Eine 3 erhitzt zuerst bis auf 3, erst dann den Würfel rechts daneben. Ab 2 wird daraus Dampf, der Würfel bleibt. Übrige Wärme bleibt liegen. Wärme und Wasser auf dem Wärmetauscher werden dort zu sauberem Dampf.
         </li>
         <li>
           <b>Netz.</b> Strom minus Bedarf verschiebt die Spannung. Über +5 fliegt das Werk aus dem Netz und der Generator nimmt 2 schwarze Chips. Unter −5 ist Blackout: 5 Rubel Strafe. Die Kammer lädst du selbst. Genau 0 bringt 2 Rubel extra.

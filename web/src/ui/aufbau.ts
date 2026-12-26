@@ -1,6 +1,6 @@
 import { n, plaetze } from '../game/anlage.ts'
 import type { Chip, Fam, GameState, Tile } from '../game/types.ts'
-import { wurfAmPlatz } from '../game/wasser.ts'
+import { gleicheWuerfe, istDampfChip, istWasserChip, wurfAmPlatz } from '../game/wasser.ts'
 
 /** Ein gedruckter Kreis auf dem Feld, belegt oder leer. Koordinaten im Feld: Breite 200, Höhe 230, Mitte 0/0. */
 export interface Platz {
@@ -67,7 +67,16 @@ function mitWurf(t: Tile, plaetzeListe: Platz[]): Platz[] {
 }
 
 export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
-  return mitWurf(t, legePlaetze(s, t, klein))
+  const plaetzeListe = mitWurf(t, legePlaetze(s, t, klein))
+  if (t.kind !== 'kammer') return plaetzeListe
+  gleicheWuerfe(t)
+  let i = 0
+  return plaetzeListe.map((p) => {
+    if (!p.chip || p.ring !== 'wasser' || (!istWasserChip(p.chip) && !istDampfChip(p.chip))) return p
+    const wurf = t.lage?.[i]?.wurf ?? p.wurf
+    i++
+    return { ...p, wurf }
+  })
 }
 
 function legePlaetze(s: GameState, t: Tile, klein: boolean): Platz[] {
@@ -75,15 +84,19 @@ function legePlaetze(s: GameState, t: Tile, klein: boolean): Platz[] {
   const schwarz = n(t, 'schwarz')
   switch (t.kind) {
     case 'kammer': {
-      const uran = Math.max(s.balance.kammerUran, n(t, 'uran') + n(t, 'xenon'))
+      gleicheWuerfe(t)
+      const spalten = Math.max(s.balance.kammerUran, s.balance.kammerWasser, n(t, 'uran') + n(t, 'xenon'), (t.lage ?? []).length)
       const abs = n(t, 'absorption')
       const heiss = n(t, 'waerme')
       const r = klein ? 15 : 14
       const breit = klein ? 188 : 180
+      const saeulen = reihe(spalten, 0, breit, r)
+      const uranOrte = saeulen.map((o) => ({ ...o, y: klein ? -30 : -31 }))
+      const wasserOrte = saeulen.map((o) => ({ ...o, y: 12, r: klein ? 14 : 13 }))
       return [
-        ...fuelle(reihe(uran, klein ? -30 : -31, breit, r), [...mal(t, 'uran'), ...mal(t, 'xenon')], 0, 'uran'),
+        ...fuelle(uranOrte, [...mal(t, 'uran'), ...mal(t, 'xenon')], 0, 'uran'),
         ...fuelle(reihe(Math.max(abs, abs > 0 ? abs : 0), klein ? -8 : -9, breit, klein ? 12 : 11), mal(t, 'absorption'), 0, 'absorption'),
-        ...fuelle(reihe(s.balance.kammerWasser, 12, breit, klein ? 14 : 13), [...wasserChips(t), ...mal(t, 'strahldampf'), ...mal(t, 'dampf')], 0, 'wasser'),
+        ...fuelle(wasserOrte, (t.lage ?? []).map((w) => w.chip), 0, 'wasser'),
         ...fuelle(reihe(Math.max(p, heiss + schwarz), 36, 180, klein ? 14 : 13), mal(t, 'waerme'), schwarz, 'waerme'),
       ]
     }
