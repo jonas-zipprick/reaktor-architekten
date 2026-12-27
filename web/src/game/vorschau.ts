@@ -1,4 +1,4 @@
-import { alle, amNetz, bedarfJetzt, eins, heil, n } from './anlage.ts'
+import { alle, amNetz, bedarfJetzt, eins, n } from './anlage.ts'
 import { anlageLaeuft } from './round.ts'
 import type { Flow, GameState } from './types.ts'
 
@@ -34,7 +34,7 @@ export function vorschau(s: GameState): Vorschau {
   for (const k of alle(s, 'kammer')) {
     const spaeter = nach.tiles.find((x) => x.id === k.id)
     if (!spaeter) continue
-    if (a.geschmolzen === k.id || n(spaeter, 'waerme') > heil(nach, spaeter)) warne(k.id, 'Schmilzt gleich', 'schlimm')
+    if (a.geschmolzen === k.id) warne(k.id, 'Schmilzt gleich', 'schlimm')
     else if (n(spaeter, 'waerme') > 0) warne(k.id, `${n(spaeter, 'waerme')} Wärme bleibt liegen`, 'warn')
   }
   if (!a.geschmolzen) {

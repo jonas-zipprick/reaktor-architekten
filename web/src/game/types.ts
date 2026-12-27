@@ -46,6 +46,12 @@ export type Fam = 'wasser' | 'dampf' | 'uran' | 'absorption' | 'waerme' | 'schwa
 
 export type Chips = Partial<Record<Chip, number>>
 
+export interface Zelle {
+  chip: Chip
+  /** Augenzahl von Wasser, Dampf und Uran. 0 für alles andere. */
+  wurf: number
+}
+
 export interface Tile {
   id: string
   kind: TileKind
@@ -56,8 +62,8 @@ export interface Tile {
   dampfWurf?: number[]
   /** Augenzahl jedes Uranwürfels, Reihenfolge Uran, verbrauchtes Uran. 0 heißt noch nicht gewürfelt. */
   uranWurf?: number[]
-  /** Kammer: Wasser- und Dampfwürfel von links nach rechts, damit jeder unter seinem Uran bleibt. */
-  lage?: { chip: Chip; wurf: number }[]
+  /** Kammer: das Sechseckgitter. Jeder Platz ist leer oder trägt genau einen Chip. */
+  gitter?: (Zelle | null)[]
   /** Fertige Beschriftung, z. B. „Kammer 2“. */
   name: string
 }
@@ -96,12 +102,10 @@ export interface Balance {
   frischeRunden: number
   minHandgriffe: number
   mindestRunden: number
-  kammerUran: number
   /** Uran im Zwischenlager zu Beginn. Dort tut es nichts. */
   lagerUran: number
   /** Absorptions-Chips auf jedem Kontrollstab zu Beginn. */
   stabStart: number
-  kammerWasser: number
   plaetze: Record<SlotKind, number>
   syncDrehzahl: number
   sicherBisDrehzahl: number
@@ -232,8 +236,6 @@ export interface GameState {
   verschleissFrei: boolean
   verschleissStapel: string[]
   verschleissStufe: number
-  /** Kritikalitätsbalken. Steigt um die Augenzahl jedes Urans in der Kammer, sinkt um jeden Absorptions-Chip auf dem Reaktor. */
-  kritikalitaet: number
   kartenStapel: CardId[]
   balance: Balance
   mechanics: Mechanics
@@ -249,6 +251,10 @@ export interface Move {
   from: string
   to: string
   n: number
+  /** Platz im Kammergitter, von dem der erste Chip kommt. */
+  von?: number
+  /** Platz im Kammergitter, auf den der erste Chip soll. Weitere kommen auf die nächsten freien Plätze. */
+  nach?: number
 }
 
 export interface Flow {

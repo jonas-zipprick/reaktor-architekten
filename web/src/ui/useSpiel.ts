@@ -16,6 +16,8 @@ export interface Hand {
   fam: Fam
   n: number
   max: number
+  /** Kammer: der angetippte Platz. */
+  platz?: number
 }
 
 export interface Film {
@@ -168,7 +170,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   )
 
   const nimm = useCallback(
-    (from: string, fam: Fam, wunsch?: number) => {
+    (from: string, fam: Fam, wunsch?: number, platz?: number) => {
       if (!s || film) return
       const t = feld(s, from)
       const g = t && griffe(s, t).find((x) => x.fam === fam)
@@ -182,8 +184,8 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       setMeldung(null)
       TON.nehmen()
       setHand((h) => {
-        if (h && h.from === from && h.fam === fam) return { ...h, n: h.n > 1 ? h.n - 1 : g.max }
-        return { from, fam, n: wunsch ? Math.max(1, Math.min(g.max, wunsch)) : g.max, max: g.max }
+        if (h && h.from === from && h.fam === fam && h.platz === platz) return { ...h, n: h.n > 1 ? h.n - 1 : g.max }
+        return { from, fam, n: wunsch ? Math.max(1, Math.min(g.max, wunsch)) : g.max, max: g.max, platz }
       })
     },
     [s, film, melde],
@@ -198,9 +200,9 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
 
   /** Legt die Chips aus der Hand auf ein Feld. Gibt zurück, ob es geklappt hat. */
   const lege = useCallback(
-    (to: string, h: Hand | null = hand): boolean => {
+    (to: string, h: Hand | null = hand, nach?: number): boolean => {
       if (!s || !h || film) return false
-      const r = ziehe(s, { fam: h.fam, from: h.from, to, n: h.n })
+      const r = ziehe(s, { fam: h.fam, from: h.from, to, n: h.n, von: h.platz, nach })
       if (!r.ok) {
         melde(r.grund, true, to)
         TON.nein()

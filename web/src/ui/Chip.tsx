@@ -101,6 +101,9 @@ const AUGEN: Record<number, [number, number][]> = {
   1: [[0, 0]],
   2: [[-0.38, -0.38], [0.38, 0.38]],
   3: [[-0.38, -0.38], [0, 0], [0.38, 0.38]],
+  4: [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]],
+  5: [[-0.32, -0.32], [0.32, -0.32], [0, 0], [-0.32, 0.32], [0.32, 0.32]],
+  6: [[-0.27, -0.33], [0.27, -0.33], [-0.27, 0], [0.27, 0], [-0.27, 0.33], [0.27, 0.33]],
 }
 
 /** Wasser, Dampf und Uran liegen als Würfel. Die Augenzahl steht auf der Fläche. */
@@ -108,13 +111,13 @@ function WuerfelBild({ chip, r, wurf }: { chip: Chip; r: number; wurf: number })
   const f = WUERFEL[chip] ?? WUERFEL.wasser!
   const seite = r * 1.72
   const eck = seite * 0.18
-  const punkte = wurf >= 1 && wurf <= 3 ? AUGEN[wurf] : []
+  const punkte = AUGEN[wurf] ?? []
   return (
     <g>
       <rect x={-seite / 2} y={-seite / 2 + r * 0.12} width={seite} height={seite} rx={eck} fill={f.rand} />
       <rect x={-seite / 2} y={-seite / 2} width={seite} height={seite} rx={eck} fill={f.flach} stroke={f.rand} strokeWidth={Math.max(1.1, r * 0.08)} />
       {punkte.map(([x, y], i) => (
-        <circle key={i} cx={x * seite} cy={y * seite} r={Math.max(1.5, r * 0.16)} fill={f.auge} />
+        <circle key={i} cx={x * seite} cy={y * seite} r={Math.max(1.3, r * (wurf >= 4 ? 0.13 : 0.16))} fill={f.auge} />
       ))}
     </g>
   )

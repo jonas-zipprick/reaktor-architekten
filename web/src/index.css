@@ -445,6 +445,10 @@ p {
   stroke-width: 5;
 }
 
+.f-platz-ziel {
+  animation: leuchtet 0.7s ease-in-out infinite alternate;
+}
+
 @keyframes leuchtet {
   from {
     stroke-opacity: 0.55;

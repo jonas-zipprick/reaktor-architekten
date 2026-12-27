@@ -1,10 +1,11 @@
 import {
-  abdampf, add, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, frisch, heil, kaputt, koppelSchwelle, n, naechsteKritikalitaet, plaetze, uranAuf, uranAugenInKammern, uranInKammern, wasser,
+  abdampf, add, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, frisch, heil, kaputt, koppelSchwelle, n, plaetze, uranAuf, wasser,
 } from './anlage.ts'
+import { heizeKammer } from './gitter.ts'
 import { giesse, trenne } from './moves.ts'
 import { nextInt, shuffled } from './rng.ts'
 import type { Flow, GameState, LogEntry, Step, Tile } from './types.ts'
-import { frischZuAbdampf, hebeMitHitze, hebeNachUran, kuehleImKondensator, nimmDampfChip, nimmWasserChip, wuerfleUran } from './wasser.ts'
+import { frischZuAbdampf, hebeMitHitze, kuehleImKondensator, nimmDampfChip, nimmWasserChip } from './wasser.ts'
 
 type Ton = LogEntry['ton']
 
@@ -22,8 +23,6 @@ interface Lauf {
   bedarf: number
   verlust: number
   stillgelegt: boolean
-  /** Abbrand hebt den Balken zusätzlich. */
-  abbrand: number
 }
 
 const plural = (k: number, ein: string, viele: string) => `${k} ${k === 1 ? ein : viele}`
@@ -178,36 +177,38 @@ function kondensatorPhase(l: Lauf): void {
   schritt(l, 'Kondensator')
 }
 
-function legeHitze(s: GameState, hitze: number): void {
-  const kammern = alle(s, 'kammer')
-  if (kammern.length === 0) return
-  const basis = Math.floor(hitze / kammern.length)
-  let rest = hitze - basis * kammern.length
-  for (const k of kammern) {
-    k.chips.waerme = basis + (rest > 0 ? 1 : 0)
-    if (rest > 0) rest--
-  }
-}
-
-function kern(l: Lauf, extra = 0): string | null {
+function kern(l: Lauf): string | null {
   const s = l.s
   const trommel = alle(s, 'trommel')[0]
   const kammern = alle(s, 'kammer')
-  const vorher = s.kritikalitaet
+  let geschmolzen: string | null = null
+  let inKammer = 0
   for (const k of kammern) {
-    const gewuerfelt = wuerfleUran(s, k)
-    if (gewuerfelt.length > 0) sag(l, `${k.name}: Uran gewürfelt ${gewuerfelt.join(', ')}.`)
-  }
-  s.kritikalitaet = naechsteKritikalitaet(s, extra)
-  legeHitze(s, s.kritikalitaet)
-  if (uranInKammern(s) <= 0) {
-    if (vorher > 0) sag(l, 'Kein Uran in der Kammer. Der Balken fällt auf 0.')
-    else sag(l, 'Ohne Uran bleibt der Balken auf 0.')
-  } else {
-    const augen = uranAugenInKammern(s)
-    const abs = kammern.reduce((a, k) => a + n(k, 'absorption'), 0)
-    sag(l, `Balken ${vorher} → ${s.kritikalitaet}: Uran ${augen}, ${abs} Absorption. Hitze ${s.kritikalitaet}.`, s.kritikalitaet > vorher ? 'warn' : 'info')
-    for (const k of kammern) l.treffer.add(k.id)
+    const uran = (k.uranWurf ?? []).slice()
+    const e = heizeKammer(s, k)
+    inKammer += e.dampf
+    if (uran.length > 0) sag(l, `${k.name}: Uran ${uran.join(', ')} hebt jeden Wasserwürfel daneben um seine Augenzahl.`)
+    if (e.uranHoch.length > 0) {
+      l.treffer.add(k.id)
+      sag(l, `${plural(e.uranHoch.length, 'Uran liegt', 'Uran liegen')} neben Uran und ${e.uranHoch.length === 1 ? 'steigt' : 'steigen'} auf ${e.uranHoch.join(', ')}.`, 'warn')
+    }
+    if (e.uranAufEins > 0) sag(l, `${plural(e.uranAufEins, 'Uran wurde', 'Uran wurden')} nicht gehoben und ${e.uranAufEins === 1 ? 'fällt' : 'fallen'} auf 1.`)
+    if (e.stein > 0) {
+      s.stats.schwarz += e.stein
+      l.treffer.add(k.id)
+      sag(l, `${k.name}: dreckiges Wasser kocht. ${plural(e.stein, 'schwarzer Chip', 'schwarze Chips')} Kesselstein.`, 'schlimm')
+    }
+    if (e.waerme > 0) {
+      l.treffer.add(k.id)
+      sag(l, `${k.name}: Über 6 geht kein Würfel. ${plural(e.waerme, 'Wärme liegt', 'Wärme liegen')} jetzt auf freien Plätzen.`, 'warn')
+      merke(l, `${k.name} kocht über, ${plural(e.waerme, 'Wärme liegt', 'Wärme liegen')} herum.`)
+    }
+    if (e.ohnePlatz > 0) {
+      geschmolzen = geschmolzen ?? k.id
+      l.treffer.add(k.id)
+      sag(l, `${k.name}: ${plural(e.ohnePlatz, 'Wärme findet', 'Wärme finden')} keinen freien Platz mehr.`, 'schlimm')
+      merke(l, `${k.name} hat ${uranAuf(k)} Uran und keinen freien Platz für die Wärme.`)
+    }
   }
   let imTauscher = 0
   for (const t of alle(s, 'tauscher')) {
@@ -221,43 +222,10 @@ function kern(l: Lauf, extra = 0): string | null {
     }
     if (gehoben.stein > 0) schaden(l, t, gehoben.stein)
   }
-  let inKammer = 0
-  for (const k of kammern) {
-    const gehoben = hebeNachUran(s, k)
-    inKammer += gehoben.dampf
-    if (gehoben.zahlen.length > 0) {
-      l.treffer.add(k.id)
-      const reihe = (k.lage ?? []).map((w) => w.wurf).join(', ')
-      sag(l, `${k.name}: Das Uran darüber erhitzt die Würfel auf ${reihe}. Ab 2 ist das Dampf.`)
-    }
-    if (gehoben.stein > 0) schaden(l, k, gehoben.stein)
-  }
-  if (inKammer > 0) sag(l, `${inKammer} Dampf ${inKammer === 1 ? 'liegt' : 'liegen'} in ${kammern.length === 1 ? 'der Kammer' : 'den Kammern'}. Trag ihn selbst zur Turbine.`)
+  if (inKammer > 0) sag(l, `${inKammer} Wasser ${inKammer === 1 ? 'ist' : 'sind'} jetzt Dampf. Trag ihn selbst zur Turbine.`)
   if (imTauscher > 0) sag(l, `${imTauscher} Dampf ${imTauscher === 1 ? 'liegt' : 'liegen'} im Wärmetauscher. Trag ihn selbst zur Turbine.`)
   if (trommel && kaputt(s, trommel) && kammern.some((k) => dampf(k) > 0)) {
     sag(l, 'Die Trommel ist kaputt. Den Dampf trägst du direkt zur Turbine.')
-  }
-  let geschmolzen: string | null = null
-  for (const k of kammern) {
-    const heiss = n(k, 'waerme')
-    const platz = heil(s, k)
-    if (platz <= 0) {
-      geschmolzen = geschmolzen ?? k.id
-      l.treffer.add(k.id)
-      sag(l, `${k.name}: kein Wärmeplatz mehr frei.`, 'schlimm')
-      merke(l, `${k.name} hat keinen freien Wärmeplatz mehr.`)
-      continue
-    }
-    if (heiss === 0) continue
-    if (heiss > platz) {
-      geschmolzen = geschmolzen ?? k.id
-      l.treffer.add(k.id)
-      sag(l, `${k.name}: ${heiss} Wärme auf ${platz} Plätzen.`, 'schlimm')
-      merke(l, `${k.name} hat ${uranAuf(k)} Uran, ${heiss} Wärme und ${platz === 0 ? 'keinen Platz mehr' : plural(platz, 'freien Platz', 'freie Plätze')}.`)
-    } else {
-      sag(l, `${k.name}: ${heiss} Wärme bleibt liegen, ${platz} passen.`, 'warn')
-      if (heiss >= 2) merke(l, `Das Wasser reicht nicht. ${heiss} Wärme bleiben in ${k.name === 'Kammer' ? 'der Kammer' : k.name} liegen.`)
-    }
   }
   schritt(l, geschmolzen ? 'Kernschmelze' : 'Kern')
   return geschmolzen
@@ -344,12 +312,11 @@ export function anlageLaeuft(start: GameState, art: 'echt' | 'vorschau' | 'leise
     bedarf: 0,
     verlust: 0,
     stillgelegt: false,
-    abbrand: 0,
   }
   const s = l.s
   dampfPhase(l)
   kondensatorPhase(l)
-  const geschmolzen = kern(l, l.abbrand)
+  const geschmolzen = kern(l)
   if (!geschmolzen) netzPhase(l)
   eins(s, 'netz').chips.strom = 0
   s.verschleissFrei = false

@@ -20,14 +20,14 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   lager: {
     name: 'Zwischenlager',
-    regel: 'Hier liegt das Uran als Würfel und tut nichts. Trag es in die Kammer, dort wird es gewürfelt. Trag es zurück, wenn der Balken zu hoch steht.',
+    regel: 'Hier liegt das Uran als Würfel und tut nichts. Trag es in die Kammer, dort wird es beim Hineinlegen gewürfelt. Zurück darf nur Uran, das 1 zeigt.',
     schwarz: 'Rostet nicht. Fragen Sie nicht, warum.',
     zone: 'kern',
   },
   kammer: {
     name: 'Kammer',
-    regel: 'Uran in der Kammer wird gewürfelt. Seine Augenzahl hebt am Rundenende den Balken, jeder Absorptions-Chip auf dem Reaktor senkt ihn um 1. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Der Uranwürfel darüber erhitzt zuerst den Würfel unter sich, höchstens so weit, wie er zeigt, und höchstens bis 3. Eine 3 erhitzt zuerst bis auf 3, erst dann geht es zum Würfel rechts daneben. Ab 2 wird daraus Dampf. Ohne Uran fällt der Balken auf 0.',
-    schwarz: 'Schwarze Chips bleiben liegen. Niemand geht in die Kammer. Ist kein Wärmeplatz mehr frei, schmilzt der Kern.',
+    regel: 'Zehn Plätze im Sechseck. Tipp einen Chip an, dann den Platz. Neues Uran wird beim Hineinlegen gewürfelt: 1, 2 oder 3. Am Rundenende hebt jedes Uran jeden Wasserwürfel daneben um seine Augenzahl, ab 2 ist er Dampf, höchstens 6. Uran neben Uran steigt um 1. Absorption neben einem Uran verhindert das. Uran, das nicht gehoben wurde, fällt auf 1. Nur mit 1 darf es zurück ins Zwischenlager. Was über 6 hinausgeht, wird Wärme auf einem freien Platz.',
+    schwarz: 'Schwarze Chips bleiben auf ihrem Platz liegen. Niemand geht in die Kammer. Findet Wärme keinen freien Platz, schmilzt der Kern.',
     zone: 'kern',
   },
   trommel: {
@@ -56,9 +56,9 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   stab: {
     name: 'Kontrollstab',
-    regel: 'Nimmt kein Uran. Liefert Absorptions-Chips. Die darfst du jederzeit auf den Reaktor legen und wieder zurücknehmen.',
+    regel: 'Nimmt kein Uran. Liefert Absorptions-Chips. Leg einen neben Uran in die Kammer, dann wird dieses Uran am Rundenende nicht gehoben und fällt auf 1.',
     schwarz: 'Je schwarzer Chip passt 1 Absorptions-Chip weniger zurück. Ist alles schwarz, klemmen die Stäbe.',
-    ohne: 'Ohne Kontrollstab gibt es keine Absorption. Zu viel Uran lässt den Balken steigen, bis die Kammer schmilzt.',
+    ohne: 'Ohne Kontrollstab gibt es keine Absorption. Uran neben Uran steigt jede Runde, bis die Wärme keinen Platz mehr findet.',
     zone: 'kern',
   },
   kondensator: {

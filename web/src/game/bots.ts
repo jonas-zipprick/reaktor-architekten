@@ -1,9 +1,9 @@
 import { darfUebergeben, mussUebergeben, antreten, rundeBeenden, uebergeben } from './ablauf.ts'
 import { abdampf, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, feld, freiDampf, freiWasser, frisch, heil, kaputt, n, wasser } from './anlage.ts'
-import { fuehreAus, koppeln, legalMoves, pruefe } from './moves.ts'
+import { fuehreAus, koppeln, legalMoves, pruefe, uranMitEins } from './moves.ts'
+import { istNass, istUran, nachbarn } from './gitter.ts'
 import { nextInt } from './rng.ts'
 import { risiko } from './risiko.ts'
-import { uranAugen } from './wasser.ts'
 import { anlageLaeuft } from './round.ts'
 import type { GameState, Move, Tile } from './types.ts'
 
@@ -59,11 +59,11 @@ export function bewerte(s: GameState, g: Gewicht): number {
       const dreh = n(eins(lauf, 'turbine'), 'dreh')
       bestDreh = Math.max(bestDreh, 6 - Math.abs(dreh - s.balance.syncDrehzahl) * 1.2 - r * 0.8)
     }
-    v -= g.waerme * lauf.kritikalitaet * lauf.kritikalitaet * 0.2 * nutz
     for (const k of alle(lauf, 'kammer')) {
       const h = n(k, 'waerme')
       v -= g.waerme * h * h * 0.35 * nutz
-      if (n(k, 'uran') > 0 && wasser(k) === 0) v -= g.waerme * 3.2 * nutz
+      for (const w of k.uranWurf ?? []) if (w > 3) v -= g.waerme * (w - 3) * (w - 3) * 0.3 * nutz
+      if (n(k, 'uran') > 0 && umsUran(k).nass === 0) v -= g.waerme * 3.2 * nutz
     }
     v -= g.spannung * Math.abs(lauf.spannung) * nutz * 0.6
     nutz *= 0.8
@@ -88,11 +88,11 @@ function trageDampf(s: GameState, wege?: Move[]): void {
   const turbine = eins(s, 'turbine')
   const trommel = alle(s, 'trommel').find((t) => !kaputt(s, t))
   while (s.handgriffe > 0 && wasser(turbine) > 0) {
-    const kammer = alle(s, 'kammer').find((k) => pruefe(s, 'wasser', turbine.id, k.id).max > 0)
+    const kammer = alle(s, 'kammer').find((k) => luft(s, k) > 0 && pruefe(s, 'wasser', turbine.id, k.id).max > 0)
     const kond = alle(s, 'kondensator').find((k) => freiWasser(s, k) > 0)
     const ziel = kammer ?? kond ?? eins(s, 'fluss')
     const m = legalMoves(s)
-      .filter((x) => x.fam === 'wasser' && x.from === turbine.id && x.to === ziel.id)
+      .filter((x) => x.fam === 'wasser' && x.from === turbine.id && x.to === ziel.id && (ziel !== kammer || x.n <= luft(s, ziel)))
       .sort((a, b) => b.n - a.n)[0]
     if (!m) break
     fuehreAus(s, m)
@@ -108,7 +108,7 @@ function trageDampf(s: GameState, wege?: Move[]): void {
     fuehreAus(s, m)
     wege?.push(m)
   }
-  const knapp = () => alle(s, 'kammer').some((k) => n(k, 'uran') > 0 && wasser(k) < Math.max(1, s.kritikalitaet + uranAugen(k)))
+  const knapp = () => alle(s, 'kammer').some((k) => n(k, 'uran') > 0 && umsUran(k).nass < 2 && umsUran(k).frei.length > 0)
   const tragbar = (quelle: Tile) => dampf(quelle)
   const quellen = () => [...alle(s, 'kammer'), ...alle(s, 'tauscher'), ...(trommel ? [trommel] : [])]
   if (trommel) {
@@ -169,56 +169,93 @@ function fuelleWasser(s: GameState, ziel: Tile, braucht: number, wege: Move[]): 
   }
 }
 
-function fuelleKammer(s: GameState, kammer: Tile, wege: Move[]): void {
-  const braucht = n(kammer, 'uran') > 0
-  const soll = braucht ? Math.max(1, Math.min(6, s.kritikalitaet + Math.max(uranAugen(kammer), n(kammer, 'uran')))) : n(kammer, 'waerme')
-  fuelleWasser(s, kammer, soll, wege)
+/** Freie Kammerplätze, die man mit Wasser füllen darf. Zwei bleiben für die Wärme frei. */
+function luft(s: GameState, k: Tile): number {
+  return k.kind === 'kammer' ? freiWasser(s, k) - 2 : freiWasser(s, k)
 }
 
-function uranZahl(s: GameState): number {
-  return alle(s, 'kammer').reduce((a, k) => a + Math.max(uranAugen(k), n(k, 'uran')), 0)
-}
-
-function absZahl(s: GameState): number {
-  return alle(s, 'kammer').reduce((a, k) => a + n(k, 'absorption'), 0)
-}
-
-/** Hält den Balken in einem Bereich, aus dem noch Dampf wird und die Kammer nicht schmilzt. */
-function steuereKern(s: GameState, wege: Move[]): void {
-  const kammern = alle(s, 'kammer')
-  if (kammern.length === 0) return
-  const plaetze = Math.max(1, Math.min(...kammern.map((k) => heil(s, k))) * kammern.length)
-  const ziel = Math.max(1, Math.min(3, plaetze - 2))
-  const zielKammer = () => kammern.find((k) => n(k, 'uran') > 0) ?? kammern[0]
-  while (s.handgriffe > 0 && s.kritikalitaet + uranZahl(s) - absZahl(s) > ziel + 1) {
-    const stab = alle(s, 'stab').find((t) => n(t, 'absorption') > 0 && !kaputt(s, t))
-    const kammer = zielKammer()
-    if (stab) {
-      const m = legalMoves(s).find((x) => x.fam === 'absorption' && x.from === stab.id && x.to === kammer.id)
-      if (m) {
-        fuehreAus(s, m)
-        wege.push(m)
-        continue
-      }
-    }
-    if (s.kritikalitaet + uranZahl(s) - absZahl(s) <= plaetze) break
-    const voll = kammern.find((k) => n(k, 'uran') > 0)
-    if (!voll) break
-    const m = legalMoves(s)
-      .filter((x) => x.fam === 'uran' && x.from === voll.id && x.to === 'lager-1')
-      .sort((a, b) => b.n - a.n)[0]
-    if (!m) break
-    fuehreAus(s, m)
-    wege.push(m)
+/** Was rund um Uran und Wärme in der Kammer liegt. */
+export function umsUran(k: Tile) {
+  const g = k.gitter ?? []
+  const L = g.length
+  const uran = g.map((z, i) => (istUran(z?.chip) ? i : -1)).filter((i) => i >= 0)
+  const neben = [...new Set(uran.flatMap((i) => nachbarn(L, i)))].filter((j) => !istUran(g[j]?.chip))
+  const steigt = uran.filter((i) => nachbarn(L, i).some((j) => istUran(g[j]?.chip)) && !nachbarn(L, i).some((j) => g[j]?.chip === 'absorption'))
+  const bremst = g.map((z, i) => (z?.chip === 'absorption' && nachbarn(L, i).some((j) => istUran(g[j]?.chip) && nachbarn(L, j).some((m) => istUran(g[m]?.chip))) ? i : -1)).filter((i) => i >= 0)
+  const warm = g.map((z, i) => (z?.chip === 'waerme' ? i : -1)).filter((i) => i >= 0)
+  return {
+    uran,
+    frei: neben.filter((j) => g[j] === null),
+    nass: neben.filter((j) => istNass(g[j]?.chip)).length,
+    steigt,
+    bremst,
+    /** Wärme, neben der kein Wasser liegt, das sie aufnehmen könnte. */
+    kalteWaerme: warm.filter((i) => !nachbarn(L, i).some((j) => istNass(g[j]?.chip) && g[j]!.wurf < 6)).length,
   }
-  while (s.handgriffe > 0 && uranZahl(s) > 0 && absZahl(s) > 0 && s.kritikalitaet + uranZahl(s) - absZahl(s) < 1 && s.kritikalitaet + uranZahl(s) - (absZahl(s) - 1) <= plaetze) {
-    const stab = alle(s, 'stab').find((t) => !kaputt(s, t) && heil(s, t) - n(t, 'absorption') > 0)
-    const kammer = kammern.find((k) => n(k, 'absorption') > 0)
-    if (!stab || !kammer) break
-    const m = legalMoves(s).find((x) => x.fam === 'absorption' && x.from === kammer.id && x.to === stab.id)
+}
+
+function fuelleKammer(s: GameState, kammer: Tile, wege: Move[]): void {
+  const um = umsUran(kammer)
+  const fehlt = Math.min(luft(s, kammer), Math.min(um.frei.length, Math.max(0, 3 * um.uran.length - um.nass)) + um.kalteWaerme)
+  if (fehlt <= 0) return
+  fuelleWasser(s, kammer, wasser(kammer) + dampf(kammer) + fehlt, wege)
+}
+
+/** Eine volle Kammer kann Wärme nirgends ablegen. Der heißeste Dampf geht dann zuerst hinaus. */
+function entlasteKammern(s: GameState, wege: Move[]): void {
+  for (const kammer of alle(s, 'kammer')) {
+    for (let schutz = 0; schutz < 4 && s.handgriffe > 0 && dampf(kammer) > 0; schutz++) {
+      const nachher = feld(anlageLaeuft(s, 'leise').state, kammer.id)
+      const eng = freiWasser(s, kammer) <= 1 || (nachher ? n(nachher, 'waerme') > n(kammer, 'waerme') : false)
+      if (!eng) break
+      const g = kammer.gitter ?? []
+      const von = g.reduce((best, z, i) => (z && istNass(z.chip) && z.wurf >= 2 && (best < 0 || z.wurf > g[best]!.wurf) ? i : best), -1)
+      if (von < 0) break
+      const ziel = [eins(s, 'turbine'), ...alle(s, 'trommel'), ...alle(s, 'kondensator'), ...alle(s, 'sicherheit'), eins(s, 'fluss')]
+        .find((t) => t && !kaputt(s, t) && pruefe(s, 'dampf', kammer.id, t.id).max > 0)
+      if (!ziel) break
+      const m: Move = { fam: 'dampf', from: kammer.id, to: ziel.id, n: 1, von }
+      fuehreAus(s, m)
+      wege.push(m)
+    }
+  }
+}
+
+/** Bremst Uran, das neben Uran hoch steigt, und holt Absorption zurück, die nichts mehr bremst. */
+function steuereKern(s: GameState, wege: Move[]): void {
+  for (const kammer of alle(s, 'kammer')) {
+    for (let schutz = 0; schutz < 4 && s.handgriffe > 0; schutz++) {
+      const g = kammer.gitter ?? []
+      const um = umsUran(kammer)
+      const hoch = um.steigt.filter((i) => g[i]!.wurf >= 3)
+      const platz = hoch.flatMap((i) => nachbarn(g.length, i)).find((j) => g[j] === null)
+      const stab = alle(s, 'stab').find((t) => n(t, 'absorption') > 0 && !kaputt(s, t))
+      if (platz === undefined || !stab || pruefe(s, 'absorption', stab.id, kammer.id).max <= 0) break
+      const m: Move = { fam: 'absorption', from: stab.id, to: kammer.id, n: 1, nach: platz }
+      fuehreAus(s, m)
+      wege.push(m)
+    }
+    const ueber = n(kammer, 'absorption') - umsUran(kammer).bremst.length
+    for (let i = 0; i < ueber && s.handgriffe > 0; i++) {
+      const stab = alle(s, 'stab').find((t) => !kaputt(s, t) && heil(s, t) - n(t, 'absorption') > 0)
+      if (!stab) break
+      const g = kammer.gitter ?? []
+      const bremst = umsUran(kammer).bremst
+      const von = g.findIndex((z, j) => z?.chip === 'absorption' && !bremst.includes(j))
+      if (von < 0 || pruefe(s, 'absorption', kammer.id, stab.id).max <= 0) break
+      const m: Move = { fam: 'absorption', from: kammer.id, to: stab.id, n: 1, von }
+      fuehreAus(s, m)
+      wege.push(m)
+    }
+  }
+  entlasteKammern(s, wege)
+  for (let schutz = 0; schutz < 3 && s.handgriffe > 0 && anlageLaeuft(s, 'leise').geschmolzen; schutz++) {
+    const kammer = alle(s, 'kammer').find((k) => uranMitEins(k) > 0)
+    if (!kammer) break
+    const m = legalMoves(s).find((x) => x.fam === 'uran' && x.from === kammer.id && x.to === 'lager-1')
     if (!m) break
-    fuehreAus(s, m)
-    wege.push(m)
+    fuehreAus(s, { ...m, n: 1 })
+    wege.push({ ...m, n: 1 })
   }
 }
 
@@ -237,7 +274,7 @@ function ladeFrisch(s: GameState, wege: Move[]): void {
     if (k !== kammern[0] && n(k, 'uran') === 0) continue
     if (n(k, 'uran') > 0 || s.handgriffe <= 0) continue
     if (wasser(k) <= 0 && s.handgriffe < 2) continue
-    if (s.kritikalitaet + 3 - absZahl(s) > heil(s, k)) continue
+    if (freiWasser(s, k) <= 0) continue
     const m = legalMoves(s)
       .filter((x) => x.fam === 'uran' && x.from === lager.id && x.to === k.id)
       .sort((a, b) => a.n - b.n)[0]
@@ -298,10 +335,10 @@ function halteTurbine(s: GameState): void {
   const turbine = eins(s, 'turbine')
   for (const kond of alle(s, 'kondensator')) {
     while (s.handgriffe > 0 && freiWasser(s, kond) <= 0) {
-      const kammer = alle(s, 'kammer').find((k) => freiWasser(s, k) > 0)
+      const kammer = alle(s, 'kammer').find((k) => luft(s, k) > 0)
       if (!kammer) break
       const m = legalMoves(s)
-        .filter((x) => x.fam === 'wasser' && x.from === kond.id && x.to === kammer.id)
+        .filter((x) => x.fam === 'wasser' && x.from === kond.id && x.to === kammer.id && x.n <= luft(s, kammer))
         .sort((a, b) => b.n - a.n)[0]
       if (!m) break
       fuehreAus(s, m)
@@ -389,7 +426,7 @@ export function plane(s: GameState, art: BotArt, breite = 3): Move[] {
     for (const ast of strahl) {
       for (const m of legalMoves(ast.s)) {
         if (m.fam === 'strom' || m.fam === 'absorption') continue
-        if (m.fam === 'uran' && feld(ast.s, m.from)?.kind === 'kammer' && ast.s.kritikalitaet + uranZahl(ast.s) <= Math.min(...alle(ast.s, 'kammer').map((k) => heil(ast.s, k)))) continue
+        if (m.fam === 'uran' && feld(ast.s, m.from)?.kind === 'kammer') continue
         const z = wendeAn(ast.s, m)
         neu.push({ s: z, wert: bewerte(z, g), weg: [...ast.weg, m] })
       }
@@ -486,5 +523,6 @@ export function botZug(s: GameState, art: BotArt): GameState {
   }
   halteTurbine(z)
   liefereStrom(z)
+  entlasteKammern(z, [])
   return rundeBeenden(z, true).state
 }

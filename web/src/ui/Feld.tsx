@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import { bedarfJetzt, n } from '../game/anlage.ts'
+import { abstand, nachbarn } from '../game/gitter.ts'
 import { TILE_INFO } from '../game/tiles.ts'
 import type { GameState, Tile } from '../game/types.ts'
 import { aufbau, type Platz } from './aufbau.ts'
@@ -23,6 +24,7 @@ const RING: Record<Platz['ring'], string> = {
   waerme: '#c2523c',
   dampf: '#8d6d86',
   maschine: '#8c8472',
+  gitter: '#a8694a',
   keiner: 'none',
 }
 
@@ -32,13 +34,24 @@ export interface FeldProps {
   klein: boolean
   rolle: '' | 'quelle' | 'ziel' | 'nein'
   /** So viele Chips dieser Sorte hat der Spieler gerade in der Hand. Sie fehlen auf dem Feld. */
-  gehoben?: { fam: string; n: number }
+  gehoben?: { fam: string; n: number; platz?: number }
+  /** Kammerplatz, auf den die Einführung zeigt. */
+  markiert?: number
 }
 
-/** Zieht die angehobenen Chips optisch vom Feld ab. */
-function hebeAb(plaetze: Platz[], fam: string, k: number): Platz[] {
+/** Zieht die angehobenen Chips optisch vom Feld ab. In der Kammer zuerst den angetippten. */
+function hebeAb(plaetze: Platz[], fam: string, k: number, platz?: number): Platz[] {
   let rest = k
   const out = plaetze.slice()
+  const zellen = out.filter((p) => p.zelle !== undefined).length
+  if (platz !== undefined && zellen > 0) {
+    const reihe = out
+      .map((p, i) => ({ p, i }))
+      .filter(({ p }) => p.zelle !== undefined && p.fam === fam)
+      .sort((a, b) => abstand(zellen, platz, a.p.zelle!) - abstand(zellen, platz, b.p.zelle!) || a.p.zelle! - b.p.zelle!)
+    for (const { i } of reihe.slice(0, rest)) out[i] = { ...out[i], chip: null, fam: null, wurf: 0 }
+    return out
+  }
   for (let i = out.length - 1; i >= 0 && rest > 0; i--) {
     if (out[i].fam === fam) {
       out[i] = { ...out[i], chip: null, wurf: 0 }
@@ -48,18 +61,15 @@ function hebeAb(plaetze: Platz[], fam: string, k: number): Platz[] {
   return out
 }
 
-function Balken({ wert, plaetze }: { wert: number; plaetze: number }) {
-  const max = Math.max(plaetze, wert, 1)
-  const breite = 148
-  const fuell = Math.min(1, wert / max)
-  const heiss = wert >= plaetze
+/** Dünne Linien zwischen Nachbarplätzen, damit man sieht, was nebeneinander liegt. */
+function Gitterlinien({ liste }: { liste: Platz[] }) {
+  const zellen = liste.filter((p) => p.zelle !== undefined)
+  const laenge = zellen.length
+  const linien: { a: Platz; b: Platz }[] = []
+  for (const a of zellen) for (const j of nachbarn(laenge, a.zelle!)) if (j > a.zelle!) linien.push({ a, b: zellen[j] })
   return (
-    <g transform="translate(0 58)">
-      <rect x={-breite / 2} y="-7" width={breite} height="14" rx="3" fill="#fbf4e2" stroke="#2b2420" strokeWidth="1.6" />
-      <rect x={-breite / 2 + 1.5} y="-5.5" width={Math.max(0, (breite - 3) * fuell)} height="11" rx="2" fill={heiss ? '#c5402d' : wert > 0 ? '#e2a72e' : '#7ba23f'} />
-      <text y="4" className="f-zahl" fontSize="12" textAnchor="middle" fill="#2b2420">
-        {wert}
-      </text>
+    <g stroke="#a8694a" strokeWidth="3" strokeLinecap="round" opacity=".35">
+      {linien.map(({ a, b }, i) => <path key={i} d={`M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`} />)}
     </g>
   )
 }
@@ -152,10 +162,10 @@ function Netz({ s }: { s: GameState }) {
   )
 }
 
-export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProps) {
+export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben, markiert }: FeldProps) {
   const zone = PAPIER[TILE_INFO[t.kind].zone]
   let liste = aufbau(s, t, klein)
-  if (gehoben) liste = hebeAb(liste, gehoben.fam, t.kind === 'fluss' && gehoben.fam === 'wasser' ? 0 : gehoben.n)
+  if (gehoben) liste = hebeAb(liste, gehoben.fam, t.kind === 'fluss' && gehoben.fam === 'wasser' ? 0 : gehoben.n, gehoben.platz)
   const kaputt = liste.length > 0 && t.kind !== 'endlager' && t.kind !== 'filter' && n(t, 'schwarz') > 0 && n(t, 'schwarz') >= (s.balance.plaetze[t.kind as 'kammer'] ?? 99)
   const breite = klein ? 184 : 172
   const schrift = Math.min(klein ? 24 : 18.5, breite / (t.name.length * 0.62))
@@ -188,9 +198,11 @@ export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProp
           {marken === 0 ? 'sauber' : marken > 8 ? `${marken} Altlasten` : marken >= s.balance.flussStrafeJe ? `−${Math.floor(marken / s.balance.flussStrafeJe)} Rubel` : 'Altlast'}
         </text>
       )}
+      {t.kind === 'kammer' && <Gitterlinien liste={liste} />}
       {liste.map((p, i) => (
         <g key={i} transform={`translate(${p.x.toFixed(1)} ${p.y})`}>
           {p.ring !== 'keiner' && <circle r={p.r} fill="#fff" fillOpacity=".34" stroke={RING[p.ring]} strokeWidth="1.7" />}
+          {markiert !== undefined && p.zelle === markiert && <circle className="f-platz-ziel" r={p.r + 4} fill="none" stroke="#e8a317" strokeWidth="4" strokeDasharray="7 5" />}
           {p.chip && (
             <g className="f-chip">
               <ChipBild chip={p.chip} r={p.chip === 'stecker' ? p.r * 0.86 : p.r - 1.2} wurf={p.wurf ?? 0} />
@@ -198,7 +210,6 @@ export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProp
           )}
         </g>
       ))}
-      {t.kind === 'kammer' && <Balken wert={s.kritikalitaet} plaetze={s.balance.plaetze.kammer} />}
       {kaputt && (
         <g transform={t.kind === 'kammer' ? `translate(0 ${liste[liste.length - 1].y}) rotate(-4)` : 'rotate(-11)'}>
           <rect x="-62" y={t.kind === 'kammer' ? -14 : -20} width="124" height={t.kind === 'kammer' ? 27 : 38} rx="4" fill="#fbf4e2" stroke="#b02a1a" strokeWidth={t.kind === 'kammer' ? 3 : 4} />

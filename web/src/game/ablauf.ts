@@ -2,13 +2,14 @@ import { alle, amNetz, benennen, cloneState, feld, freiWasser, handgriffeFuer, n
 import { DEFAULT_BALANCE, DEFAULT_MECHANICS, cloneBalance } from './config.ts'
 import { CARD_INFO } from './karten.ts'
 import { koppeln } from './moves.ts'
+import { leereKammer } from './gitter.ts'
 import { gleicheWuerfe, legeWasserChip } from './wasser.ts'
 import { hashSeed, nextInt, shuffled } from './rng.ts'
 import { anlageLaeuft, zieheBedarf } from './round.ts'
 import { EXTRAS, TILE_INFO } from './tiles.ts'
 import type { Balance, CardId, GameState, Mechanics, Player, Result, Step, Tile, TileKind } from './types.ts'
 
-export const VERSION = 13
+export const VERSION = 14
 
 export type Szenario = 'lehre' | 'zufall'
 
@@ -24,6 +25,9 @@ export interface Start {
 
 const GRUND: TileKind[] = ['fluss', 'lager', 'kammer', 'turbine', 'netz']
 const LEHRE: TileKind[] = ['stab', 'kondensator']
+/** Die Lehranlage beginnt mit fünf Wasserwürfeln rund um den mittleren Platz. Dort gehört das erste Uran hin. */
+export const LEHR_WASSER = [0, 1, 3, 7, 8]
+export const LEHR_URAN = 4
 
 const ORDNUNG: TileKind[] = [
   'fluss', 'filter', 'becken', 'kondensator', 'tauscher',
@@ -45,6 +49,7 @@ function neuesFeld(s: { balance: Balance }, kind: TileKind, id: string): Tile {
   if (kind === 'lager') t.chips.uran = s.balance.lagerUran
   if (kind === 'fluss') t.chips.schwarz = s.balance.flussStart
   if (kind === 'generator') t.chips.stecker = 1
+  if (kind === 'kammer') t.gitter = leereKammer(s.balance.plaetze.kammer)
   gleicheWuerfe(t)
   return t
 }
@@ -111,7 +116,6 @@ export function neuePartie(start: Start): GameState {
     verschleissFrei: false,
     verschleissStapel: [],
     verschleissStufe: 1,
-    kritikalitaet: 0,
     kartenStapel: [],
     balance,
     mechanics,
@@ -123,6 +127,10 @@ export function neuePartie(start: Start): GameState {
     },
     ende: null,
     begonnen: 0,
+  }
+  if (start.szenario === 'lehre' && !start.felder) {
+    const kammer = tiles.find((t) => t.kind === 'kammer')
+    if (kammer) for (const platz of LEHR_WASSER) legeWasserChip(kammer, 'wasser', 1, platz)
   }
   // Niemand fährt mit einem Bedarf von 4 an: Der erste Stapel wird gemischt, zählt aber erst am Netz.
   zieheBedarf(s)
@@ -249,7 +257,7 @@ export function kartenZiele(s: GameState, karte: CardId): 'tisch' | string[] {
     .filter((t) => {
       if (karte === 'schwager') return freiWasser(s, t) > 0
       if (karte === 'pioniere') return n(t, 'schwarz') > 0
-      if (karte === 'trockeneis') return n(t, 'waerme') > 0
+      if (karte === 'trockeneis') return n(t, 'waerme') > 0 || (t.uranWurf ?? []).some((w) => w > 1)
       if (karte === 'moskau') return !amNetz(s)
       return true
     })
@@ -264,7 +272,7 @@ export function karteSpielbar(s: GameState, karte: CardId): { ok: boolean; grund
     const warum: Partial<Record<CardId, string>> = {
       schwager: 'Alles ist voll. Der See darf bleiben.',
       pioniere: 'Es gibt nichts zu reparieren.',
-      trockeneis: 'Keine Kammer hat Wärme übrig.',
+      trockeneis: 'Keine Kammer hat Wärme übrig, und jedes Uran zeigt schon 1.',
       moskau: 'Das Werk hängt schon am Netz.',
     }
     return { ok: false, grund: warum[karte] ?? 'Dafür gibt es gerade kein Feld.' }
@@ -335,7 +343,9 @@ export function spieleKarte(s: GameState, index: number, zielId?: string, leise 
     case 'trockeneis':
       if (ziel) {
         ziel.chips.waerme = 0
-        next.kritikalitaet = 0
+        gleicheWuerfe(ziel)
+        for (const z of ziel.gitter ?? []) if (z && (z.chip === 'uran' || z.chip === 'xenon')) z.wurf = 1
+        gleicheWuerfe(ziel)
       }
       break
     case 'moskau': {

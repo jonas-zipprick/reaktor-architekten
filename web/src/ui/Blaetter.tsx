@@ -36,14 +36,14 @@ export function Blatt({ titel, onZu, children, breit }: { titel: string; onZu: (
 }
 
 const LEGENDE: { chip: Chip | 'strom'; name: string; text: string }[] = [
-  { chip: 'wasser', name: 'Wasser', text: 'Liegt immer als Würfel und zeigt 1. In der Kammer erhitzt der Uranwürfel darüber zuerst den Würfel unter sich. Ab 2 wird daraus Dampf.' },
-  { chip: 'waerme', name: 'Wärme', text: 'So hoch steht der Balken. Zu viel davon schmilzt die Kammer.' },
-  { chip: 'uran', name: 'Uran', text: 'Liegt als Würfel. Im Zwischenlager tut es nichts. In der Kammer wird 1, 2 oder 3 gewürfelt. Der Balken steigt um die Augenzahl.' },
-  { chip: 'absorption', name: 'Absorption', text: 'Liegt auf dem Kontrollstab oder dem Reaktor. Auf dem Reaktor senkt jeder Chip den Balken.' },
+  { chip: 'wasser', name: 'Wasser', text: 'Liegt immer als Würfel und zeigt 1. In der Kammer hebt jedes Uran daneben den Würfel um seine Augenzahl. Ab 2 ist er Dampf, höchstens 6.' },
+  { chip: 'waerme', name: 'Wärme', text: 'Entsteht, wenn ein Würfel in der Kammer über 6 steigen würde, und belegt einen Platz. Hebt in der nächsten Runde Wasser daneben um 1. Findet sie keinen Platz, schmilzt der Kern.' },
+  { chip: 'uran', name: 'Uran', text: 'Liegt als Würfel. Im Zwischenlager tut es nichts. Beim Hineinlegen in die Kammer wird 1, 2 oder 3 gewürfelt. Uran neben Uran steigt jede Runde um 1, sonst fällt es auf 1. Zurück darf es nur mit 1.' },
+  { chip: 'absorption', name: 'Absorption', text: 'Liegt auf dem Kontrollstab oder auf einem Kammerplatz. Uran direkt daneben wird am Rundenende nicht gehoben.' },
   { chip: 'schwarz', name: 'Schaden', text: 'Nimmt auf jedem Feld einen Platz weg.' },
   { chip: 'dampf', name: 'Dampf', text: 'Wasser mit Wärme. Dreht die Turbine.' },
   { chip: 'strahl', name: 'Strahlendes Wasser', text: 'War in der Kammer. Im Fluss kostet es Strafe.' },
-  { chip: 'schmutz', name: 'Schmutziges Wasser', text: 'Hinterlässt in der Kammer einen schwarzen Chip.' },
+  { chip: 'schmutz', name: 'Schmutziges Wasser', text: 'Hinterlässt in der Kammer einen schwarzen Chip, sobald es kocht.' },
   { chip: 'strom', name: 'Elektrizität', text: 'Kommt von der gekoppelten Turbine. Jeder Chip ist 1 Strom und senkt die Drehzahl um 1.' },
 ]
 
@@ -61,7 +61,10 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Handgriffe.</b> Ein Handgriff trägt bis zu 3 gleiche Chips von einem Feld auf ein anderes. Du hast 6 je Runde. Ab der vierten Runde einer Schicht wird es weniger, aber nie unter 5. Übergeben darfst du nach der ersten Runde.
         </p>
         <p>
-          <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. In die Kammer geht niemand hinein. Ist dort kein Wärmeplatz mehr frei, schmilzt der Kern.
+          <b>Kammer.</b> Zehn Plätze im Sechseck. Tipp einen Chip an, dann den Platz, auf den er soll. Neues Uran wird beim Hineinlegen gewürfelt: 1, 2 oder 3. Es zählt, was neben welchem Uran liegt. Zurück ins Zwischenlager darf nur Uran, das 1 zeigt.
+        </p>
+        <p>
+          <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. In die Kammer geht niemand hinein. Findet dort Wärme keinen freien Platz, schmilzt der Kern.
         </p>
         <p>
           <b>Anfahren.</b> Jeder frische Dampf dreht die Turbine um 1 hoch. Ab Drehzahl 8 schiebst du den Kopplungsregler auf der Turbine. Dann nimmst du Elektrizitätschips, jeder senkt die Drehzahl um 1, und trägst sie zum Netz. Jeder Chip ist 1 Strom und 1 Rubel.
@@ -76,7 +79,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Kondensator.</b> Dampf, den du hineingetragen hast, behält beim Ablegen seine Zahl. Jetzt senkt der Kondensator jeden Würfel um 1. Zeigt er 1, ist er wieder Wasser. Aus 3 wird 2, der Würfel bleibt Dampf bis zur nächsten Runde.
         </li>
         <li>
-          <b>Kern.</b> Uran in der Kammer wird gewürfelt. Der Balken steigt um die Augenzahl und sinkt um jeden Absorptions-Chip auf dem Reaktor, nie unter 0. Ohne Uran fällt er auf 0. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Der Uranwürfel darüber erhitzt zuerst den Würfel unter sich, höchstens so weit, wie er zeigt, und höchstens bis 3. Eine 3 erhitzt zuerst bis auf 3, erst dann den Würfel rechts daneben. Ab 2 wird daraus Dampf, der Würfel bleibt. Übrige Wärme bleibt liegen. Wärme und Wasser auf dem Wärmetauscher werden dort zu sauberem Dampf.
+          <b>Kern.</b> Alles geht vom Stand vor dem Rundenende aus. Jedes Uran hebt jeden Wasser- und Dampfwürfel direkt daneben um seine Augenzahl und jedes Uran daneben um 1. Ab 2 ist Wasser Dampf, kein Würfel steigt über 6. Was darüber hinausgeht, wird Wärme auf dem nächsten freien Platz. Liegt Absorption neben einem Uran, wird es nicht gehoben. Uran, das nicht gehoben wurde, fällt auf 1. Liegende Wärme hebt Wasser daneben um 1 und ist verbraucht. Findet Wärme keinen Platz, schmilzt der Kern. Wärme und Wasser auf dem Wärmetauscher werden dort zu sauberem Dampf.
         </li>
         <li>
           <b>Netz.</b> Jeder Elektrizitätschip im Netz ist 1 Strom. Strom minus Bedarf verschiebt die Spannung. Über +5 fliegt das Werk aus dem Netz und die Turbine nimmt 2 schwarze Chips. Unter −5 ist Blackout: 5 Rubel Strafe, die Kopplung geht aus. Die Kammer lädst du selbst. Genau 0 bringt 2 Rubel extra.

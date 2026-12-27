@@ -1,10 +1,11 @@
 import { TILE_INFO, istSlot } from './tiles.ts'
+import { freiePlaetze } from './gitter.ts'
 import type { Chip, GameState, Tile, TileKind } from './types.ts'
 
 export function cloneState(s: GameState): GameState {
   return {
     ...s,
-    tiles: s.tiles.map((t) => ({ ...t, chips: { ...t.chips }, wurf: t.wurf?.slice(), dampfWurf: t.dampfWurf?.slice(), uranWurf: t.uranWurf?.slice(), lage: t.lage?.map((w) => ({ ...w })) })),
+    tiles: s.tiles.map((t) => ({ ...t, chips: { ...t.chips }, wurf: t.wurf?.slice(), dampfWurf: t.dampfWurf?.slice(), uranWurf: t.uranWurf?.slice(), gitter: t.gitter?.map((z) => (z ? { ...z } : null)) })),
     players: s.players.map((p) => ({ ...p, hand: p.hand.slice() })),
     bedarf: s.bedarf.slice(),
     bedarfStapel: s.bedarfStapel.slice(),
@@ -39,26 +40,6 @@ export function uranInKammern(s: GameState): number {
   return alle(s, 'kammer').reduce((a, k) => a + uranAuf(k), 0)
 }
 
-/** Summe der gewürfelten Uran-Augenzahlen in allen Kammern. Ungewürfeltes zählt noch nicht. */
-export function uranAugenInKammern(s: GameState): number {
-  return alle(s, 'kammer').reduce((a, k) => {
-    const zahl = uranAuf(k)
-    let summe = 0
-    for (let i = 0; i < zahl; i++) summe += Math.max(0, k.uranWurf?.[i] ?? 0)
-    return a + summe
-  }, 0)
-}
-
-export function absorptionImReaktor(s: GameState): number {
-  return alle(s, 'kammer').reduce((a, k) => a + absorptionAuf(k), 0)
-}
-
-/** Nächster Balkenstand, bevor die Hitze daraus wird. */
-export function naechsteKritikalitaet(s: GameState, extra = 0): number {
-  if (uranInKammern(s) <= 0) return 0
-  return Math.max(0, s.kritikalitaet + uranAugenInKammern(s) - absorptionImReaktor(s) + extra)
-}
-
 export function plaetze(s: GameState, t: Tile): number {
   return istSlot(t.kind) ? Math.max(0, s.balance.plaetze[t.kind]) : 0
 }
@@ -74,7 +55,7 @@ export function kaputt(s: GameState, t: Tile): boolean {
 
 export function freiWasser(s: GameState, t: Tile): number {
   if (t.kind === 'fluss') return 99
-  if (t.kind === 'kammer') return Math.max(0, s.balance.kammerWasser - wasser(t) - dampf(t))
+  if (t.kind === 'kammer') return freiePlaetze(t)
   if (t.kind === 'tauscher') return Math.max(0, heil(s, t) - wasser(t) - dampf(t) - n(t, 'waerme'))
   if (t.kind === 'kondensator') return Math.max(0, heil(s, t) - wasser(t) - dampf(t))
   if (t.kind === 'becken') return Math.max(0, heil(s, t) - wasser(t))

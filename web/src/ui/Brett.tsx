@@ -3,7 +3,8 @@ import { feld } from '../game/anlage.ts'
 import { griffe, pruefe } from '../game/moves.ts'
 import { anlagenWege } from '../game/wege.ts'
 import type { Chip, Fam, GameState, Tile } from '../game/types.ts'
-import { aufbau, naechsteFam } from './aufbau.ts'
+import { aufbau, naechsteFam, zelleBei } from './aufbau.ts'
+import { nimmAusGitter } from '../game/gitter.ts'
 import { leitung, nachbarn, weg } from './leitungen.ts'
 import { handWuerfe } from '../game/wasser.ts'
 import { ChipSvg } from './Chip.tsx'
@@ -17,12 +18,33 @@ interface Props {
   zeige: GameState
   onInfo: (tileId: string) => void
   /** Felder, auf die die Einführung zeigt. */
-  zeigt: { von?: string; nach?: string; n?: number; fam?: Fam }
+  zeigt: { von?: string; nach?: string; n?: number; fam?: Fam; platz?: number }
   vorschauAn: boolean
 }
 
 const VERTRETER: Record<Fam, Chip> = {
   wasser: 'wasser', dampf: 'dampf', uran: 'uran', absorption: 'absorption', waerme: 'waerme', schwarz: 'schwarz', dreh: 'dreh', stecker: 'stecker', strom: 'strom',
+}
+
+const SORTEN: Partial<Record<Fam, Chip[]>> = {
+  wasser: ['strahl', 'wasser', 'schmutz'],
+  dampf: ['strahldampf', 'dampf', 'strahlabdampf', 'abdampf'],
+  uran: ['uran', 'xenon'],
+  absorption: ['absorption'],
+  waerme: ['waerme'],
+}
+
+/** Was aus der Kammer in die Hand käme, vom angetippten Platz aus. */
+export function kammerHand(t: Tile, fam: Fam, k: number, platz?: number): { chips: Chip[]; wuerfe: number[] } {
+  const kopie: Tile = { ...t, chips: { ...t.chips }, gitter: t.gitter?.map((z) => (z ? { ...z } : null)) }
+  const out = { chips: [] as Chip[], wuerfe: [] as number[] }
+  for (let i = 0; i < k; i++) {
+    const z = nimmAusGitter(kopie, SORTEN[fam] ?? [], platz)
+    if (!z) break
+    out.chips.push(z.chip)
+    out.wuerfe.push(z.wurf)
+  }
+  return out
 }
 
 /** Welche Chips man konkret in der Hand hält, damit strahlendes Wasser auch in der Hand strahlt. */
@@ -60,7 +82,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
   /** Chip unter der Maus, solange noch nichts aufgenommen ist. */
   const [schwebt, setSchwebt] = useState<{ id: string; fam: Fam } | null>(null)
   const geist = useRef<HTMLDivElement>(null)
-  const druck = useRef<{ x: number; y: number; id: string | null; fam: Fam | null; zieht: boolean; typ: string; lang?: ReturnType<typeof setTimeout>; info: boolean; schalter: boolean } | null>(null)
+  const druck = useRef<{ x: number; y: number; id: string | null; fam: Fam | null; zelle?: number; zieht: boolean; typ: string; lang?: ReturnType<typeof setTimeout>; info: boolean; schalter: boolean } | null>(null)
   const letztesNein = useRef<{ id: string; wann: number } | null>(null)
 
   const ort = useCallback((id: string) => lage.punkte[zeige.tiles.findIndex((t) => t.id === id)], [lage, zeige.tiles])
@@ -74,6 +96,15 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
       return treffer && t ? { t, x: treffer.x, y: treffer.y } : null
     },
     [ref, lage, zeige.tiles],
+  )
+
+  const zelleBeiTipp = useCallback(
+    (t: Tile, x: number, y: number): number | undefined => {
+      if (!s || t.kind !== 'kammer') return undefined
+      const echt = feld(s, t.id)
+      return echt ? zelleBei(aufbau(s, echt, klein), x, y) : undefined
+    },
+    [s, klein],
   )
 
   const famBei = useCallback(
@@ -93,13 +124,24 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
 
   const wunsch = (id: string, fam: Fam) => (zeigt.von === id && zeigt.n && (!zeigt.fam || zeigt.fam === fam) ? zeigt.n : undefined)
 
-  const tippe = (t: Tile, fam: Fam | null) => {
+  const tippe = (t: Tile, fam: Fam | null, zelle?: number) => {
     if (karte !== null) {
       if (ziele.has(t.id)) spiel.spiele(karte, t.id)
       else spiel.waehleKarte(null)
       return
     }
     if (hand) {
+      if (t.id === hand.from && t.kind === 'kammer' && zelle !== undefined && zelle !== hand.platz && s) {
+        const echt = feld(s, t.id)
+        if (echt && !echt.gitter?.[zelle]) {
+          spiel.lege(t.id, hand, zelle)
+          return
+        }
+        if (fam) {
+          spiel.nimm(t.id, fam, undefined, zelle)
+          return
+        }
+      }
       if (t.id === hand.from) {
         if (fam && (fam !== hand.fam || hand.max > 1)) spiel.nimm(t.id, fam)
         else spiel.legZurueck()
@@ -109,15 +151,15 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
         const nochmal = letztesNein.current?.id === t.id && Date.now() - letztesNein.current.wann < 2500
         if (nochmal && fam) {
           letztesNein.current = null
-          spiel.nimm(t.id, fam)
+          spiel.nimm(t.id, fam, undefined, zelle)
           return
         }
         letztesNein.current = { id: t.id, wann: Date.now() }
       }
-      spiel.lege(t.id)
+      spiel.lege(t.id, hand, zelle)
       return
     }
-    if (fam) spiel.nimm(t.id, fam, wunsch(t.id, fam))
+    if (fam) spiel.nimm(t.id, fam, wunsch(t.id, fam), zelle)
     else onInfo(t.id)
   }
 
@@ -136,7 +178,8 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
     const info = tr.y > 72 && Math.abs(tr.x) < 24
     const schalter = tr.t.kind === 'turbine' && tr.y > -34 && tr.y < -8 && Math.abs(tr.x) < 36
     const fam = schalter ? null : famBei(tr.t, tr.x, tr.y)
-    druck.current = { x: e.clientX, y: e.clientY, id: tr.t.id, fam, zieht: false, typ: e.pointerType, info, schalter }
+    const zelle = zelleBeiTipp(tr.t, tr.x, tr.y)
+    druck.current = { x: e.clientX, y: e.clientY, id: tr.t.id, fam, zelle, zieht: false, typ: e.pointerType, info, schalter }
     if (!hand && karte === null && !schalter) {
       druck.current.lang = setTimeout(() => {
         if (druck.current && !druck.current.zieht) {
@@ -165,7 +208,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
       if (karte !== null) return
       d.zieht = true
       setMaus(true)
-      if (!hand || hand.from !== d.id || hand.fam !== d.fam) spiel.nimm(d.id, d.fam, wunsch(d.id, d.fam))
+      if (!hand || hand.from !== d.id || hand.fam !== d.fam) spiel.nimm(d.id, d.fam, wunsch(d.id, d.fam), d.zelle)
     }
   }
 
@@ -178,8 +221,11 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
     if (d.zieht) {
       setMaus(d.typ === 'mouse')
       setUeber(null)
+      const ziel = tr ? zelleBeiTipp(tr.t, tr.x, tr.y) : undefined
       if (tr && tr.t.id !== d.id) {
-        if (!spiel.lege(tr.t.id)) spiel.legZurueck()
+        if (!spiel.lege(tr.t.id, undefined, ziel)) spiel.legZurueck()
+      } else if (tr && tr.t.kind === 'kammer' && ziel !== undefined && ziel !== d.zelle && s && !feld(s, tr.t.id)?.gitter?.[ziel]) {
+        if (!spiel.lege(tr.t.id, undefined, ziel)) spiel.legZurueck()
       } else spiel.legZurueck()
       return
     }
@@ -193,7 +239,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
       spiel.schalteKopplung()
       return
     }
-    tippe(t, d.fam)
+    tippe(t, d.fam, d.zelle)
   }
 
   // Der Geist folgt der Maus auch über Leisten hinweg.
@@ -205,8 +251,9 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
   }, [hand])
 
   const quelle = hand && s ? feld(s, hand.from) : undefined
-  const chips = hand && quelle ? handChips(quelle, hand.fam, hand.n) : []
-  const wuerfe = hand && quelle ? handWuerfe(quelle, chips) : []
+  const ausKammer = hand && quelle?.kind === 'kammer' ? kammerHand(quelle, hand.fam, hand.n, hand.platz) : null
+  const chips = ausKammer ? ausKammer.chips : hand && quelle ? handChips(quelle, hand.fam, hand.n) : []
+  const wuerfe = ausKammer ? ausKammer.wuerfe : hand && quelle ? handWuerfe(quelle, chips) : []
   const schritt = film ? film.steps[film.i] : undefined
   const treffer = film ? (film.fliegt ? [] : (schritt?.treffer ?? [])) : neu
   const aktivZiel = hand && ueber && ziele.has(ueber) && s ? pruefe(s, hand.fam, hand.from, ueber) : null
@@ -260,7 +307,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
                 if (s) tippe(t, hand?.from === t.id ? hand.fam : (griffe(s, feld(s, t.id) ?? t)[0]?.fam ?? null))
               }}
             >
-              <Feld s={zeige} t={t} klein={klein} rolle={rolle} gehoben={hand?.from === t.id ? { fam: hand.fam, n: hand.n } : undefined} />
+              <Feld s={zeige} t={t} klein={klein} rolle={rolle} gehoben={hand?.from === t.id ? { fam: hand.fam, n: hand.n, platz: hand.platz } : undefined} markiert={!film && zeigt.nach === t.id && (!hand || hand.from === zeigt.von) ? zeigt.platz : undefined} />
               {warnung && (
                 <span className={`schild ${warnung.stufe} ${p.x < g.b * 0.16 ? 'links' : p.x > g.b * 0.84 ? 'rechts' : ''}`} role="status">
                   {warnung.text}

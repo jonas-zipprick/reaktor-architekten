@@ -6,12 +6,10 @@ export const DEFAULT_BALANCE: Balance = {
   frischeRunden: 3,
   minHandgriffe: 5,
   mindestRunden: 1,
-  kammerUran: 6,
   lagerUran: 3,
   stabStart: 2,
-  kammerWasser: 6,
   plaetze: {
-    kammer: 6,
+    kammer: 10,
     trommel: 8,
     turbine: 6,
     generator: 8,

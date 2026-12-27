@@ -26,10 +26,10 @@ export interface Rekord {
   szenario: string
 }
 
-/** Die Werkskammer hatte 5 Wärmeplätze. Wer sie nicht selbst verstellt hat, bekommt die neuen 6. */
+/** Die Werkskammer hatte erst 5, dann 6 Wärmeplätze. Wer sie nicht selbst verstellt hat, bekommt das neue Gitter. */
 function alteKammer(balance: Balance, roh: unknown): Balance {
   const plaetze = roh && typeof roh === 'object' ? (roh as { plaetze?: { kammer?: unknown } }).plaetze : undefined
-  if (plaetze?.kammer !== 5) return balance
+  if (plaetze?.kammer !== 5 && plaetze?.kammer !== 6) return balance
   const andereWieWerk = (Object.keys(DEFAULT_BALANCE.plaetze) as (keyof Balance['plaetze'])[])
     .every((k) => k === 'kammer' || balance.plaetze[k] === DEFAULT_BALANCE.plaetze[k])
   if (andereWieWerk) balance.plaetze.kammer = DEFAULT_BALANCE.plaetze.kammer
@@ -87,7 +87,7 @@ export function alsPartie(x: unknown): GameState | null {
   if (!s.players.every((p) => p && typeof p.name === 'string' && typeof p.rubel === 'number' && Array.isArray(p.hand))) return null
   if (!s.players[s.aktiv] || !['spiel', 'uebergabe', 'ende'].includes(s.phase)) return null
   if (!s.stats || !Array.isArray(s.stats.schichtBuch) || !Array.isArray(s.bedarf) || !Array.isArray(s.verschleissStapel)) return null
-  if (typeof s.kritikalitaet !== 'number' || !Number.isFinite(s.kritikalitaet)) return null
+  if (!s.tiles.filter((t) => t.kind === 'kammer').every((t) => Array.isArray(t.gitter))) return null
   if (s.phase === 'ende' && !s.ende) return null
   return {
     ...s,

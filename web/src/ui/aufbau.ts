@@ -1,5 +1,6 @@
 import { n, plaetze } from '../game/anlage.ts'
 import type { Chip, Fam, GameState, Tile } from '../game/types.ts'
+import { gitterOrte } from '../game/gitter.ts'
 import { gleicheWuerfe, istDampfChip, istWasserChip, wurfAmPlatz } from '../game/wasser.ts'
 
 /** Ein gedruckter Kreis auf dem Feld, belegt oder leer. Koordinaten im Feld: Breite 200, Höhe 230, Mitte 0/0. */
@@ -9,9 +10,11 @@ export interface Platz {
   r: number
   chip: Chip | null
   fam: Fam | null
-  ring: 'wasser' | 'uran' | 'absorption' | 'waerme' | 'dampf' | 'maschine' | 'keiner'
+  ring: 'wasser' | 'uran' | 'absorption' | 'waerme' | 'dampf' | 'maschine' | 'gitter' | 'keiner'
   /** Gewürfelte Augenzahl, 0 wenn keine. */
   wurf?: number
+  /** Platz im Kammergitter. */
+  zelle?: number
 }
 
 function reihe(anzahl: number, y: number, breite: number, rMax: number): { x: number; y: number; r: number }[] {
@@ -67,39 +70,48 @@ function mitWurf(t: Tile, plaetzeListe: Platz[]): Platz[] {
 }
 
 export function aufbau(s: GameState, t: Tile, klein: boolean): Platz[] {
-  const plaetzeListe = mitWurf(t, legePlaetze(s, t, klein))
-  if (t.kind !== 'kammer') return plaetzeListe
+  if (t.kind === 'kammer') return kammerPlaetze(t, klein)
+  return mitWurf(t, legePlaetze(s, t, klein))
+}
+
+/** Mittelpunkte der Kammerplätze im Feld. Benachbarte Plätze liegen gleich weit auseinander. */
+export function kammerOrte(laenge: number, klein: boolean): { x: number; y: number; r: number }[] {
+  const orte = gitterOrte(laenge)
+  const reihen = Math.max(1, ...orte.map((o) => o.reihe + 1))
+  const schritt = Math.min(klein ? 46 : 44, 92 / Math.max(1, reihen - 1) / 0.866, 184 / 4)
+  const dy = schritt * 0.866
+  const r = Math.min(klein ? 21 : 19.5, schritt / 2 - 1.5)
+  const oben = 12 - ((reihen - 1) * dy) / 2
+  return orte.map((o) => ({ x: (o.x2 - 3) * (schritt / 2), y: oben + o.reihe * dy, r }))
+}
+
+function kammerPlaetze(t: Tile, klein: boolean): Platz[] {
   gleicheWuerfe(t)
-  let i = 0
-  return plaetzeListe.map((p) => {
-    if (!p.chip || p.ring !== 'wasser' || (!istWasserChip(p.chip) && !istDampfChip(p.chip))) return p
-    const wurf = t.lage?.[i]?.wurf ?? p.wurf
-    i++
-    return { ...p, wurf }
+  const g = t.gitter ?? []
+  return kammerOrte(g.length, klein).map((o, i) => {
+    const z = g[i]
+    if (!z) return { ...o, chip: null, fam: null, ring: 'gitter', zelle: i }
+    const fam = FAM[z.chip]
+    const ring: Platz['ring'] = fam === 'uran' ? 'uran' : fam === 'absorption' ? 'absorption' : fam === 'waerme' ? 'waerme' : fam === 'schwarz' ? 'maschine' : 'wasser'
+    return { ...o, chip: z.chip, fam, ring, zelle: i, wurf: istWasserChip(z.chip) || istDampfChip(z.chip) || z.chip === 'uran' || z.chip === 'xenon' ? z.wurf : 0 }
   })
+}
+
+/** Der Kammerplatz unter dem Tipp, auch wenn er leer ist. */
+export function zelleBei(plaetzeListe: Platz[], x: number, y: number): number | undefined {
+  let best: { i: number; d: number } | null = null
+  for (const p of plaetzeListe) {
+    if (p.zelle === undefined) continue
+    const d = Math.hypot(p.x - x, p.y - y)
+    if (d <= p.r + 6 && (!best || d < best.d)) best = { i: p.zelle, d }
+  }
+  return best?.i
 }
 
 function legePlaetze(s: GameState, t: Tile, klein: boolean): Platz[] {
   const p = plaetze(s, t)
   const schwarz = n(t, 'schwarz')
   switch (t.kind) {
-    case 'kammer': {
-      gleicheWuerfe(t)
-      const spalten = Math.max(s.balance.kammerUran, s.balance.kammerWasser, n(t, 'uran') + n(t, 'xenon'), (t.lage ?? []).length)
-      const abs = n(t, 'absorption')
-      const heiss = n(t, 'waerme')
-      const r = klein ? 15 : 14
-      const breit = klein ? 188 : 180
-      const saeulen = reihe(spalten, 0, breit, r)
-      const uranOrte = saeulen.map((o) => ({ ...o, y: klein ? -30 : -31 }))
-      const wasserOrte = saeulen.map((o) => ({ ...o, y: 12, r: klein ? 14 : 13 }))
-      return [
-        ...fuelle(uranOrte, [...mal(t, 'uran'), ...mal(t, 'xenon')], 0, 'uran'),
-        ...fuelle(reihe(Math.max(abs, abs > 0 ? abs : 0), klein ? -8 : -9, breit, klein ? 12 : 11), mal(t, 'absorption'), 0, 'absorption'),
-        ...fuelle(wasserOrte, (t.lage ?? []).map((w) => w.chip), 0, 'wasser'),
-        ...fuelle(reihe(Math.max(p, heiss + schwarz), 36, 180, klein ? 14 : 13), mal(t, 'waerme'), schwarz, 'waerme'),
-      ]
-    }
     case 'stab':
       return fuelle(block(p, klein), mal(t, 'absorption'), schwarz, 'absorption')
     case 'kondensator':

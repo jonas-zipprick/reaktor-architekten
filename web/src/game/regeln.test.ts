@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { antreten, darfUebergeben, mussUebergeben, neuePartie, rundeBeenden, uebergeben } from './ablauf.ts'
-import { abdampf, add, alle, amNetz, eins, feld, n, wasser } from './anlage.ts'
+import { abdampf, add, alle, amNetz, eins, feld, kaputt, n, wasser } from './anlage.ts'
 import { DEFAULT_BALANCE, DEFAULT_MECHANICS, mergeBalance, mergeMechanics } from './config.ts'
 import { griffe, koppeln, legalMoves, pruefe, ziehe } from './moves.ts'
 import { risiko } from './risiko.ts'
 import { anlageLaeuft } from './round.ts'
-import type { Fam, GameState, TileKind } from './types.ts'
+import type { Chip, Fam, GameState, TileKind } from './types.ts'
+import { LEHR_URAN, LEHR_WASSER } from './ablauf.ts'
+import { istUran, leereKammer, nachbarn as gitterNachbarn, ordneGitter } from './gitter.ts'
+import { umsUran } from './bots.ts'
 import { vorschau } from './vorschau.ts'
 import { tipp } from '../ui/einfuehrung.ts'
 import { anlagenWege } from './wege.ts'
-import { aufbau, naechsteFam } from '../ui/aufbau.ts'
+import { aufbau, naechsteFam, zelleBei } from '../ui/aufbau.ts'
 import { besteLage, legeFelder } from '../ui/layout.ts'
 import { leitung, luftZurLeitung, nachbarn, weg } from '../ui/leitungen.ts'
 import { feldPunkt, feldUnter } from '../ui/treffer.ts'
@@ -28,28 +31,40 @@ function zug(s: GameState, fam: Fam, from: string, to: string, k: number): GameS
 
 const auf = (s: GameState, id: string) => feld(s, id)!
 
-/** Setzt die Uranwürfel in der Kammer auf feste Augen, damit der Balken prüfbar bleibt. */
-function uranEins(s: GameState, id = 'kammer-1'): void {
+/** Setzt die Uranwürfel in der Kammer der Reihe nach auf feste Augen. */
+function uranAugen(s: GameState, augen: number[], id = 'kammer-1'): void {
   const t = auf(s, id)
-  t.uranWurf = Array.from({ length: (t.chips.uran ?? 0) + (t.chips.xenon ?? 0) }, () => 1)
+  ordneGitter(t)
+  let k = 0
+  for (const z of t.gitter ?? []) if (z && istUran(z.chip) && k < augen.length) z.wurf = augen[k++]
+  ordneGitter(t)
 }
 
-function uranAugen(s: GameState, augen: number[], id = 'kammer-1'): void {
-  auf(s, id).uranWurf = augen.slice()
+function uranEins(s: GameState, id = 'kammer-1'): void {
+  uranAugen(s, Array.from({ length: 10 }, () => 1), id)
 }
+
+/** Belegt die Kammer Platz für Platz: [Platz, Chip, Augen]. Plätze 0 bis 2, 3 bis 6, 7 bis 9 sind die drei Reihen. */
+function kammer(s: GameState, belegung: [number, Chip, number][], id = 'kammer-1'): void {
+  const t = auf(s, id)
+  const g = leereKammer(t.gitter?.length || 10)
+  for (const [i, chip, wurf] of belegung) g[i] = { chip, wurf }
+  t.gitter = g
+  t.chips = {}
+  for (const z of g) if (z) t.chips[z.chip] = (t.chips[z.chip] ?? 0) + 1
+  ordneGitter(t)
+}
+
+const platz = (s: GameState, i: number, id = 'kammer-1') => auf(s, id).gitter?.[i] ?? null
 
 describe('Grundkreislauf', () => {
-  it('macht aus der Hitze des Balkens Dampf und lässt den Abdampf auf der Turbine', () => {
+  it('macht aus Wasser neben dem Uran Dampf und lässt den Abdampf auf der Turbine', () => {
     let s = werk(['stab', 'kondensator'])
-    auf(s, 'kammer-1').chips = { wasser: 2 }
-    auf(s, 'kammer-1').wurf = [1, 1]
-    s = zug(s, 'uran', 'lager-1', 'kammer-1', 2)
-    uranEins(s)
+    kammer(s, [[4, 'uran', 1], [0, 'wasser', 1], [1, 'wasser', 1]])
     s = rundeBeenden(s).state
-    expect(s.kritikalitaet).toBe(2)
     expect(auf(s, 'kammer-1').dampfWurf).toEqual([2, 2])
     expect(n(auf(s, 'kammer-1'), 'strahldampf')).toBe(2)
-    expect(n(auf(s, 'kammer-1'), 'uran')).toBe(2)
+    expect(n(auf(s, 'kammer-1'), 'uran')).toBe(1)
     expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(0)
     expect(wasser(auf(s, 'kammer-1'))).toBe(0)
     s = zug(s, 'dampf', 'kammer-1', 'turbine-1', 1)
@@ -100,64 +115,120 @@ describe('Grundkreislauf', () => {
   })
 })
 
-describe('Kritikalität', () => {
-  it('startet die Lehranlage mit 3 Uran, 2 Absorption, leerer Kammer und Balken 0', () => {
+describe('Kammergitter', () => {
+  it('startet die Lehranlage mit 3 Uran, 2 Absorption und Wasser rund um den leeren Mittelplatz', () => {
     const s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'start' })
     expect(n(auf(s, 'lager-1'), 'uran')).toBe(3)
     expect(n(auf(s, 'stab-1'), 'absorption')).toBe(2)
     expect(n(auf(s, 'stab-1'), 'uran')).toBe(0)
     expect(n(auf(s, 'kammer-1'), 'uran')).toBe(0)
-    expect(s.kritikalitaet).toBe(0)
+    expect(auf(s, 'kammer-1').gitter).toHaveLength(10)
+    for (const i of LEHR_WASSER) expect(platz(s, i)?.chip, `Platz ${i}`).toBe('wasser')
+    expect(platz(s, LEHR_URAN)).toBeNull()
   })
 
-  it('hebt den Balken um die Augenzahl jedes Urans und lässt ihn ohne Absorption auf 3, 6 und 9 steigen', () => {
+  it('hebt jeden Wasserwürfel neben dem Uran um dessen Augenzahl und lässt Wasser weiter weg liegen', () => {
     let s = werk(['stab'])
-    auf(s, 'kammer-1').chips = { uran: 3 }
-    uranEins(s)
-    s = anlageLaeuft(s).state
-    expect(s.kritikalitaet).toBe(3)
-    expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(3)
-    s = anlageLaeuft(s).state
-    expect(s.kritikalitaet).toBe(6)
-    s = anlageLaeuft(s).state
-    expect(s.kritikalitaet).toBe(9)
+    kammer(s, [[4, 'uran', 3], [0, 'wasser', 1], [2, 'wasser', 1]])
+    s = rundeBeenden(s).state
+    expect(platz(s, 0)).toEqual({ chip: 'strahldampf', wurf: 4 })
+    expect(platz(s, 2)).toEqual({ chip: 'wasser', wurf: 1 })
   })
 
-  it('senkt den Balken um jeden Absorptions-Chip auf dem Reaktor und nie unter 0', () => {
+  it('hebt Uran neben Uran um 1 je Nachbar, ausgehend vom Stand vor dem Rundenende, und höchstens bis 6', () => {
     let s = werk(['stab'])
-    s.kritikalitaet = 4
-    auf(s, 'kammer-1').chips = { uran: 1, absorption: 3 }
-    uranEins(s)
-    s = anlageLaeuft(s).state
-    expect(s.kritikalitaet).toBe(2)
-    auf(s, 'kammer-1').chips.absorption = 3
-    uranEins(s)
-    s = anlageLaeuft(s).state
-    expect(s.kritikalitaet).toBe(0)
+    kammer(s, [[4, 'uran', 2], [5, 'uran', 6], [0, 'uran', 1]])
+    s = rundeBeenden(s).state
+    expect(platz(s, 4)?.wurf).toBe(4)
+    expect(platz(s, 5)?.wurf).toBe(6)
+    expect(platz(s, 0)?.wurf).toBe(2)
   })
 
-  it('lässt ohne Uran keine Wärme und den Balken auf 0', () => {
+  it('hebt Uran mit Absorption daneben nicht, es fällt auf 1 und heizt diese Runde trotzdem', () => {
     let s = werk(['stab'])
-    s.kritikalitaet = 5
-    auf(s, 'kammer-1').chips = { waerme: 4 }
-    for (let i = 0; i < 12; i++) s = rundeBeenden(s, true).state
+    kammer(s, [[4, 'uran', 3], [5, 'uran', 1], [3, 'absorption', 0], [0, 'wasser', 1]])
+    s = rundeBeenden(s).state
+    expect(platz(s, 4)?.wurf).toBe(1)
+    expect(platz(s, 5)?.wurf).toBe(2)
+    expect(platz(s, 0)).toEqual({ chip: 'strahldampf', wurf: 4 })
+  })
+
+  it('lässt Uran ohne Uran daneben auf 1 fallen', () => {
+    let s = werk(['stab'])
+    kammer(s, [[4, 'uran', 3]])
+    s = rundeBeenden(s).state
+    expect(platz(s, 4)).toEqual({ chip: 'uran', wurf: 1 })
+  })
+
+  it('lässt nur Uran, das 1 zeigt, zurück ins Zwischenlager', () => {
+    let s = werk(['stab'])
+    kammer(s, [[4, 'uran', 3], [0, 'uran', 1]])
+    expect(pruefe(s, 'uran', 'kammer-1', 'lager-1').max).toBe(1)
+    expect(ziehe(s, { fam: 'uran', from: 'kammer-1', to: 'lager-1', n: 1, von: 4 }).ok).toBe(false)
+    s = zug(s, 'uran', 'kammer-1', 'lager-1', 1)
+    expect(platz(s, 0)).toBeNull()
+    expect(platz(s, 4)?.wurf).toBe(3)
+    expect(pruefe(s, 'uran', 'kammer-1', 'lager-1').max).toBe(0)
+    expect(pruefe(s, 'uran', 'kammer-1', 'lager-1').grund).toContain('1 zeigt')
+  })
+
+  it('würfelt neues Uran beim Hineinlegen und legt es auf den angetippten Platz', () => {
+    const s = werk(['stab'])
+    kammer(s, [[0, 'wasser', 1]])
+    const r = ziehe(s, { fam: 'uran', from: 'lager-1', to: 'kammer-1', n: 1, nach: 4 })
+    if (!r.ok) throw new Error(r.grund)
+    const auge = platz(r.state, 4)?.wurf ?? 0
+    expect(platz(r.state, 4)?.chip).toBe('uran')
+    expect(auge).toBeGreaterThanOrEqual(1)
+    expect(auge).toBeLessThanOrEqual(3)
+    const t = rundeBeenden(r.state).state
+    expect(platz(t, 0)?.wurf).toBe(1 + auge)
+  })
+
+  it('verlegt einen Chip innerhalb der Kammer mit einem Handgriff', () => {
+    const s = werk(['stab'])
+    kammer(s, [[0, 'wasser', 1], [4, 'uran', 3]])
+    const vorher = s.handgriffe
+    const r = ziehe(s, { fam: 'wasser', from: 'kammer-1', to: 'kammer-1', n: 1, von: 0, nach: 9 })
+    if (!r.ok) throw new Error(r.grund)
+    expect(platz(r.state, 0)).toBeNull()
+    expect(platz(r.state, 9)).toEqual({ chip: 'wasser', wurf: 1 })
+    expect(r.state.handgriffe).toBe(vorher - 1)
+    const u = ziehe(r.state, { fam: 'uran', from: 'kammer-1', to: 'kammer-1', n: 1, von: 4, nach: 0 })
+    if (!u.ok) throw new Error(u.grund)
+    expect(platz(u.state, 0)).toEqual({ chip: 'uran', wurf: 3 })
+  })
+
+  it('lässt Wasser höchstens auf 6 steigen und legt den Rest als Wärme auf den nächsten freien Platz', () => {
+    let s = werk(['stab'])
+    kammer(s, [[4, 'uran', 3], [5, 'uran', 3], [1, 'wasser', 1]])
+    s = rundeBeenden(s).state
+    expect(platz(s, 1)).toEqual({ chip: 'strahldampf', wurf: 6 })
+    expect(platz(s, 0)?.chip).toBe('waerme')
+    expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(1)
     expect(s.phase).toBe('spiel')
-    expect(s.kritikalitaet).toBe(0)
-    expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(0)
   })
 
-  it('schmilzt, wenn zu viel Uran ohne Absorption den Balken über die Wärmeplätze treibt', () => {
+  it('verbraucht liegende Wärme, indem sie Wasser daneben um 1 hebt', () => {
     let s = werk(['stab'])
-    auf(s, 'kammer-1').chips = { uran: 3 }
-    uranEins(s)
-    s = rundeBeenden(s, true).state
-    uranEins(s)
+    kammer(s, [[0, 'waerme', 0], [3, 'wasser', 1]])
+    s = rundeBeenden(s).state
+    expect(platz(s, 0)).toBeNull()
+    expect(platz(s, 3)).toEqual({ chip: 'strahldampf', wurf: 2 })
+  })
+
+  it('lässt Wärme ohne Wasser daneben liegen, ohne dass etwas schmilzt', () => {
+    let s = werk(['stab'])
+    kammer(s, [[0, 'waerme', 0], [9, 'waerme', 0]])
+    for (let i = 0; i < 6; i++) s = rundeBeenden(s, true).state
     expect(s.phase).toBe('spiel')
-    expect(s.kritikalitaet).toBe(3)
-    s = rundeBeenden(s, true).state
-    uranEins(s)
-    expect(s.phase).toBe('spiel')
-    expect(s.kritikalitaet).toBe(6)
+    expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(2)
+  })
+
+  it('schmilzt, wenn Wärme keinen freien Platz mehr findet', () => {
+    let s = werk(['stab'])
+    kammer(s, [[4, 'uran', 3], [5, 'uran', 3], [1, 'wasser', 1], ...[0, 2, 3, 6, 7, 8, 9].map((i) => [i, 'schwarz', 0] as [number, Chip, number])])
+    expect(vorschau(s).geschmolzen).toBe('kammer-1')
     s = rundeBeenden(s, true).state
     expect(s.phase).toBe('ende')
     expect(s.ende?.art).toBe('schmelze')
@@ -181,6 +252,7 @@ describe('Kritikalität', () => {
     expect(n(auf(s, 'lager-1'), 'uran')).toBe(1)
     expect(n(auf(s, 'kammer-1'), 'uran')).toBe(2)
     expect(auf(s, 'kammer-1').uranWurf?.every((w) => w >= 1 && w <= 3)).toBe(true)
+    uranEins(s)
     s = zug(s, 'uran', 'kammer-1', 'lager-1', 1)
     expect(n(auf(s, 'lager-1'), 'uran')).toBe(2)
     expect(n(auf(s, 'kammer-1'), 'uran')).toBe(1)
@@ -199,10 +271,18 @@ describe('Kritikalität', () => {
 })
 
 describe('Wasser, Dreck und Strahlung', () => {
-  it('bringt Dreck aus dem Fluss mit und hinterlässt Kesselstein in der Kammer', () => {
-    const s = zug(werk([]), 'wasser', 'fluss-1', 'kammer-1', 3)
-    expect(n(auf(s, 'kammer-1'), 'schwarz')).toBe(2)
+  it('bringt Dreck aus dem Fluss mit und hinterlässt Kesselstein, sobald das dreckige Wasser kocht', () => {
+    let s = zug(werk([]), 'wasser', 'fluss-1', 'kammer-1', 3)
+    expect(n(auf(s, 'kammer-1'), 'schmutz')).toBe(2)
+    expect(n(auf(s, 'kammer-1'), 'schwarz')).toBe(0)
     expect(n(auf(s, 'fluss-1'), 'schwarz')).toBe(0)
+    const t = auf(s, 'kammer-1')
+    t.gitter![4] = { chip: 'uran', wurf: 1 }
+    t.gitter![5] = { chip: 'uran', wurf: 1 }
+    t.chips.uran = 2
+    s = rundeBeenden(s).state
+    expect(n(auf(s, 'kammer-1'), 'schmutz')).toBe(0)
+    expect(n(auf(s, 'kammer-1'), 'schwarz')).toBe(2)
   })
 
   it('fängt Dreck im Filter, bis er voll ist', () => {
@@ -243,25 +323,6 @@ describe('Wasser, Dreck und Strahlung', () => {
     expect(n(auf(s, 'kammer-1'), 'strahldampf') + n(auf(s, 'kammer-1'), 'dampf')).toBe(0)
   })
 
-  it('erhitzt mit einer 3 zuerst den Würfel darunter bis auf 3 und erst dann den rechts daneben', () => {
-    let s = werk(['stab', 'kondensator'])
-    auf(s, 'kammer-1').chips = { wasser: 3 }
-    auf(s, 'kammer-1').wurf = [1, 1, 1]
-    s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
-    uranAugen(s, [3])
-    s = rundeBeenden(s).state
-    expect(s.kritikalitaet).toBe(3)
-    expect(auf(s, 'kammer-1').lage?.map((w) => w.wurf)).toEqual([3, 2, 1])
-    expect(n(auf(s, 'kammer-1'), 'strahldampf')).toBe(2)
-    expect(wasser(auf(s, 'kammer-1'))).toBe(1)
-    expect(n(auf(s, 'kammer-1'), 'waerme')).toBe(0)
-    s = zug(s, 'dampf', 'kammer-1', 'turbine-1', 1)
-    s = rundeBeenden(s).state
-    expect(n(auf(s, 'turbine-1'), 'strahlabdampf')).toBe(1)
-    expect(auf(s, 'turbine-1').dampfWurf).toEqual([2])
-    expect(wasser(auf(s, 'turbine-1'))).toBe(0)
-  })
-
   it('lässt Wasser als Würfel mit 1 liegen und hebt es erst mit der Hitze', () => {
     let s = werk(['stab', 'kondensator'])
     expect(auf(s, 'kondensator-1').wurf).toEqual([1, 1, 1, 1])
@@ -277,19 +338,9 @@ describe('Wasser, Dreck und Strahlung', () => {
     expect(auf(s, 'kammer-1').dampfWurf).toEqual([2])
   })
 
-  it('hebt den Balken um die gewürfelte Augenzahl des Urans', () => {
-    let s = werk(['stab'])
-    s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
-    const auge = auf(s, 'kammer-1').uranWurf?.[0] ?? 0
-    expect(auge).toBeGreaterThanOrEqual(1)
-    expect(auge).toBeLessThanOrEqual(3)
-    s = rundeBeenden(s).state
-    expect(s.kritikalitaet).toBe(auge)
-  })
-
   it('trägt höchstens so viel Wasser, wie in eine Hand passt', () => {
     const s = werk(['becken', 'kondensator'])
-    expect(pruefe(s, 'wasser', 'becken-1', 'kammer-1').max).toBe(6)
+    expect(pruefe(s, 'wasser', 'becken-1', 'kammer-1').max).toBe(10)
     const t = zug(s, 'wasser', 'becken-1', 'kammer-1', 6)
     expect(wasser(auf(t, 'kammer-1'))).toBe(3)
     expect(auf(t, 'kammer-1').wurf).toEqual([1, 1, 1])
@@ -319,8 +370,7 @@ describe('Dampf', () => {
     let s = werk(['bypass', 'kondensator'])
     auf(s, 'kondensator-1').chips = { wasser: 1 }
     auf(s, 'kondensator-1').wurf = [1]
-    auf(s, 'kammer-1').chips = { dampf: 2 }
-    auf(s, 'kammer-1').dampfWurf = [3, 2]
+    kammer(s, [[0, 'dampf', 3], [1, 'dampf', 2]])
     s = zug(s, 'dampf', 'kammer-1', 'kondensator-1', 2)
     const kond = auf(s, 'kondensator-1')
     expect(abdampf(kond)).toBe(2)
@@ -375,14 +425,12 @@ describe('Dampf', () => {
     auf(s, 'trommel-1').chips = { schwarz: 8 }
     const t = rundeBeenden(s).state
     expect(n(auf(t, 'kammer-1'), 'strahldampf')).toBe(1)
-    expect(t.kritikalitaet).toBe(1)
     expect(pruefe(t, 'dampf', 'kammer-1', 'turbine-1').max).toBeGreaterThan(0)
   })
 
   it('bleibt nach dem Kochen in der Kammer, bis ihn jemand trägt', () => {
     let s = werk(['stab'])
-    auf(s, 'kammer-1').chips = { wasser: 2 }
-    auf(s, 'kammer-1').wurf = [1, 1]
+    auf(s, 'kammer-1').chips = { wasser: 1 }
     s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
     uranEins(s)
     s = rundeBeenden(s).state
@@ -413,9 +461,7 @@ describe('Dampf', () => {
 describe('Ende', () => {
   it('schmilzt, wenn die Wärme nicht mehr auf die freien Plätze passt', () => {
     const s = werk([])
-    auf(s, 'kammer-1').chips = { uran: 3 }
-    uranEins(s)
-    s.kritikalitaet = 6
+    kammer(s, [[4, 'uran', 3], [5, 'uran', 3], [1, 'wasser', 1], ...[0, 2, 3, 6, 7, 8, 9].map((i) => [i, 'schwarz', 0] as [number, Chip, number])])
     s.schichtkasse = 9
     s.players[0].rubel = 21
     const v = vorschau(s)
@@ -429,22 +475,21 @@ describe('Ende', () => {
 
   it('meldet kein Schmelzrisiko, solange die Wärme auf die freien Plätze passt', () => {
     const s = werk([])
-    auf(s, 'kammer-1').chips = { uran: 1 }
-    uranEins(s)
-    s.kritikalitaet = 2
+    kammer(s, [[4, 'uran', 3], [5, 'uran', 3], [1, 'wasser', 1]])
     expect(risiko(s)).toBe(0)
   })
 
-  it('lässt niemanden in die Kammer und schmilzt, sobald kein Wärmeplatz frei ist', () => {
+  it('lässt niemanden schwarze Chips aus der Kammer holen und legt sie still, wenn alle Plätze schwarz sind', () => {
     const s = werk(['stab'])
     auf(s, 'kammer-1').chips = { schwarz: 3 }
     expect(griffe(s, auf(s, 'kammer-1')).some((g) => g.fam === 'schwarz')).toBe(false)
     expect(pruefe(s, 'schwarz', 'kammer-1', 'fluss-1').max).toBe(0)
     expect(pruefe(s, 'schwarz', 'kammer-1', 'fluss-1').grund).toContain('niemand')
-    auf(s, 'kammer-1').chips = { schwarz: 6 }
+    auf(s, 'kammer-1').chips = { schwarz: 10 }
     const t = rundeBeenden(s).state
-    expect(t.phase).toBe('ende')
-    expect(t.ende?.art).toBe('schmelze')
+    expect(t.phase).toBe('spiel')
+    expect(kaputt(t, auf(t, 'kammer-1'))).toBe(true)
+    expect(pruefe(t, 'uran', 'lager-1', 'kammer-1').max).toBe(0)
   })
 
   it('lädt nach einem Blackout die Kammer nicht von selbst', () => {
@@ -546,32 +591,23 @@ describe('Zufallsanlagen', () => {
         const fehlt = Math.max(0, 8 - n(auf(s, 'turbine-1'), 'dreh'))
         const platzTurbine = pruefe(s, 'dampf', 'kammer-1', 'turbine-1').max
         if (dampfDa > 0 && fehlt > 0 && platzTurbine > 0 && s.handgriffe > 0) s = zug(s, 'dampf', 'kammer-1', 'turbine-1', Math.min(3, dampfDa, fehlt, platzTurbine))
-        const augen = (auf(s, 'kammer-1').uranWurf ?? []).reduce((a, w) => a + w, 0)
-        const absReaktor = s.tiles.filter((t) => t.kind === 'kammer').reduce((a, k) => a + n(k, 'absorption'), 0)
-        if (s.kritikalitaet + Math.max(augen, 1) - absReaktor > 5 && s.handgriffe > 0) {
-          const stab = s.tiles.find((t) => t.kind === 'stab' && n(t, 'absorption') > 0)
-          if (stab && pruefe(s, 'absorption', stab.id, 'kammer-1').max > 0) s = zug(s, 'absorption', stab.id, 'kammer-1', 1)
+        const k1 = auf(s, 'kammer-1')
+        const stab = s.tiles.find((t) => t.kind === 'stab' && n(t, 'absorption') > 0)
+        const steigt = umsUran(k1).steigt.filter((j) => (k1.gitter![j]?.wurf ?? 0) >= 3)
+        const brems = steigt.flatMap((j) => gitterNachbarn(k1.gitter!.length, j)).find((m) => k1.gitter![m] === null)
+        if (stab && brems !== undefined && s.handgriffe > 0 && pruefe(s, 'absorption', stab.id, 'kammer-1').max > 0) {
+          const r = ziehe(s, { fam: 'absorption', from: stab.id, to: 'kammer-1', n: 1, nach: brems })
+          if (r.ok) s = r.state
         }
-        const absJetzt = s.tiles.filter((t) => t.kind === 'kammer').reduce((a, k) => a + n(k, 'absorption'), 0)
-        const steuerbar = s.tiles.some((t) => t.kind === 'stab')
-        const plaetzeKammer = 6 - (auf(s, 'kammer-1').chips.schwarz ?? 0)
-        if (!steuerbar && augen > 0 && s.kritikalitaet + augen > plaetzeKammer && s.handgriffe > 0 && pruefe(s, 'uran', 'kammer-1', 'lager-1').max > 0) {
-          s = zug(s, 'uran', 'kammer-1', 'lager-1', 1)
-        }
-        if (n(auf(s, 'kammer-1'), 'uran') === 0 && s.kritikalitaet <= 3 && s.handgriffe > 0 && pruefe(s, 'uran', 'lager-1', 'kammer-1').max > 0) {
+        if (risiko(s) > 0 && s.handgriffe > 0 && pruefe(s, 'uran', 'kammer-1', 'lager-1').max > 0) s = zug(s, 'uran', 'kammer-1', 'lager-1', 1)
+        if (n(auf(s, 'kammer-1'), 'uran') === 0 && s.handgriffe > 0 && pruefe(s, 'uran', 'lager-1', 'kammer-1').max > 0) {
           s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
         }
-        const augenJetzt = (auf(s, 'kammer-1').uranWurf ?? []).reduce((a, w) => a + w, 0)
-        if (augenJetzt > 0 && absJetzt >= s.kritikalitaet + augenJetzt && s.handgriffe > 0) {
-          const kammerAbs = s.tiles.find((t) => t.kind === 'kammer' && n(t, 'absorption') > 0)
-          const stab = s.tiles.find((t) => t.kind === 'stab')
-          if (kammerAbs && stab && pruefe(s, 'absorption', kammerAbs.id, stab.id).max > 0) s = zug(s, 'absorption', kammerAbs.id, stab.id, 1)
-        }
-        const jetzt = (auf(s, 'kammer-1').uranWurf ?? []).reduce((a, w) => a + w, 0)
-        const soll = jetzt > 0 || n(auf(s, 'kammer-1'), 'waerme') > 0 || s.kritikalitaet > 0 ? Math.min(6, Math.max(2, s.kritikalitaet + Math.max(jetzt, 1))) : 1
-        if (wasser(auf(s, 'kammer-1')) < soll && s.handgriffe > 1) {
+        const um = umsUran(auf(s, 'kammer-1'))
+        const soll = um.uran.length > 0 ? Math.min(um.frei.length, Math.max(0, 3 - um.nass)) : 0
+        if (soll > 0 && s.handgriffe > 1) {
           const quelle = s.tiles.find((t) => (t.kind === 'becken' || t.kind === 'kondensator') && wasser(t) > 0)?.id ?? 'fluss-1'
-          if (pruefe(s, 'wasser', quelle, 'kammer-1').max > 0) s = zug(s, 'wasser', quelle, 'kammer-1', Math.min(soll - wasser(auf(s, 'kammer-1')), pruefe(s, 'wasser', quelle, 'kammer-1').max))
+          if (pruefe(s, 'wasser', quelle, 'kammer-1').max > 0) s = zug(s, 'wasser', quelle, 'kammer-1', Math.min(soll, pruefe(s, 'wasser', quelle, 'kammer-1').max))
         }
         s = rundeBeenden(s, true).state
         expect(s.phase, `z${i}`).toBe('spiel')
@@ -607,11 +643,9 @@ describe('Robustheit', () => {
     }
   })
 
-  it('meldet eine sichere Schmelze, wenn jede Karte sie auslöst', () => {
+  it('meldet eine sichere Schmelze, wenn die Wärme keinen Platz findet', () => {
     const s = werk([])
-    auf(s, 'kammer-1').chips = { uran: 1 }
-    uranEins(s)
-    s.kritikalitaet = 6
+    kammer(s, [[4, 'uran', 3], [5, 'uran', 3], [1, 'wasser', 1], ...[0, 2, 3, 6, 7, 8, 9].map((i) => [i, 'schwarz', 0] as [number, Chip, number])])
     expect(risiko(s)).toBe(1)
   })
 
@@ -728,7 +762,7 @@ describe('Robustheit', () => {
     expect(s.tiles.some((t) => t.kind === 'trommel' || t.kind === 'becken')).toBe(false)
     expect(n(auf(s, 'lager-1'), 'uran')).toBe(3)
     expect(n(auf(s, 'stab-1'), 'absorption')).toBe(2)
-    expect(s.kritikalitaet).toBe(0)
+    expect(wasser(auf(s, 'kammer-1'))).toBe(LEHR_WASSER.length)
     expect(pruefe(s, 'wasser', 'fluss-1', 'kammer-1').max).toBeGreaterThan(0)
     expect(anlagenWege(s).some((w) => w.fam === 'dampf' && w.von === 'kammer-1' && w.nach === 'turbine-1')).toBe(true)
   })
@@ -749,7 +783,9 @@ describe('Robustheit', () => {
             .filter((x) => x.from === von && x.to === nach && x.n <= (t.n ?? 3))
             .sort((a, b) => b.n - a.n)[0]
           expect(m, `Runde ${s.runde}: ${t.text}`).toBeDefined()
-          s = zug(s, m.fam, m.from, m.to, m.n)
+          const r = ziehe(s, { ...m, nach: t.platz })
+          if (!r.ok) throw new Error(`Runde ${s.runde}: ${t.text}: ${r.grund}`)
+          s = r.state
         } else if (t?.knopf === 'uebergabe') {
           const u = uebergeben(s, true)
           if (u.ok) s = u.state
@@ -761,9 +797,8 @@ describe('Robustheit', () => {
 
   it('schickt den Würfel mit 1 von der Turbine nicht extra in den Kondensator', () => {
     let s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'eins' })
-    s = zug(s, 'wasser', 'kondensator-1', 'kammer-1', 2)
     s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
-    auf(s, 'kammer-1').uranWurf = [1]
+    uranEins(s)
     s = rundeBeenden(s, true).state
     const dampfDa = (auf(s, 'kammer-1').chips.strahldampf ?? 0) + (auf(s, 'kammer-1').chips.dampf ?? 0)
     expect(dampfDa).toBeGreaterThan(0)
@@ -777,28 +812,19 @@ describe('Robustheit', () => {
     expect(t?.text).not.toContain('Kondensator')
   })
 
-  it('nennt im ersten Wasserzug den Kondensator und noch nicht den Fluss', () => {
-    const s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'wasser' })
-    const t = tipp(s)
-    expect(t?.von).toBe('kondensator-1')
-    expect(t?.n).toBe(2)
-    expect(t?.text).toContain('Kondensator')
-    expect(t?.text).not.toContain('Fluss')
-  })
-
-  it('lässt Wasser und Uran in der ersten Runde ohne zweiten Wasserweg', () => {
+  it('legt das erste Uran auf den Mittelplatz zwischen das Wasser und lässt dann die Runde beenden', () => {
     let s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'wasser' })
-    const wasserTipp = tipp(s)
-    expect(wasserTipp?.von).toBe('kondensator-1')
-    expect(wasserTipp?.nach).toBe('kammer-1')
-    expect(wasserTipp?.n).toBe(2)
-    s = zug(s, 'wasser', 'kondensator-1', 'kammer-1', 2)
     const uranTipp = tipp(s)
     expect(uranTipp?.von).toBe('lager-1')
     expect(uranTipp?.nach).toBe('kammer-1')
-    s = zug(s, 'uran', 'lager-1', 'kammer-1', 1)
-    const bereit = tipp(s)
-    expect(bereit?.knopf === 'runde' || bereit?.von === 'kammer-1' || bereit?.nach === 'kammer-1').toBe(true)
+    expect(uranTipp?.platz).toBe(LEHR_URAN)
+    const r = ziehe(s, { fam: 'uran', from: 'lager-1', to: 'kammer-1', n: 1, nach: uranTipp?.platz })
+    if (!r.ok) throw new Error(r.grund)
+    s = r.state
+    expect(platz(s, LEHR_URAN)?.chip).toBe('uran')
+    expect(tipp(s)?.knopf).toBe('runde')
+    s = rundeBeenden(s, true).state
+    expect(n(auf(s, 'kammer-1'), 'strahldampf') + n(auf(s, 'kammer-1'), 'dampf')).toBe(LEHR_WASSER.length)
   })
 })
 
@@ -835,11 +861,12 @@ describe('Tippen', () => {
     kammer.chips = { uran: 1, strahldampf: 1 }
     const plaetze = aufbau(s, kammer, false)
     const erlaubt = griffe(s, kammer).map((g) => g.fam)
-    expect(naechsteFam(plaetze, 0, -70, erlaubt, false, false, 'dampf')).toBe('dampf')
-    expect(naechsteFam(plaetze, 0, -70, erlaubt, false, false)).toBe('uran')
-    const uranPlatz = plaetze.find((p) => p.chip === 'uran')
-    const dampfPlatz = plaetze.find((p) => p.chip === 'strahldampf')
-    expect(uranPlatz?.x).toBe(dampfPlatz?.x)
+    const uranPlatz = plaetze.find((p) => p.chip === 'uran')!
+    const leer = plaetze.find((p) => p.zelle !== undefined && !p.chip)!
+    expect(naechsteFam(plaetze, uranPlatz.x, uranPlatz.y, erlaubt, false, false, 'dampf')).toBe('uran')
+    expect(naechsteFam(plaetze, leer.x, leer.y, erlaubt, false, false, 'dampf')).toBe('dampf')
+    expect(zelleBei(plaetze, uranPlatz.x, uranPlatz.y)).toBe(uranPlatz.zelle)
+    expect(zelleBei(plaetze, leer.x, leer.y)).toBe(leer.zelle)
   })
 
   it('trifft das sichtbare Sechseck, auch wenn die Flussfläche darüberliegt', () => {

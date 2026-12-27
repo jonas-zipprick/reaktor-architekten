@@ -1,6 +1,7 @@
 import { abdampf, add, alle, amNetz, cloneState, dampf, eins, feld, freiDampf, freiWasser, heil, kaputt, koppelSchwelle, n, plaetze, uranAuf, wasser } from './anlage.ts'
 import type { Chip, Fam, GameState, Move, Result, Tile } from './types.ts'
-import { gleicheWuerfe, legeDampfChip, legeUranChip, legeWasserChip, nimmDampfChip, nimmUranChip, nimmWasserChip } from './wasser.ts'
+import { legeInsGitter, nimmAusGitter, umlagern, zelleAn } from './gitter.ts'
+import { gleicheWuerfe, istDampfChip, istWasserChip, legeDampfChip, legeUranChip, legeWasserChip, nimmDampfChip, nimmUranChip, nimmWasserChip } from './wasser.ts'
 import { nextInt } from './rng.ts'
 
 export interface Griff {
@@ -161,14 +162,16 @@ function uranNach(s: GameState, from: Tile, to: Tile): Pruefung {
   if (from.kind !== 'lager' && from.kind !== 'kammer') return nein('Uran liegt im Zwischenlager oder in der Kammer.')
   if (to.kind === 'kammer') {
     if (from.kind !== 'lager') return nein('Von Kammer zu Kammer führt kein Weg.')
-    const frei = s.balance.kammerUran - uranAuf(to)
-    if (frei <= 0) return nein(`${to.name} fasst nur ${s.balance.kammerUran} Uran.`)
+    const frei = freiWasser(s, to)
+    if (frei <= 0) return nein(`${to.name} hat keinen freien Platz.`)
     if (n(from, 'uran') <= 0) return nein('Im Zwischenlager liegt kein Uran.')
-    return { max: frei, grund: '' }
+    return { max: frei, grund: '', hinweis: 'Neues Uran wird beim Hineinlegen gewürfelt: 1, 2 oder 3.' }
   }
   if (to.kind === 'lager') {
     if (from.kind !== 'kammer') return nein('Uran kommt nur aus der Kammer zurück ins Zwischenlager.')
-    return { max: 99, grund: '' }
+    const eins = uranMitEins(from)
+    if (eins <= 0) return nein('Nur Uran, das 1 zeigt, darf zurück ins Zwischenlager.')
+    return { max: eins, grund: '' }
   }
   if (to.kind === 'notaus') {
     if (from.kind !== 'kammer') return nein('Die Notabschaltung will Uran aus einer laufenden Kammer.')
@@ -181,11 +184,13 @@ function uranNach(s: GameState, from: Tile, to: Tile): Pruefung {
 }
 
 function absorptionNach(s: GameState, from: Tile, to: Tile): Pruefung {
-  if (from.kind !== 'stab' && from.kind !== 'kammer') return nein('Absorption liegt auf dem Kontrollstab oder auf dem Reaktor.')
+  if (from.kind !== 'stab' && from.kind !== 'kammer') return nein('Absorption liegt auf dem Kontrollstab oder in der Kammer.')
   if (to.kind === 'kammer') {
     if (from.kind !== 'stab') return nein('Von Kammer zu Kammer führt kein Weg.')
     if (kaputt(s, from)) return nein('Der Kontrollstab klemmt. Erst einen schwarzen Chip entfernen.')
-    return { max: 99, grund: '' }
+    const frei = freiWasser(s, to)
+    if (frei <= 0) return nein(`${to.name} hat keinen freien Platz.`)
+    return { max: frei, grund: '', hinweis: 'Uran neben Absorption wird am Rundenende nicht gehoben und fällt auf 1.' }
   }
   if (to.kind === 'stab') {
     if (from.kind !== 'kammer') return nein('Absorption geht nur zwischen Kontrollstab und Reaktor.')
@@ -194,7 +199,13 @@ function absorptionNach(s: GameState, from: Tile, to: Tile): Pruefung {
     if (frei <= 0) return nein(`${to.name} ist voll.`)
     return { max: frei, grund: '' }
   }
-  return nein('Absorptions-Chips gehören auf den Kontrollstab oder auf den Reaktor.')
+  return nein('Absorptions-Chips gehören auf den Kontrollstab oder in die Kammer.')
+}
+
+/** Uranwürfel in der Kammer, die 1 zeigen. Nur sie dürfen zurück ins Zwischenlager. */
+export function uranMitEins(t: Tile): number {
+  gleicheWuerfe(t)
+  return (t.uranWurf ?? []).filter((w) => w <= 1).length
 }
 
 function strahlt(from: Tile): boolean {
@@ -353,7 +364,7 @@ const REIHENFOLGE: Record<'kammer' | 'fluss' | 'sauber', Chip[]> = {
 }
 
 /** Nimmt k Wasser von einem Feld und legt sie auf ein anderes. Gibt zurück, was dabei Schlechtes passiert ist. */
-export function giesse(s: GameState, from: Tile, to: Tile, k: number): { stein: number; gruen: number } {
+export function giesse(s: GameState, from: Tile, to: Tile, k: number, von?: number, nach?: number): { stein: number; gruen: number } {
   let stein = 0
   let gruen = 0
   const ordnung = to.kind === 'kammer' ? REIHENFOLGE.kammer : to.kind === 'fluss' ? REIHENFOLGE.fluss : REIHENFOLGE.sauber
@@ -370,21 +381,22 @@ export function giesse(s: GameState, from: Tile, to: Tile, k: number): { stein: 
         sorte = 'strahl'
       }
     } else {
-      const da = ordnung.find((c) => n(from, c) > 0)
+      const getippt = zelleAn(from, von)
+      const da = getippt && istWasserChip(getippt.chip) ? getippt.chip : ordnung.find((c) => n(from, c) > 0)
       if (!da) break
       sorte = da
     }
-    const zahl = from.kind === 'fluss' ? 1 : nimmWasserChip(from, sorte)
+    const zahl = from.kind === 'fluss' ? 1 : nimmWasserChip(from, sorte, von)
     if (to.kind === 'fluss') {
       if (sorte === 'strahl' && s.mechanics.strahlung) {
         add(to, 'gruen', 1)
         gruen++
       }
       if (sorte === 'schmutz') add(to, 'schwarz', 1)
-    } else if (sorte === 'schmutz' && (to.kind === 'kammer' || to.kind === 'tauscher')) {
+    } else if (sorte === 'schmutz' && to.kind === 'tauscher') {
       stein++
       legeWasserChip(to, 'wasser', zahl)
-    } else legeWasserChip(to, sorte, zahl)
+    } else legeWasserChip(to, sorte, zahl, nach)
   }
   if (stein > 0) {
     add(to, 'schwarz', Math.min(stein, heil(s, to)))
@@ -412,7 +424,7 @@ export function fuehreAus(s: GameState, m: Move): string {
   if (from.kind !== to.kind) s.stats.nutzung[from.kind] = (s.stats.nutzung[from.kind] ?? 0) + 1
   switch (m.fam) {
     case 'wasser': {
-      const { stein, gruen } = giesse(s, from, to, m.n)
+      const { stein, gruen } = giesse(s, from, to, m.n, m.von, m.nach)
       if (stein > 0) return `${stein} Kesselstein auf ${to.name}: Das Flusswasser war dreckig.`
       if (gruen > 0) return `${gruen} strahlendes Wasser im Fluss. Kommt wieder.`
       return `${m.n} Wasser: ${from.name} → ${to.name}.`
@@ -429,10 +441,15 @@ export function fuehreAus(s: GameState, m: Move): string {
       }
       const augen: number[] = []
       for (let i = 0; i < m.n; i++) {
-        const bisher = n(from, 'uran') > 0 ? nimmUranChip(from, 'uran') : nimmUranChip(from, 'xenon')
+        let bisher = 0
+        if (from.kind === 'kammer') {
+          const z = nimmAusGitter(from, ['uran', 'xenon'], m.von, to.kind === 'lager' ? (x) => x.wurf <= 1 : undefined)
+          if (!z) break
+          bisher = z.wurf
+        } else bisher = n(from, 'uran') > 0 ? nimmUranChip(from, 'uran') : nimmUranChip(from, 'xenon')
         if (to.kind === 'kammer') {
           const wurf = bisher > 0 ? bisher : nextInt(s, 3) + 1
-          legeUranChip(to, 'uran', wurf)
+          legeUranChip(to, 'uran', wurf, m.nach)
           augen.push(wurf)
         } else legeUranChip(to, 'uran', 0)
       }
@@ -440,15 +457,20 @@ export function fuehreAus(s: GameState, m: Move): string {
       return `${m.n} Uran: ${from.name} → ${to.name}.`
     }
     case 'absorption':
-      add(from, 'absorption', -m.n)
-      add(to, 'absorption', m.n)
+      for (let i = 0; i < m.n; i++) {
+        if (from.kind === 'kammer') nimmAusGitter(from, ['absorption'], m.von)
+        else add(from, 'absorption', -1)
+        if (to.kind === 'kammer') legeInsGitter(to, { chip: 'absorption', wurf: 0 }, m.nach)
+        else add(to, 'absorption', 1)
+      }
       return `${m.n} Absorption: ${from.name} → ${to.name}.`
     case 'dampf': {
       let gruen = 0
       for (let i = 0; i < m.n; i++) {
-        const sorte = naechsterDampf(from, to.kind === 'fluss' || to.kind === 'sicherheit')
+        const getippt = zelleAn(from, m.von)
+        const sorte = getippt && istDampfChip(getippt.chip) ? getippt.chip : naechsterDampf(from, to.kind === 'fluss' || to.kind === 'sicherheit')
         if (!sorte) break
-        const zahl = nimmDampfChip(from, sorte)
+        const zahl = nimmDampfChip(from, sorte, m.von)
         const strahlend = sorte === 'strahldampf' || sorte === 'strahlabdampf'
         if (to.kind === 'kondensator') legeDampfChip(to, strahlend && s.mechanics.strahlung ? 'strahlabdampf' : 'abdampf', zahl)
         else if (to.kind === 'fluss' || to.kind === 'sicherheit') {
@@ -464,7 +486,8 @@ export function fuehreAus(s: GameState, m: Move): string {
       return `${m.n} Dampf: ${from.name} → ${to.name}.`
     }
     case 'waerme':
-      add(from, 'waerme', -m.n)
+      if (from.kind === 'kammer') for (let i = 0; i < m.n; i++) nimmAusGitter(from, ['waerme'], m.von)
+      else add(from, 'waerme', -m.n)
       if (to.kind === 'fluss') return `${m.n} Wärme vom Kühlturm abgegeben. Der Turm ist frei.`
       add(to, 'waerme', m.n)
       return `${m.n} Wärme: ${from.name} → ${to.name}.`
@@ -570,6 +593,11 @@ export function ziehe(s: GameState, m: Move): Result & { text?: string } {
   if (s.phase !== 'spiel') return { ok: false, grund: 'Hier wird gerade nicht gearbeitet.' }
   const quelle = feld(s, m.from)
   if (quelle && s.handgriffe <= 0 && kostet(s, m.fam, quelle)) return { ok: false, grund: 'Keine Handgriffe mehr. Beende die Runde.' }
+  if (quelle?.kind === 'kammer' && m.from === m.to) return verlege(s, quelle.id, m)
+  const getippt = quelle?.kind === 'kammer' ? zelleAn(quelle, m.von) : null
+  if (getippt && m.fam === 'uran' && feld(s, m.to)?.kind === 'lager' && getippt.wurf > 1) {
+    return { ok: false, grund: `Dieses Uran zeigt ${getippt.wurf}. Nur Uran, das 1 zeigt, darf zurück ins Zwischenlager.` }
+  }
   const p = pruefe(s, m.fam, m.from, m.to)
   if (p.max <= 0) return { ok: false, grund: p.grund }
   const k = begrenze(s, m)
@@ -577,6 +605,21 @@ export function ziehe(s: GameState, m: Move): Result & { text?: string } {
   const next = cloneState(s)
   const text = fuehreAus(next, { ...m, n: k })
   return { ok: true, state: next, text }
+}
+
+/** Ein Handgriff innerhalb der Kammer: der angetippte Chip wechselt auf einen freien Platz. */
+function verlege(s: GameState, kammerId: string, m: Move): Result & { text?: string } {
+  const kammer = feld(s, kammerId) as Tile
+  const z = zelleAn(kammer, m.von)
+  if (m.von === undefined || m.nach === undefined || !z) return { ok: false, grund: 'Tippe erst den Chip in der Kammer an, dann den freien Platz.' }
+  if (z.chip === 'schwarz') return { ok: false, grund: 'In die Kammer geht niemand hinein. Schwarze Chips bleiben dort.' }
+  if (zelleAn(kammer, m.nach)) return { ok: false, grund: 'Der Platz ist belegt.' }
+  const next = cloneState(s)
+  const k = feld(next, kammerId) as Tile
+  if (!umlagern(k, m.von, m.nach)) return { ok: false, grund: 'Der Platz ist belegt.' }
+  next.angefasst = true
+  if (s.mechanics.handgriffLimit) next.handgriffe -= 1
+  return { ok: true, state: next, text: 'In der Kammer umgelegt.' }
 }
 
 /** Alle sinnvoll verschiedenen Züge. Für Bots und Tests. */
