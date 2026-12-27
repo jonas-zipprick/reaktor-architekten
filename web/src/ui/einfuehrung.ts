@@ -112,7 +112,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   if (abd > 0 && s.handgriffe > 0) {
     const kond = feld(s, 'kondensator-1')
     if (kond && pruefe(s, 'dampf', turbine.id, kond.id).max > 0) {
-      return { text: 'Dieser Dampf zeigt noch mehr als 1. Trag ihn in den Kondensator, dort wird er wieder Wasser.', von: turbine.id, nach: kond.id, n: Math.min(3, abd) }
+      return { text: 'Dieser Dampf zeigt noch mehr als 1. Trag ihn in den Kondensator. Er behält dort seine Zahl, erst am Rundenende zeigt er 1 weniger und ist bei 1 wieder Wasser.', von: turbine.id, nach: kond.id, n: Math.min(3, abd) }
     }
     return { text: 'Im Kondensator ist kein Platz. Blas den Dampf in den Fluss. Das Wasser ist dann verloren.', von: turbine.id, nach: 'fluss-1', n: Math.min(3, abd) }
   }
@@ -145,7 +145,12 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   if ((uran > 0 || n(kammer, 'waerme') > 0) && wasser(kammer) < wasserSoll && s.handgriffe > 0 && wasserVon) {
     const nimm = Math.min(wasserSoll - wasser(kammer), pruefe(s, 'wasser', wasserVon.id, kammer.id).max)
     if (nimm > 0) {
-      const woher = wasserVon.kind === 'fluss' ? 'Im Kondensator ist kein Wasser mehr. Nimm es aus dem Fluss. Was dort schwimmt, kommt mit.' : wasserVon.kind === 'turbine' ? 'Auf der Turbine liegt Wasser, der Würfel zeigt 1.' : wasserVon.kind === 'kondensator' ? 'Nimm das Wasser aus dem Kondensator.' : 'Trag Wasser nach.'
+      const kondensator = feld(s, 'kondensator-1')
+      const kondDampf = kondensator ? dampf(kondensator) > 0 : false
+      const woher = wasserVon.kind === 'fluss'
+        ? (kondDampf
+          ? 'Im Kondensator liegt noch Dampf. Wasser wird er erst nach dem Rundenende. Nimm es aus dem Fluss. Was dort schwimmt, kommt mit.'
+          : 'Im Kondensator ist kein Wasser mehr. Nimm es aus dem Fluss. Was dort schwimmt, kommt mit.') : wasserVon.kind === 'turbine' ? 'Auf der Turbine liegt Wasser, der Würfel zeigt 1.' : wasserVon.kind === 'kondensator' ? 'Nimm das Wasser aus dem Kondensator.' : 'Trag Wasser nach.'
       return { text: n(kammer, 'waerme') > 0 ? `In der Kammer liegt noch Wärme. ${woher}` : `In der Kammer fehlt Wasser. Ohne Wasser bleibt die Hitze liegen. ${woher}`, von: wasserVon.id, nach: kammer.id, n: nimm }
     }
   }
@@ -212,8 +217,8 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
     return { text: 'Die Hitze passt nicht mehr sicher auf die freien Plätze, und sauberes Wasser fehlt. Hol Uran zurück ins Zwischenlager.', von: kammer.id, nach: lager.id, n: 1 }
   }
   const kond = feld(s, 'kondensator-1')
-  if (kond && n(kond, 'schwarz') > 0 && s.handgriffe > 0 && pruefe(s, 'schwarz', kond.id, 'fluss-1').max > 0 && wasser(kond) + n(kond, 'schwarz') >= s.balance.plaetze.kondensator) {
-    return { text: 'Im Kondensator nehmen schwarze Chips den Platz weg. Trag einen in den Fluss, sonst wird der Abdampf nicht mehr zu Wasser.', von: kond.id, nach: 'fluss-1' }
+  if (kond && n(kond, 'schwarz') > 0 && s.handgriffe > 0 && pruefe(s, 'schwarz', kond.id, 'fluss-1').max > 0 && wasser(kond) + dampf(kond) + n(kond, 'schwarz') >= s.balance.plaetze.kondensator) {
+    return { text: 'Im Kondensator nehmen schwarze Chips den Platz weg. Trag einen in den Fluss, sonst passt kein Abdampf mehr hinein.', von: kond.id, nach: 'fluss-1' }
   }
   {
     const t = kaputtestes(s)

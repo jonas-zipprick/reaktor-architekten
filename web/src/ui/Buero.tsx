@@ -87,7 +87,7 @@ const CHIPS_FUER: Partial<Record<TileKind, Chip[]>> = {
   stab: ['absorption', 'schwarz'],
   kuehlturm: ['waerme', 'schwarz'],
   bremse: ['dreh', 'schwarz'],
-  kondensator: ['wasser', 'strahl', 'schmutz', 'schwarz'],
+  kondensator: ['wasser', 'strahl', 'schmutz', 'abdampf', 'strahlabdampf', 'schwarz'],
   becken: ['wasser', 'strahl', 'schmutz', 'schwarz'],
   tauscher: ['wasser', 'strahl', 'schmutz', 'dampf', 'strahldampf', 'waerme', 'schwarz'],
 }

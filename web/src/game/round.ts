@@ -4,7 +4,7 @@ import {
 import { giesse, trenne } from './moves.ts'
 import { nextInt, shuffled } from './rng.ts'
 import type { Flow, GameState, LogEntry, Step, Tile } from './types.ts'
-import { frischZuAbdampf, hebeMitHitze, hebeNachUran, nimmDampfChip, nimmWasserChip, wuerfleUran } from './wasser.ts'
+import { frischZuAbdampf, hebeMitHitze, hebeNachUran, kuehleImKondensator, nimmDampfChip, nimmWasserChip, wuerfleUran } from './wasser.ts'
 
 type Ton = LogEntry['ton']
 
@@ -79,7 +79,13 @@ function schaden(l: Lauf, t: Tile, k: number): number {
   l.treffer.add(t.id)
   const platz = heil(s, t)
   if (t.kind === 'kondensator' || t.kind === 'becken') {
-    const zuviel = wasser(t) - platz
+    let zuviel = wasser(t) + dampf(t) - platz
+    while (zuviel > 0 && dampf(t) > 0) {
+      const strahlend = n(t, 'strahlabdampf') > 0
+      nimmDampfChip(t, strahlend ? 'strahlabdampf' : 'abdampf')
+      if (strahlend && s.mechanics.strahlung) add(eins(s, 'fluss'), 'gruen', 1)
+      zuviel--
+    }
     if (zuviel > 0) giesse(s, t, eins(s, 'fluss'), zuviel)
   } else if (t.kind === 'stab') {
     const zuviel = n(t, 'absorption') - platz
@@ -158,6 +164,18 @@ function dampfPhase(l: Lauf): void {
     sag(l, `${l.strom} Elektrizitätschip${l.strom === 1 ? '' : 's'} ${l.strom === 1 ? 'liegt' : 'liegen'} im Netz.`)
   }
   schritt(l, 'Dampf')
+}
+
+function kondensatorPhase(l: Lauf): void {
+  const s = l.s
+  for (const kond of alle(s, 'kondensator')) {
+    if (dampf(kond) <= 0 || kaputt(s, kond)) continue
+    const { wasser: nass, dampf: rest } = kuehleImKondensator(kond)
+    l.treffer.add(kond.id)
+    if (nass > 0) sag(l, `${kond.name}: ${nass} Dampf ${nass === 1 ? 'zeigt' : 'zeigen'} 1 weniger und ${nass === 1 ? 'ist' : 'sind'} wieder Wasser.`)
+    if (rest.length > 0) sag(l, `${kond.name}: ${rest.length} Dampf ${rest.length === 1 ? 'zeigt' : 'zeigen'} 1 weniger, jetzt ${rest.join(', ')}. Nächste Runde wieder.`)
+  }
+  schritt(l, 'Kondensator')
 }
 
 function legeHitze(s: GameState, hitze: number): void {
@@ -330,6 +348,7 @@ export function anlageLaeuft(start: GameState, art: 'echt' | 'vorschau' | 'leise
   }
   const s = l.s
   dampfPhase(l)
+  kondensatorPhase(l)
   const geschmolzen = kern(l, l.abbrand)
   if (!geschmolzen) netzPhase(l)
   eins(s, 'netz').chips.strom = 0

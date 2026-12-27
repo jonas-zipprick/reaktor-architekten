@@ -210,7 +210,7 @@ function dampfNach(s: GameState, from: Tile, to: Tile): Pruefung {
     if (kaputt(s, to)) return nein(`${to.name} ist kaputt.`)
     const frei = freiWasser(s, to)
     if (frei <= 0) return nein(`${to.name} ist voll.`)
-    return { max: frei, grund: '', hinweis: 'Im Kondensator wird der Dampf zu Wasser.' }
+    return { max: frei, grund: '', hinweis: 'Der Würfel behält seine Zahl. Am Rundenende senkt ihn der Kondensator um 1, bei 1 ist er wieder Wasser.' }
   }
   if (to.kind === 'fluss' || to.kind === 'sicherheit') {
     if (to.kind === 'sicherheit' && kaputt(s, to)) return nein(`${to.name} ist kaputt.`)
@@ -450,7 +450,7 @@ export function fuehreAus(s: GameState, m: Move): string {
         if (!sorte) break
         const zahl = nimmDampfChip(from, sorte)
         const strahlend = sorte === 'strahldampf' || sorte === 'strahlabdampf'
-        if (to.kind === 'kondensator') legeWasserChip(to, strahlend && s.mechanics.strahlung ? 'strahl' : 'wasser', 1)
+        if (to.kind === 'kondensator') legeDampfChip(to, strahlend && s.mechanics.strahlung ? 'strahlabdampf' : 'abdampf', zahl)
         else if (to.kind === 'fluss' || to.kind === 'sicherheit') {
           if (strahlend && s.mechanics.strahlung) {
             add(eins(s, 'fluss'), 'gruen', 1)
@@ -460,7 +460,7 @@ export function fuehreAus(s: GameState, m: Move): string {
       }
       if (gruen > 0) return `${m.n} Dampf in den Fluss. ${gruen} grüne${gruen === 1 ? 'r Chip bleibt' : ' Chips bleiben'} zurück.`
       if (to.kind === 'fluss' || to.kind === 'sicherheit') return `${m.n} Dampf in den Fluss. Das Wasser ist verloren.`
-      if (to.kind === 'kondensator') return `${m.n} Dampf: ${from.name} → ${to.name}, wieder Wasser.`
+      if (to.kind === 'kondensator') return `${m.n} Dampf: ${from.name} → ${to.name}. Am Rundenende zeigt er 1 weniger.`
       return `${m.n} Dampf: ${from.name} → ${to.name}.`
     }
     case 'waerme':

@@ -103,6 +103,7 @@ function legePlaetze(s: GameState, t: Tile, klein: boolean): Platz[] {
     case 'stab':
       return fuelle(block(p, klein), mal(t, 'absorption'), schwarz, 'absorption')
     case 'kondensator':
+      return fuelle(block(p, klein), [...wasserChips(t), ...mal(t, 'strahlabdampf'), ...mal(t, 'abdampf')], schwarz, 'wasser')
     case 'becken':
       return fuelle(block(p, klein), wasserChips(t), schwarz, 'wasser')
     case 'tauscher':

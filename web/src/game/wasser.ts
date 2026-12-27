@@ -334,6 +334,33 @@ export function frischZuAbdampf(t: Tile): void {
   gleicheWuerfe(t)
 }
 
+/**
+ * Am Rundenende senkt der Kondensator jeden Dampfwürfel um 1.
+ * Zeigt er dann 1, ist er wieder Wasser. Wasser zeigt schon 1 und bleibt so.
+ */
+export function kuehleImKondensator(t: Tile): { wasser: number; dampf: number[] } {
+  gleicheWuerfe(t)
+  const zahlen = t.dampfWurf ?? []
+  const sorten: Chip[] = []
+  for (const c of DAMPF) for (let k = 0; k < n(t, c); k++) sorten.push(c)
+  for (const c of DAMPF) t.chips[c] = 0
+  t.dampfWurf = []
+  const out = { wasser: 0, dampf: [] as number[] }
+  sorten.forEach((sorte, i) => {
+    const strahlend = sorte === 'strahldampf' || sorte === 'strahlabdampf'
+    const zahl = Math.max(1, (zahlen[i] ?? 2) - 1)
+    if (zahl <= 1) {
+      legeWasserChip(t, strahlend ? 'strahl' : 'wasser', 1)
+      out.wasser++
+    } else {
+      legeDampfChip(t, strahlend ? 'strahlabdampf' : 'abdampf', zahl)
+      out.dampf.push(zahl)
+    }
+  })
+  gleicheWuerfe(t)
+  return out
+}
+
 /** Augenzahl des Würfels an diesem Anzeigeplatz. */
 export function wurfAmPlatz(t: Tile, chip: Chip | null, gesehen: { wasser: number; dampf: number; uran: number }): number {
   if (!chip) return 0

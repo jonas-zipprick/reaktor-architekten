@@ -73,6 +73,9 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Turbine.</b> Frischer Dampf dreht die Turbine um 1 hoch. Der Würfel zeigt dann 1 weniger, aus 2 wird 1. Ein Würfel mit 1 ist wieder Wasser und liegt auf der Turbine. Dieses Wasser trägst du selbst fort. Gekoppelt nimmst du Elektrizitätschips und trägst sie zum Netz.
         </li>
         <li>
+          <b>Kondensator.</b> Dampf, den du hineingetragen hast, behält beim Ablegen seine Zahl. Jetzt senkt der Kondensator jeden Würfel um 1. Zeigt er 1, ist er wieder Wasser. Aus 3 wird 2, der Würfel bleibt Dampf bis zur nächsten Runde.
+        </li>
+        <li>
           <b>Kern.</b> Uran in der Kammer wird gewürfelt. Der Balken steigt um die Augenzahl und sinkt um jeden Absorptions-Chip auf dem Reaktor, nie unter 0. Ohne Uran fällt er auf 0. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Der Uranwürfel darüber erhitzt zuerst den Würfel unter sich, höchstens so weit, wie er zeigt, und höchstens bis 3. Eine 3 erhitzt zuerst bis auf 3, erst dann den Würfel rechts daneben. Ab 2 wird daraus Dampf, der Würfel bleibt. Übrige Wärme bleibt liegen. Wärme und Wasser auf dem Wärmetauscher werden dort zu sauberem Dampf.
         </li>
         <li>

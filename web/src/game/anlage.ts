@@ -76,7 +76,8 @@ export function freiWasser(s: GameState, t: Tile): number {
   if (t.kind === 'fluss') return 99
   if (t.kind === 'kammer') return Math.max(0, s.balance.kammerWasser - wasser(t) - dampf(t))
   if (t.kind === 'tauscher') return Math.max(0, heil(s, t) - wasser(t) - dampf(t) - n(t, 'waerme'))
-  if (t.kind === 'kondensator' || t.kind === 'becken') return Math.max(0, heil(s, t) - wasser(t))
+  if (t.kind === 'kondensator') return Math.max(0, heil(s, t) - wasser(t) - dampf(t))
+  if (t.kind === 'becken') return Math.max(0, heil(s, t) - wasser(t))
   return 0
 }
 

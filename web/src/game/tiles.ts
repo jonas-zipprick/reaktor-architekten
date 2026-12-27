@@ -63,8 +63,8 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   kondensator: {
     name: 'Kondensator',
-    regel: 'Dampf, den du herträgst, wird sofort zu Wasser, solange Plätze frei sind.',
-    schwarz: 'Je schwarzer Chip passt 1 Wasser weniger hinein.',
+    regel: 'Dampf, den du herträgst, behält beim Ablegen seine Zahl. Am Rundenende senkt der Kondensator jeden Würfel um 1. Zeigt er dann 1, ist er wieder Wasser. Aus 3 wird 2, das dauert eine Runde länger.',
+    schwarz: 'Je schwarzer Chip passt 1 Würfel weniger hinein.',
     ohne: 'Ohne Kondensator bläst du den Dampf in den Fluss und nimmst neues Wasser.',
     zone: 'wasser',
   },

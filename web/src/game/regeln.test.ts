@@ -308,7 +308,45 @@ describe('Dampf', () => {
     expect(n(auf(s, 'bypass-1'), 'strahldampf')).toBe(3)
     expect(wasser(auf(s, 'kondensator-1'))).toBe(0)
     s = zug(s, 'dampf', 'bypass-1', 'kondensator-1', 3)
+    expect(n(auf(s, 'kondensator-1'), 'strahlabdampf')).toBe(3)
+    expect(wasser(auf(s, 'kondensator-1'))).toBe(0)
+    s = rundeBeenden(s).state
     expect(n(auf(s, 'kondensator-1'), 'strahl')).toBe(3)
+    expect(auf(s, 'kondensator-1').wurf).toEqual([1, 1, 1])
+  })
+
+  it('lässt den Würfel im Kondensator beim Ablegen auf seiner Zahl und senkt ihn erst am Rundenende um 1', () => {
+    let s = werk(['bypass', 'kondensator'])
+    auf(s, 'kondensator-1').chips = { wasser: 1 }
+    auf(s, 'kondensator-1').wurf = [1]
+    auf(s, 'kammer-1').chips = { dampf: 2 }
+    auf(s, 'kammer-1').dampfWurf = [3, 2]
+    s = zug(s, 'dampf', 'kammer-1', 'kondensator-1', 2)
+    const kond = auf(s, 'kondensator-1')
+    expect(abdampf(kond)).toBe(2)
+    expect(kond.dampfWurf?.slice().sort()).toEqual([2, 3])
+    expect(wasser(kond)).toBe(1)
+    expect(griffe(s, kond)).toEqual([{ fam: 'wasser', da: 1, max: 1 }])
+    expect(legalMoves(s).some((m) => m.from === 'kondensator-1' && m.fam === 'dampf')).toBe(false)
+    expect(ziehe(s, { fam: 'dampf', from: 'kondensator-1', to: 'turbine-1', n: 1 }).ok).toBe(false)
+    s = rundeBeenden(s).state
+    expect(wasser(auf(s, 'kondensator-1'))).toBe(2)
+    expect(auf(s, 'kondensator-1').wurf).toEqual([1, 1])
+    expect(abdampf(auf(s, 'kondensator-1'))).toBe(1)
+    expect(auf(s, 'kondensator-1').dampfWurf).toEqual([2])
+    s = rundeBeenden(s).state
+    expect(wasser(auf(s, 'kondensator-1'))).toBe(3)
+    expect(abdampf(auf(s, 'kondensator-1'))).toBe(0)
+  })
+
+  it('zählt Dampf im Kondensator gegen die freien Plätze', () => {
+    const s = werk(['bypass', 'kondensator'])
+    auf(s, 'kondensator-1').chips = { wasser: 3, abdampf: 3 }
+    auf(s, 'kondensator-1').wurf = [1, 1, 1]
+    auf(s, 'kondensator-1').dampfWurf = [2, 2, 2]
+    auf(s, 'kammer-1').chips = { dampf: 1 }
+    expect(pruefe(s, 'dampf', 'kammer-1', 'kondensator-1').max).toBe(0)
+    expect(pruefe(s, 'wasser', 'fluss-1', 'kondensator-1').max).toBe(0)
   })
 
   it('bleibt in der Trommel, bis ihn jemand auf die Turbine trägt', () => {
