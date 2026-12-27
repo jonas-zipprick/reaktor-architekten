@@ -1,14 +1,14 @@
-import { alle, amNetz, benennen, cloneState, eins, feld, freiWasser, handgriffeFuer, n } from './anlage.ts'
+import { alle, amNetz, benennen, cloneState, feld, freiWasser, handgriffeFuer, n } from './anlage.ts'
 import { DEFAULT_BALANCE, DEFAULT_MECHANICS, cloneBalance } from './config.ts'
 import { CARD_INFO } from './karten.ts'
-import { synchronisiere } from './moves.ts'
+import { koppeln } from './moves.ts'
 import { gleicheWuerfe, legeWasserChip } from './wasser.ts'
 import { hashSeed, nextInt, shuffled } from './rng.ts'
 import { anlageLaeuft, zieheBedarf } from './round.ts'
 import { EXTRAS, TILE_INFO } from './tiles.ts'
 import type { Balance, CardId, GameState, Mechanics, Player, Result, Step, Tile, TileKind } from './types.ts'
 
-export const VERSION = 12
+export const VERSION = 13
 
 export type Szenario = 'lehre' | 'zufall'
 
@@ -22,14 +22,14 @@ export interface Start {
   felder?: TileKind[]
 }
 
-const GRUND: TileKind[] = ['fluss', 'lager', 'kammer', 'turbine', 'generator', 'netz']
+const GRUND: TileKind[] = ['fluss', 'lager', 'kammer', 'turbine', 'netz']
 const LEHRE: TileKind[] = ['stab', 'kondensator']
 
 const ORDNUNG: TileKind[] = [
   'fluss', 'filter', 'becken', 'kondensator', 'tauscher',
   'lager', 'stab', 'notaus', 'kammer', 'kuehlturm',
   'trommel', 'druck', 'bypass', 'sicherheit', 'entgaser',
-  'turbine', 'bremse', 'automatik', 'generator', 'netz',
+  'turbine', 'bremse', 'automatik', 'netz',
   'werkstatt', 'endlager',
 ]
 
@@ -99,6 +99,8 @@ export function neuePartie(start: Start): GameState {
     schichtkasse: 0,
     spannung: 0,
     warAmNetz: false,
+    achtErreicht: false,
+    gekoppelt: false,
     bedarf: [],
     bedarfStapel: [],
     bedarfStufe: 0,
@@ -248,13 +250,11 @@ export function kartenZiele(s: GameState, karte: CardId): 'tisch' | string[] {
       if (karte === 'schwager') return freiWasser(s, t) > 0
       if (karte === 'pioniere') return n(t, 'schwarz') > 0
       if (karte === 'trockeneis') return n(t, 'waerme') > 0
-      if (karte === 'moskau') return !amNetz(s) && heilGenerator(s)
+      if (karte === 'moskau') return !amNetz(s)
       return true
     })
     .map((t) => t.id)
 }
-
-const heilGenerator = (s: GameState): boolean => n(eins(s, 'generator'), 'schwarz') < s.balance.plaetze.generator
 
 export function karteSpielbar(s: GameState, karte: CardId): { ok: boolean; grund: string } {
   if (s.phase !== 'spiel') return { ok: false, grund: '' }
@@ -265,7 +265,7 @@ export function karteSpielbar(s: GameState, karte: CardId): { ok: boolean; grund
       schwager: 'Alles ist voll. Der See darf bleiben.',
       pioniere: 'Es gibt nichts zu reparieren.',
       trockeneis: 'Keine Kammer hat Wärme übrig.',
-      moskau: amNetz(s) ? 'Das Werk hängt schon am Netz.' : 'Der Generator ist kaputt.',
+      moskau: 'Das Werk hängt schon am Netz.',
     }
     return { ok: false, grund: warum[karte] ?? 'Dafür gibt es gerade kein Feld.' }
   }
@@ -338,9 +338,20 @@ export function spieleKarte(s: GameState, index: number, zielId?: string, leise 
         next.kritikalitaet = 0
       }
       break
-    case 'moskau':
-      text = synchronisiere(next, 0)
+    case 'moskau': {
+      next.achtErreicht = true
+      const gekoppelt = koppeln(next)
+      text = gekoppelt.text ?? 'Gekoppelt.'
+      if (gekoppelt.ok) {
+        next.gekoppelt = gekoppelt.state.gekoppelt
+        next.achtErreicht = gekoppelt.state.achtErreicht
+        next.warAmNetz = gekoppelt.state.warAmNetz
+        next.schichtkasse = gekoppelt.state.schichtkasse
+        next.stats = gekoppelt.state.stats
+        next.log = gekoppelt.state.log
+      }
       break
+    }
     case 'bescheinigung':
       next.verschleissFrei = true
       break

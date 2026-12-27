@@ -1,6 +1,6 @@
 import { darfUebergeben, mussUebergeben, antreten, rundeBeenden, uebergeben } from './ablauf.ts'
-import { abdampf, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, freiDampf, freiWasser, frisch, heil, kaputt, n, wasser } from './anlage.ts'
-import { fuehreAus, legalMoves, pruefe } from './moves.ts'
+import { abdampf, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, feld, freiDampf, freiWasser, frisch, heil, kaputt, n, wasser } from './anlage.ts'
+import { fuehreAus, koppeln, legalMoves, pruefe } from './moves.ts'
 import { nextInt } from './rng.ts'
 import { risiko } from './risiko.ts'
 import { uranAugen } from './wasser.ts'
@@ -55,7 +55,7 @@ export function bewerte(s: GameState, g: Gewicht): number {
     if (a.geschmolzen || a.stillgelegt) return v - (r === 1 ? 900 : r === 2 ? 60 : r === 3 ? 14 : 5)
     v += (a.state.schichtkasse - kasse) * g.geld * nutz
     lauf = a.state
-    if (!amNetz(lauf) && heil(lauf, eins(lauf, 'generator')) > 0) {
+    if (!amNetz(lauf) && heil(lauf, eins(lauf, 'turbine')) > 0) {
       const dreh = n(eins(lauf, 'turbine'), 'dreh')
       bestDreh = Math.max(bestDreh, 6 - Math.abs(dreh - s.balance.syncDrehzahl) * 1.2 - r * 0.8)
     }
@@ -75,7 +75,7 @@ export function bewerte(s: GameState, g: Gewicht): number {
   v += Math.min(4, reserve)
   v -= n(eins(lauf, 'fluss'), 'gruen') * 0.25
   // Nur Dampf auf der Turbine wird diese Runde Strom. Trommel und Kammer muss der Spieler erst tragen.
-  if (amNetz(lauf)) v += Math.min(dampf(eins(lauf, 'turbine')), bedarfJetzt(lauf)) * 0.3
+  if (amNetz(lauf)) v += Math.min(n(eins(lauf, 'netz'), 'strom') + n(eins(lauf, 'turbine'), 'dreh'), bedarfJetzt(lauf)) * 0.3
   v -= (abdampf(eins(lauf, 'turbine')) + wasser(eins(lauf, 'turbine'))) * 0.8
   for (const k of alle(lauf, 'kammer')) v -= dampf(k) * 0.45
   for (const t of alle(lauf, 'tauscher')) v -= dampf(t) * 0.45
@@ -131,11 +131,16 @@ function trageDampf(s: GameState, wege?: Move[]): void {
       }
     }
   }
-  const ziel = amNetz(s) ? bedarfJetzt(s) : Math.max(0, s.balance.syncDrehzahl - n(turbine, 'dreh'))
+  const dreh = n(turbine, 'dreh')
+  const liefern = amNetz(s) ? Math.min(dreh, Math.max(0, bedarfJetzt(s) - s.spannung)) : 0
+  const ziel = amNetz(s)
+    ? Math.max(liefern, s.balance.syncDrehzahl - Math.max(0, dreh - liefern))
+    : Math.max(0, s.balance.syncDrehzahl - dreh)
+  const kammerVoll = () => alle(s, 'kammer').some((k) => dampf(k) > 0 && freiWasser(s, k) <= 0)
   for (const quelle of quellen()) {
-    while (s.handgriffe > (knapp() ? 1 : 0) && tragbar(quelle) > 0 && frisch(turbine) < ziel && freiDampf(s, turbine) > 0) {
+    while (s.handgriffe > (knapp() ? 1 : 0) && tragbar(quelle) > 0 && (frisch(turbine) < ziel || kammerVoll()) && freiDampf(s, turbine) > 0) {
       const m = legalMoves(s)
-        .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === turbine.id && x.n <= tragbar(quelle) && frisch(turbine) + x.n <= ziel)
+        .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === turbine.id && x.n <= tragbar(quelle) && (kammerVoll() || frisch(turbine) + x.n <= ziel))
         .sort((a, b) => b.n - a.n)[0]
       if (!m) break
       fuehreAus(s, m)
@@ -196,6 +201,7 @@ function steuereKern(s: GameState, wege: Move[]): void {
         continue
       }
     }
+    if (s.kritikalitaet + uranZahl(s) - absZahl(s) <= plaetze) break
     const voll = kammern.find((k) => n(k, 'uran') > 0)
     if (!voll) break
     const m = legalMoves(s)
@@ -205,7 +211,7 @@ function steuereKern(s: GameState, wege: Move[]): void {
     fuehreAus(s, m)
     wege.push(m)
   }
-  while (s.handgriffe > 0 && uranZahl(s) > 0 && s.kritikalitaet + uranZahl(s) - absZahl(s) < ziel && absZahl(s) > 0) {
+  while (s.handgriffe > 0 && uranZahl(s) > 0 && absZahl(s) > 0 && s.kritikalitaet + uranZahl(s) - absZahl(s) < 1 && s.kritikalitaet + uranZahl(s) - (absZahl(s) - 1) <= plaetze) {
     const stab = alle(s, 'stab').find((t) => !kaputt(s, t) && heil(s, t) - n(t, 'absorption') > 0)
     const kammer = kammern.find((k) => n(k, 'absorption') > 0)
     if (!stab || !kammer) break
@@ -286,10 +292,53 @@ function fuelleTauscher(s: GameState, wege: Move[]): void {
  * Anfahren mit Plan: Uranmenge wählen, Wasser nachtragen und durchrechnen, wann die Turbine
  * auf Netzdrehzahl ist. Ohne Aussicht darauf entscheidet die allgemeine Suche.
  */
+/** Macht die Turbine frei und trägt so viel Dampf hin, dass die Drehzahl nach der Stromabgabe wieder steigen kann. */
+function halteTurbine(s: GameState): void {
+  trageDampf(s)
+  const turbine = eins(s, 'turbine')
+  for (const kond of alle(s, 'kondensator')) {
+    while (s.handgriffe > 0 && freiWasser(s, kond) <= 0) {
+      const kammer = alle(s, 'kammer').find((k) => freiWasser(s, k) > 0)
+      if (!kammer) break
+      const m = legalMoves(s)
+        .filter((x) => x.fam === 'wasser' && x.from === kond.id && x.to === kammer.id)
+        .sort((a, b) => b.n - a.n)[0]
+      if (!m) break
+      fuehreAus(s, m)
+    }
+  }
+  trageDampf(s)
+  for (const quelle of [...alle(s, 'kammer'), ...alle(s, 'tauscher')]) {
+    while (s.handgriffe > 0 && dampf(quelle) > 0 && freiDampf(s, turbine) > 0 && n(turbine, 'dreh') + frisch(turbine) < s.balance.maxDrehzahl) {
+      const m = legalMoves(s)
+        .filter((x) => x.fam === 'dampf' && x.from === quelle.id && x.to === turbine.id)
+        .sort((a, b) => b.n - a.n)[0]
+      if (!m) break
+      fuehreAus(s, m)
+    }
+  }
+}
+
+function liefereStrom(s: GameState, wege?: Move[]): void {
+  if (!amNetz(s)) return
+  const netz = eins(s, 'netz')
+  const turbine = eins(s, 'turbine')
+  const soll = Math.max(0, bedarfJetzt(s) - s.spannung - n(netz, 'strom'))
+  let fehlt = Math.min(soll, n(turbine, 'dreh'), Math.max(0, s.balance.spannungsgrenze - 1 - s.spannung))
+  while (s.handgriffe > 0 && fehlt > 0) {
+    const m = legalMoves(s)
+      .filter((x) => x.fam === 'strom' && x.from === turbine.id && x.to === netz.id && x.n <= fehlt)
+      .sort((a, b) => b.n - a.n)[0]
+    if (!m) break
+    fuehreAus(s, m)
+    wege?.push(m)
+    fehlt -= m.n
+  }
+}
+
 function fahreAn(s: GameState): Move[] | null {
-  if (amNetz(s) || heil(s, eins(s, 'generator')) <= 0 || heil(s, eins(s, 'turbine')) <= 0) return null
-  const stecker = legalMoves(s).find((m) => m.fam === 'stecker')
-  if (stecker && Math.abs(n(eins(s, 'turbine'), 'dreh') - s.balance.syncDrehzahl) <= 1) return [stecker]
+  if (amNetz(s) || heil(s, eins(s, 'turbine')) <= 0) return null
+  if (s.achtErreicht || n(eins(s, 'turbine'), 'dreh') >= s.balance.syncDrehzahl) return []
   let best: Move[] | null = null
   let hoch = Infinity
   const starts: (Move | null)[] = [null, ...legalMoves(s).filter((m) => m.fam === 'uran' && m.n === 1)]
@@ -310,9 +359,9 @@ function fahreAn(s: GameState): Move[] | null {
       const a = anlageLaeuft(lauf, 'leise')
       if (a.geschmolzen || a.stillgelegt) break
       lauf = a.state
-      const fehlt = Math.abs(n(eins(lauf, 'turbine'), 'dreh') - s.balance.syncDrehzahl)
+      const fehlt = Math.max(0, s.balance.syncDrehzahl - n(eins(lauf, 'turbine'), 'dreh'))
       const wert = r + fehlt * 1.5
-      if (fehlt <= 1 && wert < hoch) {
+      if (fehlt === 0 && wert < hoch) {
         hoch = wert
         best = weg
       }
@@ -329,11 +378,7 @@ function fahreAn(s: GameState): Move[] | null {
 /** Schmale Strahlsuche über die Handgriffe einer Runde. */
 export function plane(s: GameState, art: BotArt, breite = 3): Move[] {
   const anfahrt = fahreAn(s)
-  if (anfahrt) {
-    // Nach dem Einstecken sind meist noch Handgriffe übrig, um Wasser nachzutragen.
-    const nach = anfahrt.reduce(wendeAn, s)
-    return amNetz(nach) ? [...anfahrt, ...plane(nach, art, breite)] : anfahrt
-  }
+  if (anfahrt) return anfahrt
   const g = GEWICHT[art]
   type Ast = { s: GameState; wert: number; weg: Move[] }
   let best: Ast = { s, wert: bewerte(s, g), weg: [] }
@@ -343,6 +388,8 @@ export function plane(s: GameState, art: BotArt, breite = 3): Move[] {
     const neu: Ast[] = []
     for (const ast of strahl) {
       for (const m of legalMoves(ast.s)) {
+        if (m.fam === 'strom' || m.fam === 'absorption') continue
+        if (m.fam === 'uran' && feld(ast.s, m.from)?.kind === 'kammer' && ast.s.kritikalitaet + uranZahl(ast.s) <= Math.min(...alle(ast.s, 'kammer').map((k) => heil(ast.s, k)))) continue
         const z = wendeAn(ast.s, m)
         neu.push({ s: z, wert: bewerte(z, g), weg: [...ast.weg, m] })
       }
@@ -405,12 +452,18 @@ export function botZug(s: GameState, art: BotArt): GameState {
     return rundeBeenden(z, true).state
   }
   if (z.phase !== 'spiel') return z
+  if (!amNetz(z) && (z.achtErreicht || n(eins(z, 'turbine'), 'dreh') >= z.balance.syncDrehzahl)) {
+    const k = koppeln(z)
+    if (k.ok) z = k.state
+  }
+  liefereStrom(z)
   trageDampf(z)
   ladeFrisch(z, [])
   steuereKern(z, [])
   for (const k of alle(z, 'kammer')) if (n(k, 'uran') > 0 || n(k, 'waerme') > 0) fuelleKammer(z, k, [])
   sichereKammern(z, [])
   for (const m of plane(z, art)) z = wendeAn(z, m)
+  steuereKern(z, [])
   trageDampf(z)
   ladeFrisch(z, [])
   steuereKern(z, [])
@@ -421,11 +474,17 @@ export function botZug(s: GameState, art: BotArt): GameState {
   sichereKammern(z, [])
   for (const t of z.tiles) {
     if (z.handgriffe <= 0) break
-    if (t.kind !== 'kammer' && t.kind !== 'turbine' && t.kind !== 'trommel' && t.kind !== 'generator') continue
+    if (t.kind !== 'kammer' && t.kind !== 'turbine' && t.kind !== 'trommel') continue
     if (heil(z, t) > 1 || n(t, 'schwarz') === 0) continue
     if (t.kind === 'kammer' && n(t, 'uran') > 0) continue
     const m = legalMoves(z).find((x) => x.fam === 'schwarz' && x.from === t.id && x.to === 'fluss-1')
     if (m) fuehreAus(z, m)
   }
+  if (!amNetz(z) && (z.achtErreicht || n(eins(z, 'turbine'), 'dreh') >= z.balance.syncDrehzahl)) {
+    const k = koppeln(z)
+    if (k.ok) z = k.state
+  }
+  halteTurbine(z)
+  liefereStrom(z)
   return rundeBeenden(z, true).state
 }

@@ -63,6 +63,7 @@ const STAPEL: Record<Exclude<Chip, 'stecker'>, Name[]> = {
   schwarz: ['schwarz'],
   gruen: ['gruen'],
   dreh: ['grau'],
+  strom: ['gelb'],
 }
 
 export const CHIP_NAME: Record<Chip, string> = {
@@ -81,6 +82,7 @@ export const CHIP_NAME: Record<Chip, string> = {
   gruen: 'Strahlung',
   dreh: 'Drehzahl',
   stecker: 'Netzstecker',
+  strom: 'Elektrizität',
 }
 
 const WUERFEL: Partial<Record<Chip, { flach: string; rand: string; auge: string }>> = {

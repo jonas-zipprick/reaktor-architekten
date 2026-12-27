@@ -38,19 +38,19 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   turbine: {
     name: 'Turbine',
-    regel: 'Frischer Dampf dreht sie ohne Netz um 1 hoch, am Netz wird er zu Strom. Danach zeigt der Würfel 1 weniger, aus 2 wird 1. Ein Würfel mit 1 ist wieder Wasser. Du trägst dieses Wasser selbst fort.',
+    regel: 'Turbine und Generator sind ein Feld. Frischer Dampf dreht sie um 1 hoch. Danach zeigt der Würfel 1 weniger, aus 2 wird 1. Ein Würfel mit 1 ist wieder Wasser. Ab Drehzahl 8 darfst du den Schieberegler koppeln. Dann nimmst du Elektrizitätschips, jeder senkt die Drehzahl um 1. Die Chips trägst du zum Netz.',
     schwarz: 'Mehr Dampf als freie Plätze geht durch, kostet aber je 1 schwarzen Chip.',
     zone: 'strom',
   },
   generator: {
     name: 'Generator',
-    regel: 'Hier liegt der Netzstecker. Steck ihn bei Drehzahl 4 ins Netz, jede Stufe daneben kostet 1 schwarzen Chip.',
+    regel: 'Turbine und Generator sind ein Feld. Der eigene Generator kommt nicht mehr vor.',
     schwarz: 'Liefert je Runde höchstens so viel Strom, wie Plätze frei sind.',
     zone: 'strom',
   },
   netz: {
     name: 'Netz',
-    regel: 'Steckt der Stecker hier, wird Dampf zu Strom. Strom minus Bedarf verschiebt die Spannung, bei mehr als 5 bricht das Netz zusammen.',
+    regel: 'Elektrizitätschips, die du herträgst, zählen als Strom. Strom minus Bedarf verschiebt die Spannung, bei mehr als 5 bricht das Netz zusammen.',
     schwarz: 'Gehört dem Ministerium. Verschleißt offiziell nicht.',
     zone: 'strom',
   },
@@ -140,9 +140,9 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
   automatik: {
     name: 'Synchronautomatik',
-    regel: 'Der Netzstecker passt ab Drehzahl 2 immer, ohne Schaden.',
+    regel: 'Die Kopplung geht schon ab Drehzahl 6.',
     schwarz: 'Fällt aus, wenn beide Plätze schwarz sind.',
-    ohne: 'Wer nicht genau 4 trifft, beschädigt den Generator.',
+    ohne: 'Ohne sie geht die Kopplung erst ab Drehzahl 8.',
     zone: 'strom',
   },
   notaus: {
@@ -161,11 +161,11 @@ export const TILE_INFO: Record<TileKind, TileInfo> = {
   },
 }
 
-export const KERN: TileKind[] = ['fluss', 'lager', 'kammer', 'turbine', 'generator', 'netz']
+export const KERN: TileKind[] = ['fluss', 'lager', 'kammer', 'turbine', 'netz']
 
 export const ALLE: TileKind[] = Object.keys(TILE_INFO) as TileKind[]
 
-export const EXTRAS: TileKind[] = ALLE.filter((k) => k === 'kammer' || !KERN.includes(k))
+export const EXTRAS: TileKind[] = ALLE.filter((k) => k !== 'generator' && (k === 'kammer' || !KERN.includes(k)))
 
 export function istSlot(kind: TileKind): kind is SlotKind {
   return kind !== 'fluss' && kind !== 'lager' && kind !== 'netz'

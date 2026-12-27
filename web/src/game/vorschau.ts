@@ -1,4 +1,4 @@
-import { alle, amNetz, bedarfJetzt, dampf, eins, heil, n } from './anlage.ts'
+import { alle, amNetz, bedarfJetzt, eins, heil, n } from './anlage.ts'
 import { anlageLaeuft } from './round.ts'
 import type { Flow, GameState } from './types.ts'
 
@@ -41,10 +41,8 @@ export function vorschau(s: GameState): Vorschau {
     const b = anlageLaeuft(nach, 'leise')
     if (b.geschmolzen) warne(b.geschmolzen, 'Schmilzt in 2 Runden', 'schlimm')
   }
-  const d = dampf(eins(s, 'turbine'))
-  const generator = eins(s, 'generator')
-  if (amNetz(s) && d > heil(s, generator)) warne(generator.id, `Schafft nur ${heil(s, generator)} Strom`, 'warn')
   const netz = eins(s, 'netz')
+  if (amNetz(s) && n(netz, 'strom') === 0 && n(eins(s, 'turbine'), 'dreh') > 0) warne(eins(s, 'turbine').id, 'Noch keine Elektrizität im Netz', 'warn')
   if (s.warAmNetz && !a.geschmolzen) {
     if (nach.stats.ueberspannung > s.stats.ueberspannung) warne(netz.id, 'Gleich Überspannung', 'schlimm')
     else if (nach.stats.blackout > s.stats.blackout) warne(netz.id, 'Gleich Blackout', 'schlimm')

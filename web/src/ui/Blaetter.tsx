@@ -44,12 +44,12 @@ const LEGENDE: { chip: Chip | 'strom'; name: string; text: string }[] = [
   { chip: 'dampf', name: 'Dampf', text: 'Wasser mit Wärme. Dreht die Turbine.' },
   { chip: 'strahl', name: 'Strahlendes Wasser', text: 'War in der Kammer. Im Fluss kostet es Strafe.' },
   { chip: 'schmutz', name: 'Schmutziges Wasser', text: 'Hinterlässt in der Kammer einen schwarzen Chip.' },
-  { chip: 'strom', name: 'Strom', text: 'Aus Dampf, solange das Werk am Netz hängt.' },
+  { chip: 'strom', name: 'Elektrizität', text: 'Kommt von der gekoppelten Turbine. Jeder Chip ist 1 Strom und senkt die Drehzahl um 1.' },
 ]
 
 export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }) {
   const da = new Set(s?.tiles.map((t) => t.kind))
-  const felder = [...ALLE].filter((k) => k !== 'entgaser').sort((a, b) => Number(da.has(b)) - Number(da.has(a)))
+  const felder = [...ALLE].filter((k) => k !== 'entgaser' && k !== 'generator').sort((a, b) => Number(da.has(b)) - Number(da.has(a)))
   return (
     <Blatt titel="Regelheft" onZu={onZu} breit>
       <section className="regeln-kurz">
@@ -64,19 +64,19 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Plätze.</b> Schwarze Chips nehmen Plätze weg. Sind alle schwarz, ist das Feld kaputt. In die Kammer geht niemand hinein. Ist dort kein Wärmeplatz mehr frei, schmilzt der Kern.
         </p>
         <p>
-          <b>Anfahren.</b> Ohne Netz dreht jeder frische Dampf die Turbine um 1 hoch. Du kannst Dampf sammeln und mehrere auf einmal legen. Bei 4 trägst du den Stecker vom Generator ins Netz, ab da ist jeder Dampf 1 Strom und 1 Rubel.
+          <b>Anfahren.</b> Jeder frische Dampf dreht die Turbine um 1 hoch. Ab Drehzahl 8 schiebst du den Kopplungsregler auf der Turbine. Dann nimmst du Elektrizitätschips, jeder senkt die Drehzahl um 1, und trägst sie zum Netz. Jeder Chip ist 1 Strom und 1 Rubel.
         </p>
       </section>
       <h3>Das passiert am Rundenende</h3>
       <ol className="ablauf">
         <li>
-          <b>Turbine.</b> Frischer Dampf, den du hingelegt hast, wird am Netz zu Strom, sonst zu Drehzahl. Der Würfel zeigt dann 1 weniger, aus 2 wird 1. Ein Würfel mit 1 ist wieder Wasser und liegt auf der Turbine. Dieses Wasser trägst du selbst fort.
+          <b>Turbine.</b> Frischer Dampf dreht die Turbine um 1 hoch. Der Würfel zeigt dann 1 weniger, aus 2 wird 1. Ein Würfel mit 1 ist wieder Wasser und liegt auf der Turbine. Dieses Wasser trägst du selbst fort. Gekoppelt nimmst du Elektrizitätschips und trägst sie zum Netz.
         </li>
         <li>
           <b>Kern.</b> Uran in der Kammer wird gewürfelt. Der Balken steigt um die Augenzahl und sinkt um jeden Absorptions-Chip auf dem Reaktor, nie unter 0. Ohne Uran fällt er auf 0. Die Hitze ist der neue Balkenstand. Wasser zeigt 1. Der Uranwürfel darüber erhitzt zuerst den Würfel unter sich, höchstens so weit, wie er zeigt, und höchstens bis 3. Eine 3 erhitzt zuerst bis auf 3, erst dann den Würfel rechts daneben. Ab 2 wird daraus Dampf, der Würfel bleibt. Übrige Wärme bleibt liegen. Wärme und Wasser auf dem Wärmetauscher werden dort zu sauberem Dampf.
         </li>
         <li>
-          <b>Netz.</b> Strom minus Bedarf verschiebt die Spannung. Über +5 fliegt das Werk aus dem Netz und der Generator nimmt 2 schwarze Chips. Unter −5 ist Blackout: 5 Rubel Strafe. Die Kammer lädst du selbst. Genau 0 bringt 2 Rubel extra.
+          <b>Netz.</b> Jeder Elektrizitätschip im Netz ist 1 Strom. Strom minus Bedarf verschiebt die Spannung. Über +5 fliegt das Werk aus dem Netz und die Turbine nimmt 2 schwarze Chips. Unter −5 ist Blackout: 5 Rubel Strafe, die Kopplung geht aus. Die Kammer lädst du selbst. Genau 0 bringt 2 Rubel extra.
         </li>
       </ol>
       <h3>Schicht übergeben</h3>

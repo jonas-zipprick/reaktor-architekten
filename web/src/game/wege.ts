@@ -35,11 +35,11 @@ export function familienVon(kind: TileKind): Fam[] {
     case 'sicherheit':
       return ['dampf', 'schwarz']
     case 'turbine':
-      return ['wasser', 'dampf', 'dreh', 'schwarz']
+      return ['wasser', 'dampf', 'dreh', 'strom', 'schwarz']
     case 'generator':
       return ['stecker', 'schwarz']
     case 'netz':
-      return ['stecker']
+      return ['strom']
     case 'filter':
     case 'endlager':
       return ['schwarz']
@@ -82,6 +82,8 @@ export function darfWeg(_s: GameState, fam: Fam, from: Tile, to: Tile): boolean 
       return from.kind === 'bremse' && (to.kind === 'turbine' || to.kind === 'fluss')
     case 'stecker':
       return (from.kind === 'generator' && to.kind === 'netz') || (from.kind === 'netz' && to.kind === 'generator')
+    case 'strom':
+      return (from.kind === 'turbine' && to.kind === 'netz') || (from.kind === 'netz' && to.kind === 'turbine')
   }
 }
 

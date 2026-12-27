@@ -34,7 +34,7 @@ const WERTE: Partial<Record<keyof Balance, string>> = {
   lagerUran: 'Uran im Zwischenlager',
   stabStart: 'Absorption je Kontrollstab',
   kammerWasser: 'Wasserplätze der Kammer',
-  syncDrehzahl: 'Passende Drehzahl',
+  syncDrehzahl: 'Drehzahl zum Koppeln',
   sicherBisDrehzahl: 'Sicher bis Drehzahl',
   maxDrehzahl: 'Höchste Drehzahl',
   auslauf: 'Auslauf ohne Dampf',

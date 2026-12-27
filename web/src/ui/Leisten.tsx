@@ -86,6 +86,7 @@ const WORT: Record<Fam, [string, string]> = {
   schwarz: ['schwarzer Chip', 'schwarze Chips'],
   dreh: ['Drehzahl', 'Drehzahl'],
   stecker: ['Netzstecker', 'Netzstecker'],
+  strom: ['Elektrizität', 'Elektrizität'],
 }
 
 export function Gefahr({ wert }: { wert: number }) {
@@ -223,12 +224,12 @@ function gleichText(s: GameState, b: NonNullable<Spiel['blick']>): string {
   if (b.geschmolzen) return 'Kernschmelze, wenn du nichts tust.'
   if (!s.warAmNetz) {
     const jetzt = n(s.tiles.find((t) => t.kind === 'turbine')!, 'dreh')
-    if (jetzt === s.balance.syncDrehzahl) return `Drehzahl ${jetzt} passt. Netzstecker jetzt ins Netz${b.drehzahl === jetzt ? '' : `, sonst sind es ${b.drehzahl}`}.`
-    if (b.drehzahl === s.balance.syncDrehzahl) return `Drehzahl ${b.drehzahl}, bereit fürs Netz`
-    if (b.drehzahl > 0) return `Drehzahl ${b.drehzahl}, das Netz will ${s.balance.syncDrehzahl}`
+    if (s.achtErreicht || jetzt >= s.balance.syncDrehzahl) return `Drehzahl ${jetzt}. Kopplungsregler auf der Turbine schieben.`
+    if (b.drehzahl >= s.balance.syncDrehzahl) return `Drehzahl ${b.drehzahl}, bereit zum Koppeln`
+    if (b.drehzahl > 0) return `Drehzahl ${b.drehzahl}, zum Koppeln braucht es ${s.balance.syncDrehzahl}`
     const kammern = s.tiles.filter((t) => t.kind === 'kammer')
     if (kammern.every((t) => n(t, 'uran') === 0)) return 'Nichts. In der Kammer fehlt Uran.'
-    if (dampf(s.tiles.find((t) => t.kind === 'turbine')!) > 0) return b.drehzahl === s.balance.syncDrehzahl ? `Drehzahl ${b.drehzahl}, bereit fürs Netz` : `Drehzahl ${b.drehzahl}, das Netz will ${s.balance.syncDrehzahl}`
+    if (dampf(s.tiles.find((t) => t.kind === 'turbine')!) > 0) return b.drehzahl >= s.balance.syncDrehzahl ? `Drehzahl ${b.drehzahl}, bereit zum Koppeln` : `Drehzahl ${b.drehzahl}, zum Koppeln braucht es ${s.balance.syncDrehzahl}`
     if (s.tiles.some((t) => t.kind === 'turbine' && wasser(t) > 0)) return 'Auf der Turbine liegt Wasser. Der Würfel zeigt 1. Trag es in die Kammer.'
     if (s.tiles.some((t) => t.kind === 'turbine' && ((t.chips.abdampf ?? 0) + (t.chips.strahlabdampf ?? 0)) > 0)) return 'Auf der Turbine liegt Dampf, der noch mehr als 1 zeigt. Trag ihn zum Kondensator oder in den Fluss.'
     if (s.tiles.some((t) => (t.kind === 'kammer' || t.kind === 'tauscher' || t.kind === 'trommel') && dampf(t) > 0)) return 'Dampf liegt noch nicht auf der Turbine. Trag ihn selbst hin.'
@@ -239,7 +240,7 @@ function gleichText(s: GameState, b: NonNullable<Spiel['blick']>): string {
   if (b.nachher.stats.ueberspannung > s.stats.ueberspannung) teile.push('Überspannung')
   else if (b.nachher.stats.blackout > s.stats.blackout) teile.push('Blackout')
   else teile.push(`Spannung ${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`)
-  if (b.strom === 0 && b.drehzahl > 0 && b.nachher.tiles.some((t) => t.kind === 'generator' && t.chips.stecker)) teile.push(`Drehzahl ${b.drehzahl}`)
+  if (b.strom === 0 && b.drehzahl > 0 && !b.nachher.gekoppelt) teile.push(`Drehzahl ${b.drehzahl}`)
   return teile.join(', ')
 }
 

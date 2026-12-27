@@ -3,7 +3,7 @@ import {
   antreten, darfUebergeben, karteSpielbar, kartenZiele, mussUebergeben, neuePartie, rundeBeenden, spieleKarte, stilllegen, uebergeben, type Start,
 } from '../game/ablauf.ts'
 import { feld, n } from '../game/anlage.ts'
-import { griffe, kostet, pruefe, ziehe } from '../game/moves.ts'
+import { griffe, koppeln, kostet, pruefe, ziehe } from '../game/moves.ts'
 import { risiko } from '../game/risiko.ts'
 import { sicherePartie, trageRekordEin, type Einstellungen } from '../game/storage.ts'
 import type { Fam, GameState, Step } from '../game/types.ts'
@@ -221,6 +221,21 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     [s, hand, film, melde, setze],
   )
 
+  const schalteKopplung = useCallback(() => {
+    if (!s || film) return
+    const r = koppeln(s)
+    if (!r.ok) {
+      melde(r.grund, true, 'turbine-1')
+      TON.nein()
+      return
+    }
+    setVerlauf((v) => [...v, s])
+    setze(r.state)
+    setHand(null)
+    TON.legen()
+    melde(r.text ?? '', false, 'turbine-1')
+  }, [s, film, melde, setze])
+
   const beendeRunde = useCallback(() => {
     if (!s || film || s.phase !== 'spiel') return
     if (mussUebergeben(s)) {
@@ -362,7 +377,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   return {
     s, zeige, film, hand, karte, meldung, neu, zuletzt, ziele, blick, gefahr, rekord,
     kannZurueck: verlauf.length > 0 && !film, kannRundeZurueck: runden.length > 0,
-    beginne, lade, nimm, menge, legZurueck, lege, beendeRunde, uebergib, waehleKarte, spiele, zurueck, rundeZurueck, antritt, beendePartie, aendere,
+    beginne, lade, nimm, menge, legZurueck, lege, schalteKopplung, beendeRunde, uebergib, waehleKarte, spiele, zurueck, rundeZurueck, antritt, beendePartie, aendere,
     weiter, ueberspringen, melde,
   }
 }

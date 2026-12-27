@@ -1,7 +1,7 @@
 // Folgt nur Wassilis Hinweisen und prüft, ob die Einführung ans Netz und durch die ersten Runden bringt.
 import { neuePartie, rundeBeenden, uebergeben } from '../src/game/ablauf.ts'
 import { feld } from '../src/game/anlage.ts'
-import { griffe, pruefe, ziehe } from '../src/game/moves.ts'
+import { griffe, koppeln, pruefe, ziehe } from '../src/game/moves.ts'
 import type { Fam } from '../src/game/types.ts'
 import { istEingefuehrt, tipp } from '../src/ui/einfuehrung.ts'
 
@@ -17,13 +17,22 @@ const fertigRunden: number[] = []
 for (let i = 0; i < partien; i++) {
   let s = neuePartie({ seed: `lehre-${i}`, szenario: 'lehre', spieler: ['Neu'] })
   let schritte = 0
-  while (s.phase === 'spiel' && s.runde < 25 && schritte++ < 200) {
+  while (s.phase === 'spiel' && s.runde < 40 && schritte++ < 280) {
     const t = tipp(s)
     if (laut === String(i)) console.log(`R${s.runde} HG${s.handgriffe}`, t?.text ?? '(nichts)')
     if (istEingefuehrt(s) && !t?.von) {
       fertig++
       fertigRunden.push(s.runde)
       break
+    }
+    if (t?.schalter) {
+      const r = koppeln(s)
+      if (r.ok) {
+        s = r.state
+        continue
+      }
+      haengt++
+      console.log(`lehre-${i} R${s.runde}: „${t.text}“ geht nicht: ${r.grund}`)
     }
     if (t?.von && t.nach) {
       const von = feld(s, t.von)

@@ -96,7 +96,13 @@ export function eins(s: GameState, kind: TileKind): Tile {
 
 export const feld = (s: GameState, id: string): Tile | undefined => s.tiles.find((t) => t.id === id)
 
-export const amNetz = (s: GameState): boolean => n(eins(s, 'netz'), 'stecker') > 0
+export const amNetz = (s: GameState): boolean => s.gekoppelt
+
+/** Drehzahl, ab der die Kopplung zum ersten Mal erlaubt ist. */
+export function koppelSchwelle(s: GameState): number {
+  if (alle(s, 'automatik').some((a) => !kaputt(s, a))) return Math.min(6, s.balance.syncDrehzahl)
+  return s.balance.syncDrehzahl
+}
 
 export function bedarfJetzt(s: GameState, i = 0): number {
   const roh = s.bedarf[i] ?? 0

@@ -101,7 +101,7 @@ export const CARD_INFO: Record<CardId, CardInfo> = {
   },
   moskau: {
     name: 'Experte aus Moskau',
-    text: 'Der Stecker sitzt sofort im Netz, bei jeder Drehzahl und ohne Schaden. Er fasst nichts an, er schaut nur.',
+    text: 'Der Kopplungsregler geht sofort auf, bei jeder Drehzahl. Er fasst nichts an, er schaut nur.',
     amt: 'Akademie der Wissenschaften',
     stempel: 'ANGEGLICHEN',
     ziel: ['netz'],

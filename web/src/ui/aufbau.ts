@@ -43,7 +43,7 @@ function block(anzahl: number, klein: boolean): { x: number; y: number; r: numbe
 
 const FAM: Record<Chip, Fam | null> = {
   wasser: 'wasser', schmutz: 'wasser', strahl: 'wasser', dampf: 'dampf', strahldampf: 'dampf', abdampf: 'dampf', strahlabdampf: 'dampf', uran: 'uran', xenon: 'uran',
-  absorption: 'absorption', waerme: 'waerme', schwarz: 'schwarz', gruen: null, dreh: 'dreh', stecker: 'stecker',
+  absorption: 'absorption', waerme: 'waerme', schwarz: 'schwarz', gruen: null, dreh: 'dreh', stecker: 'stecker', strom: 'strom',
 }
 
 function fuelle(orte: { x: number; y: number; r: number }[], inhalt: Chip[], schwarz: number, ring: Platz['ring']): Platz[] {
@@ -118,16 +118,22 @@ function legePlaetze(s: GameState, t: Tile, klein: boolean): Platz[] {
     case 'filter':
     case 'endlager':
       return fuelle(block(p, klein), mal(t, 'schwarz'), 0, 'maschine')
-    case 'turbine':
-      return fuelle(reihe(p, 62, 132, 10.5), [...mal(t, 'wasser'), ...mal(t, 'strahl'), ...mal(t, 'schmutz'), ...mal(t, 'strahldampf'), ...mal(t, 'dampf'), ...mal(t, 'strahlabdampf'), ...mal(t, 'abdampf')], schwarz, 'dampf')
+    case 'turbine': {
+      const chips = fuelle(reihe(p, 62, 132, 10.5), [...mal(t, 'wasser'), ...mal(t, 'strahl'), ...mal(t, 'schmutz'), ...mal(t, 'strahldampf'), ...mal(t, 'dampf'), ...mal(t, 'strahlabdampf'), ...mal(t, 'abdampf')], schwarz, 'dampf')
+      if (s.gekoppelt && n(t, 'dreh') > 0) chips.push({ x: -72, y: 8, r: 13, chip: 'strom', fam: 'strom', ring: 'keiner' })
+      return chips
+    }
     case 'generator': {
       const oben = Math.ceil(p / 2)
       const orte = [...reihe(oben, 41, 170, 11), ...reihe(p - oben, 65, 116, 11)]
       const stecker: Platz[] = n(t, 'stecker') > 0 ? [{ x: 0, y: -4, r: 23, chip: 'stecker', fam: 'stecker', ring: 'keiner' }] : [{ x: 0, y: -4, r: 23, chip: null, fam: null, ring: 'keiner' }]
       return [...stecker, ...fuelle(orte, [], schwarz, 'maschine')]
     }
-    case 'netz':
-      return [{ x: -62, y: -4, r: 23, chip: n(t, 'stecker') > 0 ? 'stecker' : null, fam: n(t, 'stecker') > 0 ? 'stecker' : null, ring: 'keiner' }]
+    case 'netz': {
+      const chips = mal(t, 'strom').slice(0, 4)
+      if (chips.length === 0) return []
+      return fuelle(reihe(chips.length, 78, 120, 11), chips, 0, 'keiner')
+    }
     case 'fluss': {
       const marken = [...mal(t, 'schwarz'), ...mal(t, 'gruen')]
       const zeigen = marken.slice(0, 8)

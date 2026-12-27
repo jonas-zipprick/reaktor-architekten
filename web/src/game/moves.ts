@@ -1,4 +1,4 @@
-import { abdampf, add, alle, amNetz, cloneState, dampf, eins, feld, freiDampf, freiWasser, heil, kaputt, n, plaetze, uranAuf, wasser } from './anlage.ts'
+import { abdampf, add, alle, amNetz, cloneState, dampf, eins, feld, freiDampf, freiWasser, heil, kaputt, koppelSchwelle, n, plaetze, uranAuf, wasser } from './anlage.ts'
 import type { Chip, Fam, GameState, Move, Result, Tile } from './types.ts'
 import { gleicheWuerfe, legeDampfChip, legeUranChip, legeWasserChip, nimmDampfChip, nimmUranChip, nimmWasserChip } from './wasser.ts'
 import { nextInt } from './rng.ts'
@@ -89,6 +89,7 @@ export function griffe(s: GameState, t: Tile): Griff[] {
       push('wasser', wasser(t))
       push('dampf', dampf(t))
       push('dreh', n(t, 'dreh'))
+      if (s.gekoppelt) push('strom', n(t, 'dreh'))
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
     case 'generator':
@@ -96,7 +97,7 @@ export function griffe(s: GameState, t: Tile): Griff[] {
       push('schwarz', n(t, 'schwarz'), werkstattKraft(s))
       break
     case 'netz':
-      push('stecker', n(t, 'stecker'))
+      push('strom', n(t, 'strom'))
       break
     case 'filter':
     case 'endlager':
@@ -318,6 +319,19 @@ export function pruefe(s: GameState, fam: Fam, fromId: string, toId: string): Pr
       if (to.kind === 'generator') return { max: 1, grund: '', hinweis: 'Vom Netz. Dampf dreht dann wieder die Turbine hoch.' }
       return nein('Der Stecker passt nur ins Netz oder in den Generator.')
     }
+    case 'strom': {
+      if (from.kind === 'turbine' && to.kind === 'netz') {
+        if (!s.gekoppelt) return nein('Erst koppeln, wenn die Drehzahl einmal 8 erreicht hat.')
+        if (kaputt(s, from)) return nein('Die Turbine ist kaputt.')
+        const dreh = n(from, 'dreh')
+        return dreh > 0 ? { max: dreh, grund: '', hinweis: 'Jeder Elektrizitätschip senkt die Drehzahl um 1.' } : nein('Die Turbine steht. Ohne Drehzahl gibt es keinen Strom.')
+      }
+      if (from.kind === 'netz' && to.kind === 'turbine') {
+        const frei = s.balance.maxDrehzahl - n(to, 'dreh')
+        return frei > 0 ? { max: frei, grund: '', hinweis: 'Der Chip geht zurück, die Drehzahl steigt wieder um 1.' } : nein('Die Turbine ist schon am Anschlag.')
+      }
+      return nein('Elektrizitätschips gehören von der Turbine zum Netz.')
+    }
   }
 }
 
@@ -472,14 +486,45 @@ export function fuehreAus(s: GameState, m: Move): string {
       if (to.kind === 'netz') return synchronisiere(s, syncSchaden(s))
       trenne(s)
       return 'Vom Netz getrennt.'
+    case 'strom':
+      if (from.kind === 'turbine') {
+        add(from, 'dreh', -m.n)
+        add(to, 'strom', m.n)
+        return `${m.n} Elektrizität: ${from.name} → ${to.name}. Drehzahl ${n(from, 'dreh')}.`
+      }
+      add(from, 'strom', -m.n)
+      add(to, 'dreh', m.n)
+      return `${m.n} Elektrizität zurück auf die Turbine. Drehzahl ${n(to, 'dreh')}.`
   }
 }
 
+/** Schaltet den Kopplungsregler. Kostet keinen Handgriff. */
+export function koppeln(s: GameState): Result & { text?: string } {
+  if (s.phase !== 'spiel') return { ok: false, grund: 'Hier wird gerade nicht gearbeitet.' }
+  const turbine = eins(s, 'turbine')
+  if (kaputt(s, turbine)) return { ok: false, grund: 'Die Turbine ist kaputt.' }
+  const schwelle = koppelSchwelle(s)
+  if (!s.gekoppelt && !s.achtErreicht && n(turbine, 'dreh') < schwelle) {
+    return { ok: false, grund: `Die Kopplung geht erst, wenn die Drehzahl einmal ${schwelle} erreicht hat.` }
+  }
+  const next = cloneState(s)
+  if (n(eins(next, 'turbine'), 'dreh') >= schwelle) next.achtErreicht = true
+  next.gekoppelt = !next.gekoppelt
+  next.angefasst = true
+  let text = next.gekoppelt ? 'Gekoppelt. Jetzt kannst du Elektrizitätschips zum Netz tragen.' : 'Entkoppelt. Die Turbine dreht wieder frei.'
+  if (next.gekoppelt && !next.warAmNetz) {
+    next.warAmNetz = true
+    next.schichtkasse += next.balance.anfahrPraemie
+    next.stats.anfahrRunde = next.runde
+    next.stats.synchronisationen += 1
+    text += ` ${next.balance.anfahrPraemie} Rubel Anfahrprämie.`
+  }
+  next.log.push({ runde: next.runde, text, ton: 'info' })
+  return { ok: true, state: next, text }
+}
+
 export function trenne(s: GameState): void {
-  const netz = eins(s, 'netz')
-  if (n(netz, 'stecker') === 0) return
-  netz.chips.stecker = 0
-  eins(s, 'generator').chips.stecker = 1
+  s.gekoppelt = false
 }
 
 export function synchronisiere(s: GameState, schaden: number): string {

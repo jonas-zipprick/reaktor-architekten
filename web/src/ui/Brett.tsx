@@ -22,12 +22,12 @@ interface Props {
 }
 
 const VERTRETER: Record<Fam, Chip> = {
-  wasser: 'wasser', dampf: 'dampf', uran: 'uran', absorption: 'absorption', waerme: 'waerme', schwarz: 'schwarz', dreh: 'dreh', stecker: 'stecker',
+  wasser: 'wasser', dampf: 'dampf', uran: 'uran', absorption: 'absorption', waerme: 'waerme', schwarz: 'schwarz', dreh: 'dreh', stecker: 'stecker', strom: 'strom',
 }
 
 /** Welche Chips man konkret in der Hand hält, damit strahlendes Wasser auch in der Hand strahlt. */
 export function handChips(t: Tile, fam: Fam, k: number): Chip[] {
-  if (t.kind === 'fluss') return Array.from({ length: k }, () => VERTRETER[fam])
+  if (t.kind === 'fluss' || fam === 'strom') return Array.from({ length: k }, () => VERTRETER[fam])
   const sorten: Chip[] =
     fam === 'wasser' ? ['strahl', 'wasser', 'schmutz'] : fam === 'dampf' ? ['strahlabdampf', 'abdampf', 'strahldampf', 'dampf'] : fam === 'uran' ? ['uran', 'xenon'] : [VERTRETER[fam]]
   const out: Chip[] = []
@@ -60,7 +60,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
   /** Chip unter der Maus, solange noch nichts aufgenommen ist. */
   const [schwebt, setSchwebt] = useState<{ id: string; fam: Fam } | null>(null)
   const geist = useRef<HTMLDivElement>(null)
-  const druck = useRef<{ x: number; y: number; id: string | null; fam: Fam | null; zieht: boolean; typ: string; lang?: ReturnType<typeof setTimeout>; info: boolean } | null>(null)
+  const druck = useRef<{ x: number; y: number; id: string | null; fam: Fam | null; zieht: boolean; typ: string; lang?: ReturnType<typeof setTimeout>; info: boolean; schalter: boolean } | null>(null)
   const letztesNein = useRef<{ id: string; wann: number } | null>(null)
 
   const ort = useCallback((id: string) => lage.punkte[zeige.tiles.findIndex((t) => t.id === id)], [lage, zeige.tiles])
@@ -134,9 +134,10 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
       return
     }
     const info = tr.y > 72 && Math.abs(tr.x) < 24
-    const fam = famBei(tr.t, tr.x, tr.y)
-    druck.current = { x: e.clientX, y: e.clientY, id: tr.t.id, fam, zieht: false, typ: e.pointerType, info }
-    if (!hand && karte === null) {
+    const schalter = tr.t.kind === 'turbine' && tr.y > -34 && tr.y < -8 && Math.abs(tr.x) < 36
+    const fam = schalter ? null : famBei(tr.t, tr.x, tr.y)
+    druck.current = { x: e.clientX, y: e.clientY, id: tr.t.id, fam, zieht: false, typ: e.pointerType, info, schalter }
+    if (!hand && karte === null && !schalter) {
       druck.current.lang = setTimeout(() => {
         if (druck.current && !druck.current.zieht) {
           druck.current = null
@@ -158,7 +159,7 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
     } else if (schwebt) setSchwebt(null)
     bewegeGeist(e.clientX, e.clientY)
     const d = druck.current
-    if (!d || d.zieht || !d.id || !d.fam) return
+    if (!d || d.zieht || !d.id || d.schalter || !d.fam) return
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > (d.typ === 'mouse' ? 7 : 12)) {
       clearTimeout(d.lang)
       if (karte !== null) return
@@ -186,6 +187,10 @@ export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
     if (!t || !tr || tr.t.id !== d.id) return
     if (d.info && !hand && karte === null) {
       onInfo(t.id)
+      return
+    }
+    if (!hand && karte === null && d.schalter) {
+      spiel.schalteKopplung()
       return
     }
     tippe(t, d.fam)
@@ -316,6 +321,7 @@ const FARBE: Record<Fam, string> = {
   schwarz: '#d9cbb0',
   dreh: '#e4e6df',
   stecker: '#f0b429',
+  strom: '#e0b04a',
 }
 
 const HOLZ = '#3a2416'
@@ -339,7 +345,7 @@ export function famZwischen(s: GameState, von: string, nach: string): Fam | null
   return null
 }
 
-const FAM_FOLGE: Fam[] = ['wasser', 'dampf', 'uran', 'absorption', 'waerme', 'schwarz', 'dreh', 'stecker']
+const FAM_FOLGE: Fam[] = ['wasser', 'dampf', 'uran', 'absorption', 'waerme', 'schwarz', 'dreh', 'stecker', 'strom']
 
 /** Jeder erlaubte Chipweg bleibt sichtbar, auch wenn Start und Ziel nicht benachbart sind. */
 function Grundnetz({ s, lage }: { s: GameState; lage: Lage }) {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { antreten, darfUebergeben, mussUebergeben, neuePartie, rundeBeenden, uebergeben } from './ablauf.ts'
-import { add, alle, amNetz, eins, feld, n, wasser } from './anlage.ts'
+import { abdampf, add, alle, amNetz, eins, feld, n, wasser } from './anlage.ts'
 import { DEFAULT_BALANCE, DEFAULT_MECHANICS, mergeBalance, mergeMechanics } from './config.ts'
-import { griffe, legalMoves, pruefe, ziehe } from './moves.ts'
+import { griffe, koppeln, legalMoves, pruefe, ziehe } from './moves.ts'
 import { risiko } from './risiko.ts'
 import { anlageLaeuft } from './round.ts'
 import type { Fam, GameState, TileKind } from './types.ts'
@@ -66,33 +66,37 @@ describe('Grundkreislauf', () => {
     expect(n(auf(s, 'turbine-1'), 'strahl')).toBe(0)
   })
 
-  it('dreht mit gesammeltem Dampf genau auf die Netzdrehzahl', () => {
+  it('koppelt erst nach Drehzahl 8 und senkt sie je Elektrizitätschip um 1', () => {
     let s = werk(['kondensator', 'trommel'])
-    auf(s, 'trommel-1').chips = { dampf: 4 }
+    auf(s, 'trommel-1').chips = { dampf: 6 }
+    auf(s, 'trommel-1').dampfWurf = [2, 2, 2, 2, 2, 2]
     s = zug(s, 'dampf', 'trommel-1', 'turbine-1', 3)
-    s = zug(s, 'dampf', 'trommel-1', 'turbine-1', 1)
+    s = zug(s, 'dampf', 'trommel-1', 'turbine-1', 3)
     s = rundeBeenden(s).state
-    expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(s.balance.syncDrehzahl)
-    const sauber = zug(s, 'stecker', 'generator-1', 'netz-1', 1)
-    expect(amNetz(sauber)).toBe(true)
-    expect(n(auf(sauber, 'generator-1'), 'schwarz')).toBe(0)
+    expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(6)
+    expect(koppeln(s).ok).toBe(false)
+    auf(s, 'trommel-1').chips = { dampf: 2 }
+    auf(s, 'trommel-1').dampfWurf = [2, 2]
+    s = zug(s, 'wasser', 'turbine-1', 'kondensator-1', Math.min(3, n(auf(s, 'turbine-1'), 'wasser') + n(auf(s, 'turbine-1'), 'strahl')))
+    s = zug(s, 'dampf', 'trommel-1', 'turbine-1', 2)
+    s = rundeBeenden(s).state
+    expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(8)
+    expect(s.achtErreicht).toBe(true)
+    const gekoppelt = koppeln(s)
+    expect(gekoppelt.ok).toBe(true)
+    if (!gekoppelt.ok) throw new Error(gekoppelt.grund)
+    s = gekoppelt.state
+    expect(amNetz(s)).toBe(true)
+    s = zug(s, 'strom', 'turbine-1', 'netz-1', 2)
+    expect(n(auf(s, 'turbine-1'), 'dreh')).toBe(6)
+    expect(n(auf(s, 'netz-1'), 'strom')).toBe(2)
   })
 
-  it('beschädigt den Generator je Stufe Abweichung', () => {
+  it('gibt vor der ersten Kopplung keine Elektrizitätschips', () => {
     const s = werk(['stab'])
-    add(auf(s, 'turbine-1'), 'dreh', 5)
-    const t = zug(s, 'stecker', 'generator-1', 'netz-1', 1)
-    expect(n(auf(t, 'generator-1'), 'schwarz')).toBe(1)
-    expect(amNetz(t)).toBe(true)
-  })
-
-  it('hängt nicht am Netz, wenn der Generator dabei zerstört wird', () => {
-    const s = werk(['stab'])
-    auf(s, 'generator-1').chips = { stecker: 1, schwarz: 5 }
-    const t = zug(s, 'stecker', 'generator-1', 'netz-1', 1)
-    expect(amNetz(t)).toBe(false)
-    expect(n(auf(t, 'turbine-1'), 'dreh')).toBe(0)
-    expect(t.schichtkasse).toBe(0)
+    add(auf(s, 'turbine-1'), 'dreh', 8)
+    expect(pruefe(s, 'strom', 'turbine-1', 'netz-1').max).toBe(0)
+    expect(koppeln(s).ok).toBe(true)
   })
 })
 
@@ -316,13 +320,13 @@ describe('Dampf', () => {
     expect(pruefe(s, 'dampf', 'trommel-1', 'turbine-1').max).toBe(6)
   })
 
-  it('beschädigt die Turbine über Drehzahl 10', () => {
+  it('dreht die Turbine bis 8 und hält sie dort ohne Schaden', () => {
     const s = werk(['kondensator'])
     add(auf(s, 'turbine-1'), 'dreh', 4)
     auf(s, 'turbine-1').chips = { dampf: 4, dreh: 4 }
     const t = anlageLaeuft(s).state
     expect(n(auf(t, 'turbine-1'), 'dreh')).toBe(8)
-    expect(n(auf(t, 'turbine-1'), 'schwarz')).toBe(2)
+    expect(n(auf(t, 'turbine-1'), 'schwarz')).toBe(0)
   })
 
   it('kocht auch weiter, wenn die Trommel kaputt ist', () => {
@@ -474,7 +478,7 @@ describe('Zufallsanlagen', () => {
     let ohne = 0
     for (let i = 0; i < 200; i++) {
       const s = neuePartie({ szenario: 'zufall', spieler: ['A'], seed: `y${i}` })
-      expect(s.tiles).toHaveLength(16)
+      expect(s.tiles).toHaveLength(15)
       if (alle(s, 'stab').length === 0) ohne++
     }
     expect(ohne).toBeGreaterThan(20)
@@ -483,9 +487,10 @@ describe('Zufallsanlagen', () => {
   it('lassen sich alle mit derselben schlichten Handregel anfahren', () => {
     for (let i = 0; i < 400; i++) {
       let s = neuePartie({ szenario: 'zufall', spieler: ['A'], seed: `z${i}`, mechanics: ohneRost })
-      for (let r = 0; r < 16 && !amNetz(s); r++) {
-        if (n(eins(s, 'turbine'), 'dreh') === 4) {
-          s = zug(s, 'stecker', 'generator-1', 'netz-1', 1)
+      for (let r = 0; r < 28 && !amNetz(s); r++) {
+        if (s.achtErreicht || n(eins(s, 'turbine'), 'dreh') >= 8) {
+          const k = koppeln(s)
+          if (k.ok) s = k.state
           break
         }
         const nass = wasser(auf(s, 'turbine-1'))
@@ -493,8 +498,14 @@ describe('Zufallsanlagen', () => {
           const ziel = pruefe(s, 'wasser', 'turbine-1', 'kammer-1').max > 0 ? 'kammer-1' : (s.tiles.find((t) => t.kind === 'kondensator' && pruefe(s, 'wasser', 'turbine-1', t.id).max > 0)?.id ?? 'fluss-1')
           s = zug(s, 'wasser', 'turbine-1', ziel, Math.min(3, nass, pruefe(s, 'wasser', 'turbine-1', ziel).max))
         }
+        while (abdampf(auf(s, 'turbine-1')) > 0 && s.handgriffe > 0) {
+          const ziel = s.tiles.find((t) => t.kind === 'kondensator' && pruefe(s, 'dampf', 'turbine-1', t.id).max > 0)?.id ?? 'fluss-1'
+          const k = Math.min(3, abdampf(auf(s, 'turbine-1')), pruefe(s, 'dampf', 'turbine-1', ziel).max)
+          if (k <= 0) break
+          s = zug(s, 'dampf', 'turbine-1', ziel, k)
+        }
         const dampfDa = (auf(s, 'kammer-1').chips.dampf ?? 0) + (auf(s, 'kammer-1').chips.strahldampf ?? 0)
-        const fehlt = Math.max(0, 4 - n(auf(s, 'turbine-1'), 'dreh'))
+        const fehlt = Math.max(0, 8 - n(auf(s, 'turbine-1'), 'dreh'))
         const platzTurbine = pruefe(s, 'dampf', 'kammer-1', 'turbine-1').max
         if (dampfDa > 0 && fehlt > 0 && platzTurbine > 0 && s.handgriffe > 0) s = zug(s, 'dampf', 'kammer-1', 'turbine-1', Math.min(3, dampfDa, fehlt, platzTurbine))
         const augen = (auf(s, 'kammer-1').uranWurf ?? []).reduce((a, w) => a + w, 0)
@@ -505,7 +516,8 @@ describe('Zufallsanlagen', () => {
         }
         const absJetzt = s.tiles.filter((t) => t.kind === 'kammer').reduce((a, k) => a + n(k, 'absorption'), 0)
         const steuerbar = s.tiles.some((t) => t.kind === 'stab')
-        if (!steuerbar && augen > 0 && s.kritikalitaet + augen > 6 && s.handgriffe > 0 && pruefe(s, 'uran', 'kammer-1', 'lager-1').max > 0) {
+        const plaetzeKammer = 6 - (auf(s, 'kammer-1').chips.schwarz ?? 0)
+        if (!steuerbar && augen > 0 && s.kritikalitaet + augen > plaetzeKammer && s.handgriffe > 0 && pruefe(s, 'uran', 'kammer-1', 'lager-1').max > 0) {
           s = zug(s, 'uran', 'kammer-1', 'lager-1', 1)
         }
         if (n(auf(s, 'kammer-1'), 'uran') === 0 && s.kritikalitaet <= 3 && s.handgriffe > 0 && pruefe(s, 'uran', 'lager-1', 'kammer-1').max > 0) {
@@ -609,8 +621,7 @@ describe('Robustheit', () => {
       ['lager-1', 'stab-1'],
       ['stab-1', 'kammer-1'],
       ['kammer-1', 'turbine-1'],
-      ['turbine-1', 'generator-1'],
-      ['generator-1', 'netz-1'],
+      ['turbine-1', 'netz-1'],
       ['turbine-1', 'kondensator-1'],
       ['kammer-1', 'fluss-1'],
       ['kammer-1', 'kondensator-1'],
@@ -675,7 +686,7 @@ describe('Robustheit', () => {
 
   it('baut die Lehranlage ohne Trommel und Becken', () => {
     const s = neuePartie({ szenario: 'lehre', spieler: ['Neu'], seed: 'schlank' })
-    expect(s.tiles).toHaveLength(8)
+    expect(s.tiles).toHaveLength(7)
     expect(s.tiles.some((t) => t.kind === 'trommel' || t.kind === 'becken')).toBe(false)
     expect(n(auf(s, 'lager-1'), 'uran')).toBe(3)
     expect(n(auf(s, 'stab-1'), 'absorption')).toBe(2)
@@ -690,7 +701,11 @@ describe('Robustheit', () => {
       for (let k = 0; k < 60 && !amNetz(s); k++) {
         const t = tipp(s)
         expect(t, `Runde ${s.runde}`).not.toBeNull()
-        if (t?.von && t.nach) {
+        if (t?.schalter) {
+          const k = koppeln(s)
+          expect(k.ok, `Runde ${s.runde}: ${t.text}`).toBe(true)
+          if (k.ok) s = k.state
+        } else if (t?.von && t.nach) {
           const [von, nach] = [t.von, t.nach]
           const m = legalMoves(s)
             .filter((x) => x.from === von && x.to === nach && x.n <= (t.n ?? 3))
@@ -761,7 +776,7 @@ describe('Tippen', () => {
       ['tauscher-1', { wasser: 1, dampf: 1, waerme: 1, schwarz: 1 }],
       ['trommel-1', { dampf: 1, schwarz: 1 }],
       ['turbine-1', { dampf: 1, dreh: 2, schwarz: 1 }],
-      ['generator-1', { stecker: 1, schwarz: 1 }],
+      ['netz-1', { strom: 1 }],
       ['kuehlturm-1', { waerme: 1, schwarz: 1 }],
       ['bremse-1', { dreh: 1, schwarz: 1 }],
       ['fluss-1', { schwarz: 2 }],

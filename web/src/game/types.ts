@@ -39,9 +39,10 @@ export type Chip =
   | 'gruen'
   | 'dreh'
   | 'stecker'
+  | 'strom'
 
 /** Was man mit einer Hand aufnimmt. Wasserarten zählen zusammen, Dampfarten auch. */
-export type Fam = 'wasser' | 'dampf' | 'uran' | 'absorption' | 'waerme' | 'schwarz' | 'dreh' | 'stecker'
+export type Fam = 'wasser' | 'dampf' | 'uran' | 'absorption' | 'waerme' | 'schwarz' | 'dreh' | 'stecker' | 'strom'
 
 export type Chips = Partial<Record<Chip, number>>
 
@@ -216,6 +217,10 @@ export interface GameState {
   schichtkasse: number
   spannung: number
   warAmNetz: boolean
+  /** Die Turbine hat die Koppeldrehzahl schon einmal erreicht. */
+  achtErreicht: boolean
+  /** Der Schieberegler auf der Turbine ist an. Erst dann gibt es Elektrizitätschips. */
+  gekoppelt: boolean
   bedarf: number[]
   bedarfStapel: number[]
   bedarfStufe: number

@@ -1,5 +1,5 @@
 import {
-  abdampf, add, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, frisch, heil, kaputt, n, naechsteKritikalitaet, plaetze, uranAuf, uranAugenInKammern, uranInKammern, wasser,
+  abdampf, add, alle, amNetz, bedarfJetzt, cloneState, dampf, eins, frisch, heil, kaputt, koppelSchwelle, n, naechsteKritikalitaet, plaetze, uranAuf, uranAugenInKammern, uranInKammern, wasser,
 } from './anlage.ts'
 import { giesse, trenne } from './moves.ts'
 import { nextInt, shuffled } from './rng.ts'
@@ -112,7 +112,6 @@ function dampfPhase(l: Lauf): void {
   const s = l.s
   const trommel = alle(s, 'trommel')[0]
   const turbine = eins(s, 'turbine')
-  const generator = eins(s, 'generator')
   const netz = eins(s, 'netz')
   const d = frisch(turbine)
   const steht = kaputt(s, turbine)
@@ -124,27 +123,20 @@ function dampfPhase(l: Lauf): void {
     turbine.chips.dreh = 0
     if (amNetz(s)) {
       trenne(s)
-      sag(l, 'Ohne Turbine kein Netz.', 'schlimm')
+      sag(l, 'Ohne Turbine keine Kopplung.', 'schlimm')
     }
   } else if (d > 0) {
     frischZuAbdampf(turbine)
     const zuviel = dampf(turbine) - heil(s, turbine)
-    if (amNetz(s)) {
-      l.strom = Math.min(d, heil(s, generator))
-      fliesse(l, turbine.id, netz.id, 'strom', l.strom)
-      sag(l, `${d} Dampf, ${l.strom} Strom. Der Würfel zeigt 1 weniger und ist wieder Wasser.`, 'gut')
-      if (l.strom < d) sag(l, `Der Generator schafft nur ${l.strom}. ${d - l.strom} Dampf umsonst.`, 'warn')
-    } else {
-      const neu = n(turbine, 'dreh') + d
-      turbine.chips.dreh = Math.min(s.balance.maxDrehzahl, neu)
-      sag(l, `Turbine dreht hoch auf ${turbine.chips.dreh}. Der Würfel zeigt 1 weniger und ist wieder Wasser.`)
-      const drueber = turbine.chips.dreh - s.balance.sicherBisDrehzahl
-      if (s.mechanics.ueberdrehzahl && drueber > 0) {
-        const k = schaden(l, turbine, drueber)
-        s.stats.ueberdrehzahl += 1
-        sag(l, `Überdrehzahl: ${plural(k, 'schwarzer Chip', 'schwarze Chips')} auf der Turbine.`, 'schlimm')
-        merke(l, `Die Turbine dreht auf ${turbine.chips.dreh}.`)
-      }
+    turbine.chips.dreh = Math.min(s.balance.maxDrehzahl, n(turbine, 'dreh') + d)
+    if (n(turbine, 'dreh') >= koppelSchwelle(s)) s.achtErreicht = true
+    sag(l, `Turbine dreht hoch auf ${turbine.chips.dreh}. Der Würfel zeigt 1 weniger und ist wieder Wasser.`)
+    const drueber = turbine.chips.dreh - s.balance.sicherBisDrehzahl
+    if (s.mechanics.ueberdrehzahl && drueber > 0) {
+      const k = schaden(l, turbine, drueber)
+      s.stats.ueberdrehzahl += 1
+      sag(l, `Überdrehzahl: ${plural(k, 'schwarzer Chip', 'schwarze Chips')} auf der Turbine.`, 'schlimm')
+      merke(l, `Die Turbine dreht auf ${turbine.chips.dreh}.`)
     }
     if (zuviel > 0) {
       const k = schaden(l, turbine, zuviel)
@@ -158,7 +150,12 @@ function dampfPhase(l: Lauf): void {
     add(turbine, 'dreh', -s.balance.auslauf)
     sag(l, `Kein frischer Dampf. Die Turbine läuft aus auf ${n(turbine, 'dreh')}.`)
   } else if (amNetz(s)) {
-    sag(l, 'Kein frischer Dampf, kein Strom.', 'warn')
+    sag(l, 'Kein frischer Dampf. Die Drehzahl bleibt, bis du Elektrizitätschips nimmst.')
+  }
+  l.strom = n(netz, 'strom')
+  if (l.strom > 0) {
+    fliesse(l, turbine.id, netz.id, 'strom', l.strom)
+    sag(l, `${l.strom} Elektrizitätschip${l.strom === 1 ? '' : 's'} ${l.strom === 1 ? 'liegt' : 'liegen'} im Netz.`)
   }
   schritt(l, 'Dampf')
 }
@@ -270,10 +267,10 @@ function netzPhase(l: Lauf): void {
     if (s.spannung > g) {
       s.spannung = 0
       s.stats.ueberspannung += 1
-      const k = schaden(l, eins(s, 'generator'), s.balance.ueberspannungSchaden)
+      const k = schaden(l, eins(s, 'turbine'), s.balance.ueberspannungSchaden)
       trenne(s)
       l.treffer.add(eins(s, 'netz').id)
-      sag(l, `Überspannung. Das Netz wirft euch raus, ${plural(k, 'schwarzer Chip', 'schwarze Chips')} auf dem Generator.`, 'schlimm')
+      sag(l, `Überspannung. Das Netz wirft euch raus, ${plural(k, 'schwarzer Chip', 'schwarze Chips')} auf der Turbine.`, 'schlimm')
       merke(l, `Überspannung, das Werk fliegt aus dem Netz.`)
     } else if (s.spannung < -g) {
       s.spannung = 0
@@ -335,6 +332,7 @@ export function anlageLaeuft(start: GameState, art: 'echt' | 'vorschau' | 'leise
   dampfPhase(l)
   const geschmolzen = kern(l, l.abbrand)
   if (!geschmolzen) netzPhase(l)
+  eins(s, 'netz').chips.strom = 0
   s.verschleissFrei = false
   s.exportRunde = false
   s.doppelt = false

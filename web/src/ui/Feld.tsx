@@ -64,6 +64,18 @@ function Balken({ wert, plaetze }: { wert: number; plaetze: number }) {
   )
 }
 
+function Kopplung({ an, bereit }: { an: boolean; bereit: boolean }) {
+  return (
+    <g transform="translate(0 -22)" opacity={bereit || an ? 1 : 0.45}>
+      <rect x="-32" y="-9" width="64" height="18" rx="9" fill={an ? '#7ba23f' : '#fbf4e2'} stroke="#2b2420" strokeWidth="1.6" />
+      <circle cx={an ? 18 : -18} cy="0" r="7" fill="#f0b429" stroke="#2b2420" strokeWidth="1.4" />
+      <text y="22" className="f-klein" fontSize="10" textAnchor="middle">
+        {an ? 'gekoppelt' : 'Kopplung'}
+      </text>
+    </g>
+  )
+}
+
 function Drehzahl({ wert, max, soll, sicher }: { wert: number; max: number; soll: number; sicher: number }) {
   const winkel = (v: number) => Math.PI - (v / max) * Math.PI
   const pkt = (v: number, r: number) => `${(Math.cos(winkel(v)) * r).toFixed(1)} ${(-Math.sin(winkel(v)) * r).toFixed(1)}`
@@ -99,8 +111,6 @@ function Netz({ s }: { s: GameState }) {
   const v = Math.max(-g, Math.min(g, s.spannung))
   return (
     <g>
-      <circle cx="-62" cy="-4" r="25" fill="none" stroke="#2b2420" strokeWidth="1.6" strokeDasharray="4 4" />
-      <path d="M-68-10v12M-56-10v12" stroke="#2b2420" strokeWidth="5" strokeLinecap="round" opacity={n(s.tiles.find((t) => t.kind === 'netz') as Tile, 'stecker') ? 0 : 0.75} />
       <g transform="translate(2 -6)">
         <rect x="-25" y="-24" width="50" height="52" rx="5" fill="#fbf4e2" stroke="#2b2420" strokeWidth="2" />
         <text y="-10" className="f-klein" fontSize="12" textAnchor="middle">
@@ -165,7 +175,8 @@ export const Feld = memo(function Feld({ s, t, klein, rolle, gehoben }: FeldProp
         {t.name}
       </text>
       <path d={HEX} fill="none" stroke="#2b2420" strokeOpacity=".45" strokeWidth="1.6" transform="scale(.955)" />
-      {t.kind === 'turbine' && <Drehzahl wert={gehoben?.fam === 'dreh' ? n(t, 'dreh') - gehoben.n : n(t, 'dreh')} max={s.balance.maxDrehzahl} soll={s.balance.syncDrehzahl} sicher={s.balance.sicherBisDrehzahl + 0.5} />}
+      {t.kind === 'turbine' && <Drehzahl wert={gehoben?.fam === 'dreh' || gehoben?.fam === 'strom' ? n(t, 'dreh') - gehoben.n : n(t, 'dreh')} max={s.balance.maxDrehzahl} soll={s.balance.syncDrehzahl} sicher={s.balance.sicherBisDrehzahl + 0.5} />}
+      {t.kind === 'turbine' && <Kopplung an={s.gekoppelt} bereit={s.achtErreicht || n(t, 'dreh') >= s.balance.syncDrehzahl} />}
       {t.kind === 'netz' && <Netz s={s} />}
       {t.kind === 'fluss' && (
         <text x={-52} y="66" className="f-klein" fontSize="15" textAnchor="middle">

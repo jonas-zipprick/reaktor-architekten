@@ -12,6 +12,8 @@ export interface Tipp {
   /** So viele Chips meint der Satz. Beim Aufnehmen liegen gleich so viele in der Hand. */
   n?: number
   knopf?: 'runde' | 'uebergabe'
+  /** Die Einführung will den Kopplungsregler auf der Turbine. */
+  schalter?: boolean
 }
 
 /** Was der Spieler schon einmal getan hat. Folgt aus der Partie und übersteht damit Neuladen und Rückgängig. */
@@ -122,6 +124,14 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
   }
 
   const augen = (kammer.uranWurf ?? []).reduce((a, w) => a + w, 0)
+  if (stab && n(kammer, 'absorption') > 0 && s.handgriffe > 0 && !v.geschmolzen && pruefe(s, 'absorption', kammer.id, stab.id).max > 0) {
+    const rest = n(kammer, 'absorption') - 1
+    const danach = uran === 0 ? 0 : Math.max(0, s.kritikalitaet + Math.max(augen, 1) - rest)
+    const traegt = wasser(kammer) + Math.max(0, heil(s, kammer) - 1)
+    if (danach <= traegt && danach <= heil(s, kammer)) {
+      return { text: 'Die Gefahr ist vorbei. Trag die Absorption zurück auf den Kontrollstab, sonst bleibt der Balken unten und es entsteht kein Dampf.', von: kammer.id, nach: stab.id, n: 1 }
+    }
+  }
   const hitze = naechsteHitze(s, kammer)
   const platz = heil(s, kammer)
   const mussWasser = Math.max(0, hitze - Math.max(0, platz - 1))
@@ -144,14 +154,15 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
     return { text: 'Die nächste Hitze passt nicht mehr auf die freien Plätze. Leg Absorption auf den Reaktor.', von: stab.id, nach: kammer.id, n: 1 }
   }
 
-  const jetztStecken = !amNetz(s) && dreh >= s.balance.syncDrehzahl && s.handgriffe > 0
-  if (jetztStecken) {
-    const zuviel = dreh - s.balance.syncDrehzahl
-    if (zuviel === 0) return { text: `Drehzahl ${s.balance.syncDrehzahl}, genau richtig. Trag den Netzstecker vom Generator ins Netz.`, von: 'generator-1', nach: 'netz-1' }
-    return {
-      text: `Drehzahl ${dreh}, zu schnell. Einstecken kostet den Generator ${zuviel} schwarze${zuviel === 1 ? 'n Chip' : ' Chips'}. Ohne frischen Dampf läuft die Turbine wieder aus.`,
-      von: 'generator-1',
-      nach: 'netz-1',
+  if (!amNetz(s) && (s.achtErreicht || dreh >= s.balance.syncDrehzahl)) {
+    return { text: `Drehzahl ${dreh}. Schieb den Kopplungsregler auf der Turbine nach rechts.`, schalter: true }
+  }
+  if (amNetz(s) && s.handgriffe > 0 && n(feld(s, 'netz-1') ?? turbine, 'strom') < (s.bedarf[0] ?? 1) && dreh > 0) {
+    const netz = feld(s, 'netz-1')
+    const fehlt = Math.max(0, (s.bedarf[0] ?? 1) - n(netz ?? turbine, 'strom'))
+    if (fehlt > 0 && dreh > 0 && pruefe(s, 'strom', turbine.id, 'netz-1').max > 0) {
+      const nimm = Math.min(3, fehlt, dreh, pruefe(s, 'strom', turbine.id, 'netz-1').max)
+      return { text: `Gekoppelt. Nimm ${nimm} Elektrizitätschip${nimm === 1 ? '' : 's'} von der Turbine und trag ${nimm === 1 ? 'ihn' : 'sie'} zum Netz. Jeder Chip senkt die Drehzahl um 1.`, von: turbine.id, nach: 'netz-1', n: nimm }
     }
   }
 
@@ -178,7 +189,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
     if (uran === 0 && wasser(kammer) > 0 && s.kritikalitaet + 3 - n(kammer, 'absorption') <= heil(s, kammer) && n(lager, 'uran') > 0 && s.handgriffe > 0 && pruefe(s, 'uran', lager.id, kammer.id).max > 0) {
       return { text: 'In der Kammer liegt kein Uran. Trag 1 aus dem Zwischenlager hinein.', von: lager.id, nach: kammer.id, n: 1 }
     }
-    if (frisch(turbine) > 0) return { text: `Dampf liegt auf der Turbine. Am Rundenende dreht er sie hoch. Das Ziel ist ${s.balance.syncDrehzahl}.`, knopf: 'runde' }
+    if (frisch(turbine) > 0) return { text: `Dampf liegt auf der Turbine. Am Rundenende dreht er sie hoch. Zum Koppeln braucht sie Drehzahl ${s.balance.syncDrehzahl}.`, knopf: 'runde' }
     if (uran === 0) return { text: 'Ohne Uran in der Kammer bleibt der Balken auf 0, und es entsteht keine Wärme.', von: lager.id, nach: kammer.id, n: 1 }
     return { text: 'Am Rundenende erhitzt der Uranwürfel darüber zuerst den Würfel unter sich. Ab 2 wird daraus Dampf. Beende die Runde.', knopf: 'runde' }
   }
@@ -188,7 +199,7 @@ export function tipp(s: GameState, gefahr = risiko(s)): Tipp | null {
       const nimm = Math.min(Math.max(1, hitze) - wasser(kammer), pruefe(s, 'wasser', sauber.id, kammer.id).max)
       if (nimm > 0) return { text: 'Das Werk ist am Netz. Füll zuerst Wasser nach, sonst bleibt die nächste Hitze liegen.', von: sauber.id, nach: kammer.id, n: nimm }
     }
-    return { text: 'Jeder Dampf auf der Turbine ist jetzt 1 Strom und 1 Rubel. Danach zeigt der Würfel 1 und ist wieder Wasser. Trag ihn zurück in die Kammer.', knopf: 'runde' }
+    return { text: 'Jeder Elektrizitätschip im Netz ist 1 Strom und 1 Rubel. Danach zeigt der Dampfwürfel 1 und ist wieder Wasser. Trag ihn zurück in die Kammer.', knopf: 'runde' }
   }
   if (s.handgriffe > 0 && gefahr >= 0.05 && stab && n(stab, 'absorption') > 0 && pruefe(s, 'absorption', stab.id, kammer.id).max > 0) {
     return { text: `Schmelzgefahr ${Math.round(gefahr * 100)} %. Leg Absorption auf den Reaktor.`, von: stab.id, nach: kammer.id, n: 1 }
