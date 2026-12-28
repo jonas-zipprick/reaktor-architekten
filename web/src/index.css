@@ -603,6 +603,11 @@ p {
   color: var(--senf);
 }
 
+.netz-kopf .schaden {
+  color: #ff9a85;
+  font-weight: 700;
+}
+
 .netz-satz {
   font-size: 14px;
 }

@@ -1,9 +1,9 @@
-/** Was auf einem Platz des Spielbretts liegen kann. Wasser, Uran, Elektrizität und Stäbe sind Würfel. Das Netz ist aufgedruckt. */
-export type Teil = 'wasser' | 'uran' | 'elektrizitaet' | 'stab' | 'waerme' | 'schwarz' | 'trafo' | 'netz'
+/** Was auf einem Platz des Spielbretts liegen kann. Wasser, Uran, Elektrizität, Stäbe und die Verbraucher im Netz sind Würfel. */
+export type Teil = 'wasser' | 'uran' | 'elektrizitaet' | 'stab' | 'schwarz' | 'netz'
 
 export interface Stueck {
   teil: Teil
-  /** Augenzahl der Würfel, 0 für Scheiben und den Trafo. Beim Netz die Nummer des Platzes: 0 bis 4 Verbraucher, 5 Netzlast. */
+  /** Augenzahl der Würfel, 0 für Chips. Beim Netz die Augenzahl des Verbrauchers. */
   wert: number
   /** Grüne Scheibe darunter. */
   verseucht: boolean
@@ -12,7 +12,7 @@ export interface Stueck {
 }
 
 /**
- * Was nicht auf dem Brett liegt: der Fluss unter dem Ufer, der Vorrat neuer Elektrizität an den Trafos
+ * Was nicht auf dem Brett liegt: der Fluss unter dem Ufer, der Vorrat neuer Elektrizität an den Turbinen
  * und beim Aufbau die Kisten mit Uran und Stäben.
  */
 export type Ablage = 'fluss' | 'vorrat' | 'kiste-uran' | 'kiste-stab'
@@ -52,7 +52,7 @@ export interface Brett {
 
 export type Phase = 'aufbau' | 'spiel' | 'platzieren' | 'uebergabe' | 'ende'
 
-export type OffenArt = 'waerme' | 'spaltprodukt' | 'kabelbrand' | 'kesselstein' | 'netzfehler'
+export type OffenArt = 'kabelbrand' | 'kesselstein'
 
 /** Ein Chip, der am Rundenende auf einen freien Platz neben seiner Quelle muss. */
 export interface Offen {
@@ -78,17 +78,15 @@ export interface Balance {
   staebe: number
   /** So viele Elektrizitätswürfel dürfen höchstens im Spiel sein. */
   elektrizitaet: number
-  /** Ab dieser Augenzahl kann ein Elektrizitätswürfel den Trafo versorgen, und nie unter der Netzlast. */
-  syncSchwelle: number
-  /** Zeigt ein Würfel am Trafo so viel mehr als die Netzlast, gibt es Überspannung. */
-  ueberspannungAb: number
-  verbraucher: number
-  startNetzlast: number
+  /** Augenzahl, mit der die Verbraucher im Netz anfangen. */
+  startVerbraucher: number
   anfahrPraemie: number
-  /** So viele Spaltprodukte gibt der Brennstoff her. Ist das letzte gefallen, endet die Partie nach dieser Runde. */
+  /** So oft lässt sich der Brennstoff verbrauchen. Ist er leer, endet die Partie nach dieser Runde. */
   brennstoff: number
-  /** Ein Spaltprodukt fällt an, wenn Uran von so viel oder mehr auf 1 zurückfällt. */
+  /** Brennstoff wird verbraucht, wenn Uran von so viel oder mehr auf 1 zurückfällt, und wenn es nach dem Rundenende auf 6 steht. */
   absturzAb: number
+  /** Beim so vielten Schadensmarker schmilzt der Kern. */
+  schadenGrenze: number
   flussStart: number
   flussStrafeJe: number
   startkapital: number
@@ -105,9 +103,8 @@ export interface LogEntry {
 export interface Stats {
   strom: number
   lieferungen: number
-  ueberspannung: number
-  blackout: number
-  spaltprodukte: number
+  /** Verbrauchter Brennstoff. */
+  abbrand: number
   kabelbrand: number
   flussStrafen: number
   anfahrRunde: number
@@ -142,12 +139,8 @@ export interface GameState {
   /** Was beim Aufbau noch aufs Brett muss. */
   kiste: { uran: number; stab: number }
   fluss: { schwarz: number; gruen: number }
-  /** Die fünf Verbraucherwürfel dieser Runde. */
-  verbraucher: number[]
-  /** Der Netzlastwürfel. */
-  netzlast: number
-  /** Trafos, die schon einmal geliefert haben. Nur sie können einen Blackout haben. */
-  amNetz: number[]
+  /** Schadensmarker: Wärme, die kein Wasser aufnehmen konnte. */
+  schaden: number
   /** Was am Rundenende noch auf einen Platz muss, das erste zuerst. */
   offen: Offen[]
   players: Player[]

@@ -54,9 +54,6 @@ export function ursache(s: GameState): string {
   if (s.ende.art === 'freiwillig') return 'stillgelegt'
   if (s.ende.art === 'abgebrannt') return 'Brennstoff abgebrannt'
   if (s.ende.art === 'verseucht') return 'Natur verseucht'
-  const k = s.ende.kette.at(-1) ?? ''
-  if (k.includes('Wärme')) return 'Wärme ohne Platz'
-  if (k.includes('Spaltprodukt')) return 'Spaltprodukt ohne Platz'
   return 'Kernschmelze'
 }
 
@@ -83,10 +80,9 @@ export interface Zusammenfassung {
   rubelSchnitt: number
   wassili: number
   schichtlaenge: number
-  blackout: number
-  ueberspannung: number
   strom: number
-  spaltprodukte: number
+  abbrand: number
+  schaden: number
   verseucht: number
   naturGeworfen: number
   naturWuerfe: number
@@ -115,10 +111,9 @@ export function fasseZusammen(ps: PartieErgebnis[]): Zusammenfassung {
     rubelSchnitt: schnitt(rubel),
     wassili: anteil(ps.filter((p) => p.wassili).length),
     schichtlaenge: schnitt(buch),
-    blackout: schnitt(ps.map((p) => p.ende.stats.blackout)),
-    ueberspannung: schnitt(ps.map((p) => p.ende.stats.ueberspannung)),
     strom: schnitt(ps.map((p) => p.ende.stats.strom)),
-    spaltprodukte: schnitt(ps.map((p) => p.ende.stats.spaltprodukte)),
+    abbrand: schnitt(ps.map((p) => p.ende.stats.abbrand)),
+    schaden: schnitt(ps.map((p) => p.ende.schaden)),
     verseucht: schnitt(ps.map((p) => p.ende.stats.verseucht)),
     naturGeworfen: anteil(ps.filter((p) => p.naturWuerfe > 0).length),
     naturWuerfe: schnitt(ps.map((p) => p.naturWuerfe)),

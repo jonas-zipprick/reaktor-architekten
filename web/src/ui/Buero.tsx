@@ -25,12 +25,10 @@ const WERTE: Record<keyof Balance, string> = {
   uran: 'Uran beim Aufbau',
   staebe: 'Kontrollstäbe beim Aufbau',
   elektrizitaet: 'Höchstens Elektrizitätswürfel im Spiel',
-  brennstoff: 'Brennstoff in Spaltprodukten',
-  absturzAb: 'Spaltprodukt beim Absturz ab',
-  syncSchwelle: 'Trafo braucht mindestens',
-  ueberspannungAb: 'Überspannung ab Netzlast plus',
-  verbraucher: 'Verbraucherwürfel',
-  startNetzlast: 'Netzlast zu Beginn',
+  brennstoff: 'Brennstoff',
+  absturzAb: 'Brennstoff beim Absturz ab',
+  schadenGrenze: 'Kernschmelze beim Schadensmarker',
+  startVerbraucher: 'Verbraucher zu Beginn',
   anfahrPraemie: 'Anfahrprämie',
   flussStart: 'Schwarze Chips im Fluss zu Beginn',
   flussStrafeJe: '1 Rubel Strafe je so viele Chips im Fluss',
@@ -247,8 +245,8 @@ function berichtText(s: GameState): string {
   const zeichen = (p: number) => {
     const z = s.plaetze[p]
     if (!z) return s.brett.kern[p] ? '*' : '.'
-    if (z.teil === 'netz') return 'N'
-    return { wasser: 'w', uran: 'U', elektrizitaet: 'e', stab: 'S', waerme: 'h', schwarz: 'x', trafo: 'T' }[z.teil] + (z.wert || '') + (z.verseucht ? 'g' : '')
+    if (z.teil === 'netz') return `N${z.wert}`
+    return { wasser: 'w', uran: 'U', elektrizitaet: 'e', stab: 'S', schwarz: 'x' }[z.teil] + (z.wert || '') + (z.verseucht ? 'g' : '')
   }
   const brett = Array.from({ length: s.brett.hoehe }, (_, r) => (r % 2 ? '  ' : '') + Array.from({ length: s.brett.breite }, (_, c) => zeichen(r * s.brett.breite + c).padEnd(4)).join(''))
   const abw = abweichung(s.balance)
@@ -256,11 +254,11 @@ function berichtText(s: GameState): string {
     'Playtest-Bericht Reaktor-Architekten',
     `Seed ${s.seed}, ${SZENARIO_NAME[s.szenario]}, Runde ${s.runde}, Schicht ${s.schicht}`,
     `Spieler: ${s.players.map((p) => `${p.name} ${p.rubel} Rubel (${p.runden} Runden, ${p.strom} Strom)`).join('; ')}`,
-    `Schichtkasse ${s.schichtkasse}, Netzlast ${s.netzlast}, Verbraucher ${s.verbraucher.join(' ')}`,
+    `Schichtkasse ${s.schichtkasse}, Schadensmarker ${s.schaden} von ${s.balance.schadenGrenze}`,
     s.ende ? `Ende: ${s.ende.art}, am Schalter ${s.ende.spieler}, verloren ${s.ende.verloren}, Strafe ${s.ende.strafe}` : 'Partie läuft',
     '',
-    `Am Netz ab Runde ${st.anfahrRunde || '-'}, Lieferungen ${st.lieferungen}, Strom ${st.strom}, Blackouts ${st.blackout}, Überspannungen ${st.ueberspannung}`,
-    `Spaltprodukte ${st.spaltprodukte} von ${s.balance.brennstoff}, Kabelbrand ${st.kabelbrand}, verseucht ${st.verseucht}, Flussstrafen ${st.flussStrafen}`,
+    `Am Netz ab Runde ${st.anfahrRunde || '-'}, Lieferungen ${st.lieferungen}, Strom ${st.strom}`,
+    `Brennstoff ${st.abbrand} von ${s.balance.brennstoff} verbraucht, Kabelbrand ${st.kabelbrand}, verseucht ${st.verseucht}, Flussstrafen ${st.flussStrafen}`,
     `Schichten: ${st.schichtBuch.map((b) => `${b.spieler} ${b.runden}R ${b.rubel} Rubel`).join(', ') || 'noch keine'}`,
     `Teile: ${s.brett.teile.map((t) => `${t.id}/${t.seite}`).join(' ')}`,
     ...brett,

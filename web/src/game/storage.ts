@@ -78,7 +78,7 @@ export function alsPartie(x: unknown): GameState | null {
   if (!Array.isArray(s.players) || s.players.length === 0 || !s.players.every((p) => p && typeof p.name === 'string' && typeof p.rubel === 'number')) return null
   if (!s.players[s.aktiv] || !['aufbau', 'spiel', 'platzieren', 'uebergabe', 'ende'].includes(s.phase)) return null
   if (!s.kiste || typeof s.kiste.uran !== 'number' || typeof s.kiste.stab !== 'number') return null
-  if (!s.stats || !Array.isArray(s.stats.schichtBuch) || !zahlen(s.verbraucher) || !zahlen(s.amNetz) || !Array.isArray(s.offen)) return null
+  if (!s.stats || !Array.isArray(s.stats.schichtBuch) || typeof s.schaden !== 'number' || !Array.isArray(s.offen)) return null
   if (!s.fluss || typeof s.fluss.schwarz !== 'number') return null
   if (s.phase === 'platzieren' && s.offen.length === 0) return null
   if (s.phase === 'ende' && !s.ende) return null

@@ -1,6 +1,5 @@
 import { useEffect, useRef, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import { balkenZwischen, nachbarn, ortVon, SONDERTEILE, teilPlan } from '../game/brett.ts'
-import { sofortlast } from '../game/runde.ts'
 import type { Ablage, Brett as BrettT, GameState, Ort } from '../game/types.ts'
 import { elektrizitaetImSpiel, quelleGrund } from '../game/zuege.ts'
 import { ABLAGE_TITEL, prozent, stueckName } from './erklaerung.ts'
@@ -242,7 +241,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
             <polygon points={sechseck(m.x, m.y, 0.97)} className="flaeche" />
             {z?.teil === 'netz' && (
               <g transform={`translate(${m.x} ${m.y})`} className="stueck">
-                <Wuerfel art={z.wert === 5 ? 'netzlast' : 'verbraucher'} wert={z.wert === 5 ? zeige.netzlast : (zeige.verbraucher[z.wert] ?? 0)} s={0.72} />
+                <Wuerfel art="verbraucher" wert={z.wert} s={0.72} />
               </g>
             )}
             {z && z.teil !== 'netz' && (
@@ -265,7 +264,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
       {offen && (
         <g transform={`translate(${mitte(b, offen.von).x + 0.55} ${mitte(b, offen.von).y - 0.55})`} pointerEvents="none">
           <g className="faellt">
-          {offen.art === 'waerme' ? <Scheibe farbe="rot" s={0.8} /> : offen.art === 'spaltprodukt' ? <StueckBild z={{ teil: 'schwarz', wert: 0, verseucht: true }} s={0.6} /> : <Scheibe farbe="schwarz" s={0.8} />}
+          <Scheibe farbe="schwarz" s={0.8} />
           </g>
         </g>
       )}
@@ -366,12 +365,12 @@ function Stapel({ n, max, bild }: { n: number; max: number; bild: ReactNode }) {
 
 function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: GameState; zeigt: Zeigt; onInfo: (o: InfoZiel) => void }) {
   const b = zeige.balance
-  const rest = Math.max(0, b.brennstoff - zeige.stats.spaltprodukte)
+  const rest = Math.max(0, b.brennstoff - zeige.stats.abbrand)
   const im = elektrizitaetImSpiel(zeige)
   const frei = Math.max(0, b.elektrizitaet - im)
   return (
     <aside className="seitenleiste">
-      <Netz zeige={zeige} last={sofortlast(zeige)} onInfo={() => onInfo('netz')} />
+      <Netz zeige={zeige} onInfo={() => onInfo('netz')} />
       <div className="ablagen">
         {zeige.phase === 'aufbau' ? (
           <>
@@ -388,32 +387,31 @@ function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: Ga
           </Ablagefeld>
         )}
       </div>
-      <div className="brennstoff" title="Ist das letzte Spaltprodukt gefallen, endet die Partie nach dieser Runde.">
+      <div className="brennstoff" title="Brennstoff verbraucht Uran, das von 2 oder mehr auf 1 fällt oder nach dem Rundenende auf 6 steht. Ist er leer, endet die Partie nach dieser Runde.">
         <b>Brennstoff</b>
-        <span className="brennstoff-leiste" aria-label={`Noch ${rest} Spaltprodukte, dann ist der Brennstoff abgebrannt`}>
+        <span className="brennstoff-leiste" aria-label={`Noch ${rest} Brennstoff, dann endet die Partie`}>
           {Array.from({ length: b.brennstoff }, (_, i) => (
             <i key={i} className={i < rest ? 'da' : ''} />
           ))}
         </span>
-        <small>noch {rest} Spaltprodukte</small>
+        <small>noch {rest} von {b.brennstoff}</small>
       </div>
     </aside>
   )
 }
 
-function Netz({ zeige, last, onInfo }: { zeige: GameState; last: number; onInfo: () => void }) {
-  const N = zeige.netzlast
-  const ziel = Math.max(zeige.balance.syncSchwelle, N)
+function Netz({ zeige, onInfo }: { zeige: GameState; onInfo: () => void }) {
+  const grenze = zeige.balance.schadenGrenze
   return (
     <button className="netz" onClick={onInfo} onPointerDown={(e) => e.stopPropagation()} aria-label="Netz erklären">
       <span className="netz-kopf">
         <b>Netz</b>
-        <span>
-          Last {N}, Sofortlast {last}
+        <span className={zeige.schaden > 0 ? 'schaden' : ''}>
+          Schaden {zeige.schaden} von {grenze}
         </span>
       </span>
       <span className="netz-satz">
-        Trafo braucht <b>{ziel}</b>, bringt <b>{N} ₽</b>
+        Elektrizität zieht Verbraucher hoch, je Schritt <b>so viel ₽</b>, wie er dann zeigt
       </span>
     </button>
   )

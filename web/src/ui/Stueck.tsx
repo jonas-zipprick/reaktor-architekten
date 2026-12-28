@@ -16,7 +16,6 @@ export const WUERFEL_FARBE = {
   elektrizitaet: { flach: '#f2bd2c', rand: '#a87708', auge: '#3d2c04' },
   stab: { flach: '#b4b6b0', rand: '#5d605b', auge: '#1d1f1b' },
   verbraucher: { flach: '#fbf8f0', rand: '#8a7c66', auge: '#2b2420' },
-  netzlast: { flach: '#c5402d', rand: '#7d2216', auge: '#fff6ec' },
 }
 
 export function Wuerfel({ art, wert, s = 1 }: { art: keyof typeof WUERFEL_FARBE; wert: number; s?: number }) {
@@ -61,20 +60,9 @@ export function Scheibe({ farbe, s = 1 }: { farbe: 'gruen' | 'schwarz' | 'grau' 
   )
 }
 
-export function Trafo({ s = 1 }: { s?: number }) {
-  return (
-    <g transform={`scale(${s})`}>
-      <rect x={-0.5} y={-0.44} width={1} height={0.94} rx={0.12} fill="#1d1a17" />
-      <rect x={-0.5} y={-0.5} width={1} height={0.94} rx={0.12} fill="#4a4f55" stroke="#1d1a17" strokeWidth={0.05} />
-      <path d="M-.3-.5v-.12M0-.5v-.12M.3-.5v-.12" stroke="#d9d9cf" strokeWidth={0.08} strokeLinecap="round" />
-      <path d="M.1-.36L-.2.06h.18L-.1.36.22-.08H.04z" fill="#f2bd2c" />
-    </g>
-  )
-}
-
 /** Ein Stück, wie es auf einem Platz liegt. Darunter liegt, was es mitträgt: grüne Scheibe, schwarzer Chip. */
 export function StueckBild({ z, s = 1 }: { z: Stueck; s?: number }) {
-  const unter = z.verseucht && z.teil !== 'schwarz' && z.teil !== 'trafo'
+  const unter = z.verseucht && z.teil !== 'schwarz'
   if (z.teil === 'netz') return null
   return (
     <g>
@@ -92,7 +80,6 @@ export function StueckBild({ z, s = 1 }: { z: Stueck; s?: number }) {
       {z.teil === 'uran' && <Wuerfel art="uran" wert={z.wert} s={0.9 * s} />}
       {z.teil === 'elektrizitaet' && <Wuerfel art="elektrizitaet" wert={z.wert} s={0.9 * s} />}
       {z.teil === 'stab' && <Wuerfel art="stab" wert={z.wert} s={0.9 * s} />}
-      {z.teil === 'waerme' && <Scheibe farbe="rot" s={1.4 * s} />}
       {z.teil === 'schwarz' && (
         <>
           {z.verseucht && (
@@ -103,16 +90,6 @@ export function StueckBild({ z, s = 1 }: { z: Stueck; s?: number }) {
           <g transform={z.verseucht ? `translate(${-0.12 * s} ${-0.12 * s})` : undefined}>
             <Scheibe farbe="schwarz" s={1.3 * s} />
           </g>
-        </>
-      )}
-      {z.teil === 'trafo' && (
-        <>
-          <Trafo s={0.95 * s} />
-          {z.verseucht && (
-            <g transform={`translate(${0.42 * s} ${0.42 * s})`}>
-              <Scheibe farbe="gruen" s={0.55 * s} />
-            </g>
-          )}
         </>
       )}
     </g>

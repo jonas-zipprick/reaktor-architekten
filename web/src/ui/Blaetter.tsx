@@ -41,10 +41,9 @@ const LEGENDE: { z: Stueck; name: string; text: string }[] = [
   { z: { teil: 'uran', wert: 3, verseucht: false }, name: 'Uran', text: TEIL_TEXT.uran },
   { z: { teil: 'elektrizitaet', wert: 4, verseucht: false }, name: 'Elektrizität', text: TEIL_TEXT.elektrizitaet },
   { z: { teil: 'stab', wert: 4, verseucht: false }, name: 'Kontrollstab', text: TEIL_TEXT.stab },
-  { z: { teil: 'waerme', wert: 0, verseucht: false }, name: 'Wärme', text: TEIL_TEXT.waerme },
-  { z: { teil: 'schwarz', wert: 0, verseucht: true }, name: 'Schwarze Chips und Spaltprodukte', text: TEIL_TEXT.schwarz },
+  { z: { teil: 'schwarz', wert: 0, verseucht: false }, name: 'Schwarze Chips', text: TEIL_TEXT.schwarz },
   { z: { teil: 'wasser', wert: 2, verseucht: true }, name: 'Grüne Scheibe', text: 'Liegt unter einem Teil und heißt: verseucht. Am Rundenende verseucht es alles direkt daneben, außer Uran, Stäben und dem Netz. Uran verseucht immer. Wände halten die Verseuchung auf, Löcher nicht, und der Rand des Reaktorkerns lässt sie nicht nach außen.' },
-  { z: { teil: 'trafo', wert: 0, verseucht: false }, name: 'Trafo', text: TEIL_TEXT.trafo },
+  { z: { teil: 'netz', wert: 3, verseucht: false }, name: 'Verbraucher', text: TEIL_TEXT.netz },
 ]
 
 export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }) {
@@ -56,19 +55,19 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Ziel.</b> Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel in die Schichtkasse, und erst die Übergabe macht sie zu deinem Geld. Wer am Schalter sitzt, wenn der Kern schmilzt, verliert die Schichtkasse und die Hälfte seines Vermögens. Am Ende gewinnt, wer am meisten hat.
         </p>
         <p>
-          <b>Das Brett.</b> Ein großes Sechseckgitter aus Brettteilen, auch Lager, Endlager und Netz liegen darauf. Auf jedem Platz liegt höchstens ein Teil. Dichte Wände schirmen ab, ein Loch in der Wand lässt alles durch, ein Wärmetauscher nur die Wärme von Wasser zu Wasser. Der Reaktorkern ist gelb, die unterste Reihe ist das Ufer, darunter fließt der Fluss. Turbinen sitzen auf Ecken zwischen drei Plätzen, Trafos sind aufgedruckt. Gewöhnliche Teile lassen vier Durchgänge am Rand offen, Netz, Endlager und Lagerhof haben Löcher. Deshalb hängt jedes Brett zusammen.
+          <b>Das Brett.</b> Ein großes Sechseckgitter aus Brettteilen, auch Lager, Endlager und Netz liegen darauf. Auf jedem Platz liegt höchstens ein Teil. Dichte Wände schirmen ab, ein Loch in der Wand lässt alles durch, ein Wärmetauscher nur die Wärme von Wasser zu Wasser. Der Reaktorkern ist gelb, die unterste Reihe ist das Ufer, darunter fließt der Fluss. Turbinen sitzen auf Ecken zwischen drei Plätzen. Im Netz liegen sechs Verbraucherwürfel, es hat keine Wand. Gewöhnliche Teile lassen vier Durchgänge am Rand offen, Endlager und Lagerhof haben Löcher. Deshalb hängt jedes Brett zusammen.
         </p>
         <p>
-          <b>Aufbau.</b> Außer in der Lehranlage legst du zuerst das Lager an: {b.uran} Uran mit 1 und {b.staebe} Kontrollstäbe mit einem Wert deiner Wahl, auf freie Plätze. Das kostet nichts. Gelagertes Uran braucht einen Stab auf 1 daneben.
+          <b>Aufbau.</b> Außer in der Lehranlage legst du zuerst das Lager an: {b.uran} Uran mit 1 und {b.staebe} Kontrollstäbe mit einem Wert deiner Wahl, auf freie Plätze. Das kostet nichts. Gelagertes Uran darf kein anderes Uran berühren. Ein Stab auf 1 dazwischen verbindet nichts.
         </p>
         <p>
-          <b>Handgriffe.</b> Ein Handgriff trägt ein Teil: erst antippen, dann den Zielort antippen. Es bleibt in seiner Zone, beliebig weit. Wasser kommt aus dem Fluss nur ans Ufer, und nur vom Ufer kippt man in den Fluss. Neue Elektrizität kommt neben einen Trafo, höchstens {b.elektrizitaet} sind im Spiel. Einen Stab verstellen kostet auch einen Handgriff. Du hast 6 Handgriffe je Runde, ab der vierten Runde einer Schicht einen weniger, nie unter 5.
+          <b>Handgriffe.</b> Ein Handgriff trägt ein Teil: erst antippen, dann den Zielort antippen. Es bleibt in seiner Zone, beliebig weit. Wasser kommt aus dem Fluss nur ans Ufer, und nur vom Ufer kippt man in den Fluss. Neue Elektrizität kommt mit 1 an eine Turbine, höchstens {b.elektrizitaet} sind im Spiel. Einen Stab verstellen kostet auch einen Handgriff. Du hast 6 Handgriffe je Runde, ab der vierten Runde einer Schicht einen weniger, nie unter 5.
         </p>
         <p>
-          <b>Kontrollstäbe.</b> Ein Stab direkt daneben hält Uran auf, das so viel oder mehr zeigt wie er. Zwei Uran, die denselben Stab berühren, sind über ihn verbunden, aber nur Uran, das weniger zeigt als er, hebt durch ihn hindurch. Auf 1 hält er alles auf, auf 4 lässt er den Reaktor bis 4 laufen, dann fällt das Uran auf 1.
+          <b>Kontrollstäbe.</b> Ein Stab ist eine Wand mit Schwelle. Zwei Uran, die denselben Stab berühren, sind über ihn verbunden, aber nur Uran, das weniger zeigt als er, hebt durch ihn hindurch. Uran direkt nebeneinander hält er nicht auf, das schaukelt sich bis 6 hoch. Auf 1 lässt er nichts durch, auf 4 lässt er ein Paar bis 4 laufen, dann fällt das Uran auf 1.
         </p>
         <p>
-          <b>Ende.</b> Der Brennstoff reicht für {b.brennstoff} Spaltprodukte. Ist das letzte gefallen, fährt das Werk nach dieser Runde herunter und es wird abgerechnet. Vorher endet die Partie, wenn der Kern schmilzt, weil etwas, das neben Uran fallen muss, keinen freien Platz findet, oder wenn die Natur verseucht ist: Von den grünen Scheiben im Fluss zeigen beim Wurf mehr als 4 Kopf. Wer am Schalter sitzt, verliert dann.
+          <b>Ende.</b> Der Brennstoff reicht {b.brennstoff} Mal: Er wird verbraucht, wenn Uran von {b.absturzAb} oder mehr auf 1 fällt, und wenn Uran nach dem Rundenende auf 6 steht. Ist er leer, fährt das Werk nach dieser Runde herunter und es wird abgerechnet. Vorher endet die Partie, wenn der Kern schmilzt, beim {b.schadenGrenze}. Schadensmarker, oder wenn die Natur verseucht ist: Von den grünen Scheiben im Fluss zeigen beim Wurf mehr als 4 Kopf. Wer am Schalter sitzt, verliert dann.
         </p>
       </section>
       <h3>Das passiert am Rundenende</h3>
@@ -77,16 +76,16 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Turbinen.</b> Jeder Dampfwürfel an einer Turbine sinkt um 1 und hebt den niedrigsten Elektrizitätswürfel an derselben Turbine um 1. Über 6 fällt der Rest als Kabelbrand daneben.
         </li>
         <li>
-          <b>Netz.</b> Jeder Trafo nimmt einen Elektrizitätswürfel direkt daneben, der mindestens 4 und mindestens die Netzlast zeigt. Der Würfel sinkt um 1, die Schichtkasse bekommt so viele Rubel, wie die Netzlast zeigt. Die erste Lieferung bringt 5 Rubel Anfahrprämie. Ein Trafo, der schon geliefert hat und keinen Würfel findet, hat Blackout: Die Schichtkasse zahlt die Netzlast. Zeigt ein Würfel 3 über der Netzlast, ist Überspannung.
+          <b>Netz.</b> Elektrizität zieht jeden Verbraucher direkt daneben, der weniger zeigt, um 1 zu sich hoch und sinkt dabei um 1. Jeder Schritt bringt so viele Rubel, wie der Verbraucher danach zeigt. Ein Verbraucher, den nichts hochzieht, sinkt um 1, nie unter 1. Der erste Schritt bringt {b.anfahrPraemie} Rubel Anfahrprämie dazu.
         </li>
         <li>
           <b>Ufer.</b> Wasser in der untersten Reihe kühlt um 1.
         </li>
         <li>
-          <b>Wasser und Uran.</b> Alles geht vom Stand davor aus. Wasser am Uran geht um 1 auf das höchste Uran daneben zu. Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht. Wärme hebt das kälteste Wasser daneben um 1. Uran heizt nur über offene Kanten, Wasser auch durch Wärmetauscher. Uran wird von jedem Uran, das es erreicht, um 1 gehoben: direkt daneben, oder über einen Stab, den beide berühren. Über eine Lücke wirkt es nicht. Ein Stab daneben verhindert das, wenn das Uran so viel oder mehr zeigt wie er. Nicht gehobenes Uran fällt auf 1.
+          <b>Wasser und Uran.</b> Alles geht vom Stand davor aus. Wasser am Uran geht um 1 auf das höchste Uran daneben zu. Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht. Uran heizt nur über offene Kanten, Wasser auch durch Wärmetauscher. Uran wird von jedem Uran, das es erreicht, um 1 gehoben: direkt daneben, oder über einen Stab, den beide berühren, wenn es weniger zeigt als der Stab. Über eine Lücke wirkt es nicht. Was über 6 hinausginge, geht als Wärme ins kälteste Wasser daneben. Kann kein Wasser sie aufnehmen, gibt es einen Schadensmarker. Nicht gehobenes Uran fällt auf 1.
         </li>
         <li>
-          <b>Legen.</b> Was herabfällt, legst du auf einen freien Platz direkt daneben, ohne Wand dazwischen: Wärme, Spaltprodukte, Kabelbrand, Kesselstein, Netzfehler. Gibt es nur einen Platz, liegt es von selbst.
+          <b>Legen.</b> Was herabfällt, legst du auf einen freien Platz direkt daneben, ohne Wand dazwischen: Kabelbrand und Kesselstein. Gibt es nur einen Platz, liegt es von selbst.
         </li>
         <li>
           <b>Verseuchung.</b> Jedes verseuchte Teil und jedes Uran verseucht alles direkt daneben, außer Uran, Stäben und dem Netz. Nicht durch Wände, aber durch Löcher, und nicht aus dem Kern hinaus.
@@ -96,9 +95,6 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
         </li>
         <li>
           <b>Natur.</b> Liegen mehr als 4 grüne Scheiben im Fluss, werden sie wie Münzen geworfen. Zeigen mehr als 4 Kopf, ist die Partie verloren, wie bei einer Kernschmelze.
-        </li>
-        <li>
-          <b>Verbraucher.</b> Die fünf Verbraucher würfeln, die Netzlast geht um 1 auf ihren Durchschnitt zu.
         </li>
       </ol>
       <h3>Schicht übergeben</h3>
@@ -138,7 +134,7 @@ export function InfoBlatt({ s, ziel, onZu }: { s: GameState; ziel: InfoZiel; onZ
       <Blatt titel="Netz" onZu={onZu}>
         <p className="regel">{NETZ_TEXT}</p>
         <p>
-          Jetzt: Verbraucher {s.verbraucher.join(', ')}, Netzlast {s.netzlast}. Ein Trafo braucht {Math.max(s.balance.syncSchwelle, s.netzlast)} und bringt {s.netzlast} Rubel.
+          Jetzt: Verbraucher {s.plaetze.flatMap((z) => (z?.teil === 'netz' ? [z.wert] : [])).join(', ')}. Schadensmarker {s.schaden} von {s.balance.schadenGrenze}.
         </p>
       </Blatt>
     )
@@ -220,7 +216,6 @@ export function Uebergabe({ s, onAntritt }: { s: GameState; onAntritt: () => voi
   const alt = s.stats.schichtBuch[s.stats.schichtBuch.length - 1]
   const uran = s.plaetze.filter((z) => z?.teil === 'uran')
   const hoch = Math.max(0, ...uran.map((z) => z!.wert))
-  const produkte = s.plaetze.filter((z) => z?.teil === 'schwarz' && z.verseucht).length
   const verseucht = s.plaetze.filter((z) => z?.verseucht).length
   const blick = vorschau({ ...s, phase: 'spiel' })
   return (
@@ -235,7 +230,7 @@ export function Uebergabe({ s, onAntritt }: { s: GameState; onAntritt: () => voi
         )}
         <ul className="maengel">
           <li>{uran.length === 0 ? 'Kein Uran auf dem Brett' : `${uran.length} Uran, das höchste zeigt ${hoch}`}</li>
-          <li>{produkte === 0 ? 'Keine Spaltprodukte auf dem Brett' : `${produkte} Spaltprodukte auf dem Brett`}</li>
+          <li>{s.schaden === 0 ? 'Keine Schadensmarker' : `${s.schaden} von ${s.balance.schadenGrenze} Schadensmarkern`}</li>
           <li>{verseucht === 0 ? 'Nichts verseucht' : `${verseucht} Teile verseucht`}</li>
           <li className={blick.schmilzt ? 'schlimm' : ''}>{blick.schmilzt ? 'Ohne Eingriff schmilzt der Kern am Rundenende.' : 'Eine Runde ohne Eingriff übersteht die Anlage.'}</li>
         </ul>
@@ -277,7 +272,7 @@ export function Ende({ spiel, onNochmal, onStart }: { spiel: Spiel; onNochmal: (
         <div className="spalten">
           <div>
             {e.art === 'freiwillig' && <p>Nach {s.runde} Runden wurde der Reaktor abgeschaltet, bevor er es selbst tun konnte. {s.solo ? s.players[0].name : 'Die Belegschaft'} zeigt sich enttäuscht.</p>}
-            {e.art === 'abgebrannt' && <p>Nach {s.runde} Runden ist das letzte Spaltprodukt gefallen. Das Werk fährt ordnungsgemäß herunter. Die Belegschaft bittet um eine neue Lieferung und Urlaub.</p>}
+            {e.art === 'abgebrannt' && <p>Nach {s.runde} Runden ist der Brennstoff verbraucht. Das Werk fährt ordnungsgemäß herunter. Die Belegschaft bittet um eine neue Lieferung und Urlaub.</p>}
             {geschmolzen && (
               <p>
                 {e.art === 'verseucht' ? `In Runde ${s.runde} hat die Natur aufgegeben. Zu viele grüne Scheiben im Fluss zeigten Kopf.` : `In Runde ${s.runde} hat der Kern das Gebäude verlassen.`}{' '}
@@ -320,7 +315,7 @@ export function Ende({ spiel, onNochmal, onStart }: { spiel: Spiel; onNochmal: (
               </ol>
             )}
             <p className="zahlen">
-              {s.stats.strom} Strom, {s.stats.spaltprodukte} Spaltprodukte, {s.stats.blackout} Blackouts, {s.stats.schichten} Schichten
+              {s.stats.strom} Strom, {s.schaden} Schadensmarker, {s.stats.schichten} Schichten
             </p>
           </div>
         </div>

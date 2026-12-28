@@ -1,7 +1,7 @@
-import { nachbarn, offeneNachbarn, ortVon, plaetzeZahl, seiteVon, stabHaelt, uranWirkt, warmeNachbarn, zonen } from './brett.ts'
+import { offeneNachbarn, ortVon, plaetzeZahl, seiteVon, uranWirkt, warmeNachbarn, zonen } from './brett.ts'
 import { antreten, aufbauFertig, darfUebergeben, rundeBeenden, stilllegen, uebergeben } from './partie.ts'
 import { nextInt } from './rng.ts'
-import { freieNachbarn, naturRisiko, trafos } from './runde.ts'
+import { amNetz, freieNachbarn, naturRisiko, verbraucherOrte } from './runde.ts'
 import type { GameState, Ort, Stueck, Zug } from './types.ts'
 import { quelleGrund, ziehe, zielGrund } from './zuege.ts'
 
@@ -43,30 +43,30 @@ function arbeitend(x: GameState, p: number): boolean {
   return !gelagert(x, p) && uranWirkt(x.brett, x.plaetze, p).length > 0
 }
 
-/** Gelagert und sicher: Uran mit 1, außer Betrieb, ein Stab auf 1 daneben. */
+/** Gelagert und sicher: Uran mit 1, außer Betrieb, und kein Uran erreicht es. */
 function gelagert(x: GameState, p: number): boolean {
   const z = x.plaetze[p]
-  return z?.teil === 'uran' && z.wert === 1 && !aktiv(x, p) && stabHaelt(x.brett, x.plaetze, p)
+  return z?.teil === 'uran' && z.wert === 1 && !aktiv(x, p) && uranWirkt(x.brett, x.plaetze, p).length === 0
 }
 
 function merkmale(x: GameState, st: Stil): number {
   const b = x.brett
   const P = x.plaetze
   let f = 0
-  const N = x.netzlast
-  const amTrafo = new Set<number>()
-  for (const t of trafos(x)) {
-    const es = offeneNachbarn(b, t).filter((q) => P[q]?.teil === 'elektrizitaet')
-    for (const q of es) amTrafo.add(q)
-    if (P[t]?.verseucht) f -= 2
-    if (es.length === 0) {
-      f -= 1
-      continue
-    }
-    const v = Math.max(...es.map((q) => P[q]!.wert))
-    f += Math.min(v, N + 2) * 1.2
-    if (v >= N + x.balance.ueberspannungAb) f -= 6
+  const verbraucher = verbraucherOrte(x)
+  const amVerbraucher = amNetz(x)
+  const amNetzElek = P.flatMap((z, p) => (z?.teil === 'elektrizitaet' && amVerbraucher.has(p) ? [p] : []))
+  if (amNetzElek.length === 0) f -= 2
+  for (const e of amNetzElek) {
+    const v = P[e]!.wert
+    const tiefer = offeneNachbarn(b, e).filter((q) => P[q]?.teil === 'netz' && P[q]!.wert < v).length
+    f += v * 1.2 + Math.min(2, tiefer)
   }
+  f += verbraucher.reduce((a, v) => a + (P[v]!.wert - 1), 0) * 0.3
+  // Geladene Elektrizität, die noch zum Netz getragen werden kann.
+  P.forEach((z, p) => {
+    if (z?.teil === 'elektrizitaet' && !amVerbraucher.has(p)) f += (z.wert - 1) * 0.6
+  })
   const ecken = new Set<number>()
   for (const ecke of b.turbinen) {
     let w = 0
@@ -81,7 +81,7 @@ function merkmale(x: GameState, st: Stil): number {
       }
       if (z?.teil === 'elektrizitaet') {
         elek = true
-        if (amTrafo.has(p)) f += 2
+        if (amVerbraucher.has(p)) f += 2
       }
     }
     f += Math.min(w, 2) + dampf * 0.5 + (elek ? 2 : 0)
@@ -90,6 +90,13 @@ function merkmale(x: GameState, st: Stil): number {
   const arbeitet = uran.filter((p) => arbeitend(x, p)).length
   // Ohne zwei Uran, die sich heben, steht die Anlage still.
   if (arbeitet < 2) f -= 4
+  // Uran direkt nebeneinander läuft bis 6 durch und verbrennt Brennstoff. Über einen Stab läuft es nur bis zu dessen Wert.
+  for (const u of uran) {
+    const direkt = offeneNachbarn(b, u).filter((q) => q > u && P[q]?.teil === 'uran').length
+    f -= direkt * (st.grenze < 6 ? 8 : 3)
+    const ueberStab = uranWirkt(b, P, u).filter((q) => !offeneNachbarn(b, u).includes(q)).length
+    if (ueberStab) f += 2
+  }
   P.forEach((z, p) => {
     if (!z) return
     if (z.verseucht && z.teil !== 'schwarz') f -= 0.2
@@ -105,21 +112,19 @@ function merkmale(x: GameState, st: Stil): number {
       if (ww.some((q) => ecken.has(q))) f += 3
       // Wärme, die über einen Wärmetauscher weiter an die Turbine geht.
       if (ww.some((q) => warmeNachbarn(b, q).some((r) => ecken.has(r) && P[r]?.teil === 'wasser'))) f += 1.5
-      const gebremst = stabHaelt(b, P, p)
-      if (!gebremst && z.wert >= st.grenze) f -= (z.wert - st.grenze + 1) * 4
-      if (!gebremst && z.wert < st.grenze && heber) f += 1
-      // Was herabfällt, braucht Platz: Uran ohne freien Nachbarn ist eine Falle.
-      const frei = freieNachbarn(x, p).length
-      if (frei === 0) f -= z.wert > 1 || heber ? 25 : 12
-      else if (frei === 1) f -= 7
-      else if (frei === 2) f -= 2
+      if (heber && z.wert >= st.grenze) f -= (z.wert - st.grenze + 1) * 4
+      if (heber && z.wert < st.grenze) f += 1
+      // Heißes Uran braucht Wasser, das seine Wärme aufnimmt, sonst gibt es Schadensmarker.
+      const kuehl = ww.filter((q) => P[q]!.wert < 6).length
+      if (heber && z.wert >= 5 && kuehl === 0) f -= 12
+      if (freieNachbarn(x, p).length === 0 && ww.length === 0) f -= 6
       if (!b.kern[p]) f -= 2.5
     } else if (z.teil === 'schwarz') {
       if (b.endlager[p]) f -= 0.3
       else f -= (z.verseucht ? 1.5 : 1) + (offeneNachbarn(b, p).some((q) => P[q]?.teil === 'uran') ? 1.5 : 0)
     }
-    else if (z.teil === 'waerme') f -= 0.4
   })
+  f -= x.schaden * 10
   f -= (x.fluss.schwarz + x.fluss.gruen) * 0.3
   f -= naturRisiko(x.fluss.gruen) * 300
   return f
@@ -145,15 +150,15 @@ export function kandidaten(s: GameState): Plan[] {
   const n = plaetzeZahl(b)
   const zone = zonen(b)
   const ecken = new Set(b.turbinen.flat())
-  const amTrafo = new Set(trafos(s).flatMap((t) => offeneNachbarn(b, t)))
+  const amVerbraucher = amNetz(s)
   const uran = P.flatMap((z, p) => (z?.teil === 'uran' ? [p] : []))
   const nebenUran = new Set(uran.flatMap((p) => offeneNachbarn(b, p)))
   const wasserNah = new Set(P.flatMap((z, p) => (z?.teil === 'wasser' ? offeneNachbarn(b, p) : [])))
   const eckNah = new Set([...ecken].flatMap((p) => warmeNachbarn(b, p)))
   const frei = Array.from({ length: n }, (_, p) => p).filter((p) => P[p] === null)
   const ufer = frei.filter((p) => b.ufer[p])
-  const laut = new Set(['uran', 'wasser', 'elektrizitaet', 'waerme'])
-  const ruhig = (p: number) => !b.kern[p] && !ecken.has(p) && !amTrafo.has(p) && offeneNachbarn(b, p).every((q) => !P[q] || !laut.has(P[q]!.teil))
+  const laut = new Set(['uran', 'wasser', 'elektrizitaet'])
+  const ruhig = (p: number) => !b.kern[p] && !ecken.has(p) && !amVerbraucher.has(p) && offeneNachbarn(b, p).every((q) => !P[q] || !laut.has(P[q]!.teil))
   const abstell = frei.filter((p) => b.endlager[p] && offeneNachbarn(b, p).every((q) => P[q]?.teil !== 'uran'))
   const weg = abstell.length ? abstell.slice(0, 3) : frei.filter(ruhig).slice(0, 3)
   const arbeitet = uran.filter((p) => arbeitend(s, p)).length
@@ -170,9 +175,8 @@ export function kandidaten(s: GameState): Plan[] {
           wasserNah.has(p) &&
           (b.kern[p] || (offeneNachbarn(b, p).some((q) => ecken.has(q) || (P[q]?.teil === 'wasser' && warmeNachbarn(b, q).some((r) => ecken.has(r)))))),
       )
-    if (teil === 'elektrizitaet') return frei.filter((p) => ecken.has(p) && amTrafo.has(p))
-    if (teil === 'stab') return frei.filter((p) => nebenUran.has(p) || (b.kern[p] && uran.some((u) => b.kern[u])))
-    if (teil === 'waerme') return frei.filter((p) => wasserNah.has(p) && !nebenUran.has(p))
+    if (teil === 'elektrizitaet') return frei.filter((p) => ecken.has(p) || amVerbraucher.has(p))
+    if (teil === 'stab') return frei.filter((p) => nebenUran.has(p))
     if (teil === 'schwarz') return weg
     return []
   }
@@ -189,23 +193,31 @@ export function kandidaten(s: GameState): Plan[] {
   if (arbeitet < 2) {
     const kalt = uran.filter((p) => !quelleGrund(s, p))
     const genug = (p: number) => offeneNachbarn(b, p).filter((q) => P[q] === null).length >= 3
-    // Nur an Turbinen, deren Strom ohne Umweg zum Trafo kommt.
-    const amNetz = new Set(b.turbinen.filter((e) => e.some((p) => amTrafo.has(p))).flat())
-    const orte = frei.filter((p) => genug(p) && (b.kern[p] || offeneNachbarn(b, p).some((q) => amNetz.has(q)))).slice(0, 12)
+    // Nur an Turbinen, deren Strom ohne Umweg ins Netz kommt.
+    const amNetzEcke = new Set(b.turbinen.filter((e) => e.some((p) => amVerbraucher.has(p))).flat())
+    const orte = frei.filter((p) => genug(p) && (b.kern[p] || offeneNachbarn(b, p).some((q) => amNetzEcke.has(q)))).slice(0, 12)
     for (const u1 of kalt.slice(0, 3))
       for (const a of orte) {
         if (zone[u1] !== zone[a]) continue
         for (const u2 of kalt) {
           if (u2 === u1 || zone[u2] !== zone[a]) continue
-          const partner = offeneNachbarn(b, a).filter((q) => q !== u1 && P[q] === null && genug(q))
-          for (const c of partner.slice(0, 2)) out.push([{ von: u1, nach: a }, { von: u2, nach: c }])
+          // Direkt daneben schaukeln sie sich bis 6 hoch, mit einer Lücke dazwischen regelt sie ein Stab.
+          const daneben = offeneNachbarn(b, a).filter((q) => q !== u1 && P[q] === null && genug(q))
+          const weiter = [...new Set(daneben.flatMap((m) => offeneNachbarn(b, m)))].filter((q) => q !== a && q !== u1 && P[q] === null && !daneben.includes(q) && genug(q))
+          for (const c of [...daneben.slice(0, 2), ...weiter.slice(0, 2)]) out.push([{ von: u1, nach: a }, { von: u2, nach: c }])
+          // Mit einer Lücke gleich einen Stab auf 4 hinein, dann regelt sich das Paar selbst.
+          for (const c of weiter.slice(0, 2)) {
+            const mitte = offeneNachbarn(b, a).find((m) => P[m] === null && offeneNachbarn(b, m).includes(c))
+            const stab = P.findIndex((z, r) => z?.teil === 'stab' && !quelleGrund(s, r) && zone[r] === zone[a])
+            if (mitte !== undefined && stab >= 0) out.push([{ von: u1, nach: a }, { von: u2, nach: c }, { von: stab, nach: mitte }, { von: mitte, nach: mitte, wert: 4 }])
+          }
         }
       }
   }
   P.forEach((z, p) => {
     if (!z || quelleGrund(s, p)) return
     if (b.ufer[p]) dazu(p, 'fluss')
-    else if (anUfer !== undefined && (z.teil === 'waerme' || (z.teil === 'schwarz' && !z.verseucht)) && zone[p] === zone[anUfer]) out.push([{ von: p, nach: anUfer }, { von: anUfer, nach: 'fluss' }])
+    else if (anUfer !== undefined && z.teil === 'schwarz' && !z.verseucht && zone[p] === zone[anUfer]) out.push([{ von: p, nach: anUfer }, { von: anUfer, nach: 'fluss' }])
     // Zwei arbeitende Uran genügen, sie schaukeln sich gegenseitig hoch.
     if (z.teil === 'uran' && arbeitet >= 2 && gelagert(s, p)) return
     if (z.teil === 'schwarz' && b.endlager[p]) return
@@ -282,8 +294,8 @@ export function plane(s: GameState, art: BotArt): GameState {
 }
 
 /**
- * Aufbau: Gibt es einen Lagerhof, kommt das Lager dorthin, Uran auf 0, 4 und 5, Stäbe auf 1 dazwischen.
- * Sonst je Uran ein ruhiger Platz abseits von Kern, Turbine und Ufer, mit einem Stab auf 1 daneben.
+ * Aufbau: Gibt es einen Lagerhof, kommen zwei Uran auf 0 und 4, Stäbe auf 1 dazwischen. Uran darf kein anderes Uran berühren.
+ * Was übrig ist, kommt auf ruhige Plätze abseits von Kern, Turbine, Netz und Ufer.
  */
 export function botAufbau(s: GameState): GameState {
   let x = s
@@ -294,7 +306,7 @@ export function botAufbau(s: GameState): GameState {
   }
   const hof = x.brett.teile.find((l) => seiteVon(l)?.lagerhof)
   if (hof) {
-    const muster: [number, Stueck['teil']][] = [[0, 'uran'], [1, 'stab'], [4, 'uran'], [3, 'stab'], [5, 'uran'], [2, 'stab']]
+    const muster: [number, Stueck['teil']][] = [[0, 'uran'], [1, 'stab'], [4, 'uran'], [3, 'stab'], [2, 'stab']]
     for (const [l, teil] of muster) {
       const p = ortVon(x.brett.breite, hof, l)
       if (x.plaetze[p]) continue
@@ -304,15 +316,13 @@ export function botAufbau(s: GameState): GameState {
   }
   const b = x.brett
   const ecken = new Set(b.turbinen.flat())
-  const amTrafo = new Set(trafos(x).flatMap((t) => nachbarn(b, t)))
-  const ruhig = (p: number) => !x.plaetze[p] && !b.kern[p] && !ecken.has(p) && !amTrafo.has(p) && !b.ufer[p]
+  const amVerbraucher = amNetz(x)
+  const ruhig = (p: number) => !x.plaetze[p] && !b.kern[p] && !ecken.has(p) && !amVerbraucher.has(p) && !b.ufer[p]
   for (let p = 0; p < plaetzeZahl(b) && x.kiste.uran > 0; p++) {
     if (!ruhig(p) || offeneNachbarn(b, p).some((q) => x.plaetze[q]?.teil === 'uran')) continue
-    const stab = offeneNachbarn(b, p).find((q) => ruhig(q))
-    if (x.kiste.stab > 0 && stab === undefined) continue
     lege('kiste-uran', p)
-    if (stab !== undefined && x.kiste.stab > 0) lege('kiste-stab', stab)
   }
+  for (let p = 0; p < plaetzeZahl(b) && x.kiste.stab > 0; p++) if (ruhig(p)) lege('kiste-stab', p)
   for (let p = 0; p < plaetzeZahl(b) && (x.kiste.uran > 0 || x.kiste.stab > 0); p++) {
     if (x.plaetze[p]) continue
     if (x.kiste.uran > 0) lege('kiste-uran', p)
@@ -328,9 +338,7 @@ export function willUebergeben(s: GameState, art: BotArt): boolean {
   const danach = lauf(s)
   const knallt = danach.phase === 'ende'
   // Vorsichtige übergeben nur eine Anlage, die eine Runde ohne Handgriff übersteht. Gierige geben gerade dann ab.
-  // Liegt kaltes Uran zwischen Spaltprodukten, wird erst aufgeräumt: Nur jetzt lassen sie sich bewegen.
-  const aufraeumen = s.plaetze.some((z, p) => z?.teil === 'uran' && z.wert === 1 && offeneNachbarn(s.brett, p).some((q) => s.plaetze[q]?.teil === 'schwarz'))
-  if (art === 'vorsichtig' || art === 'wechselnd') return s.rundenInSchicht >= st.schicht && !knallt && !aufraeumen && danach.stats.spaltprodukte === s.stats.spaltprodukte
+  if (art === 'vorsichtig' || art === 'wechselnd') return s.rundenInSchicht >= st.schicht && !knallt && danach.schaden === s.schaden
   return s.rundenInSchicht >= st.schicht || (s.rundenInSchicht >= 2 && knallt)
 }
 

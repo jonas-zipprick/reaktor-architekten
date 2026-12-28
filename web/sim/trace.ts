@@ -10,7 +10,7 @@ const zeichen = (s: GameState, p: number): string => {
   const k = s.brett.kern[p] ? '*' : s.brett.endlager[p] ? 'e' : s.brett.lagerhof[p] ? 'l' : ' '
   if (!z) return ` ${k}. `
   const v = z.verseucht ? 'g' : ' '
-  const c = { wasser: 'w', uran: 'U', elektrizitaet: 'e', stab: 'S', waerme: 'h', schwarz: 'x', trafo: 'T', netz: 'N' }[z.teil]
+  const c = { wasser: 'w', uran: 'U', elektrizitaet: 'e', stab: 'S', schwarz: 'x', netz: 'N' }[z.teil]
   return `${k}${c}${z.wert || ' '}${v}`
 }
 const bild = (s: GameState) => {
@@ -22,7 +22,7 @@ const bild = (s: GameState) => {
   }
 }
 while (s.phase !== 'ende' && s.runde <= Number(max)) {
-  console.log(`R${s.runde} S${s.schicht}.${s.rundenInSchicht} HG${s.handgriffe} Kasse ${s.schichtkasse}/${s.players[0].rubel} N${s.netzlast} [${s.verbraucher.join('')}] Kiste ${s.kiste.uran}/${s.kiste.stab} Fluss ${s.fluss.schwarz}/${s.fluss.gruen}`)
+  console.log(`R${s.runde} S${s.schicht}.${s.rundenInSchicht} HG${s.handgriffe} Kasse ${s.schichtkasse}/${s.players[0].rubel} Schaden ${s.schaden} Brennstoff ${s.stats.abbrand}/${s.balance.brennstoff} Kiste ${s.kiste.uran}/${s.kiste.stab} Fluss ${s.fluss.schwarz}/${s.fluss.gruen}`)
   bild(s)
   const vor = s.log.length
   s = botZug(s, art as BotArt)

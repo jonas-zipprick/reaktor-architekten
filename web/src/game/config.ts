@@ -8,13 +8,11 @@ export const DEFAULT_BALANCE: Balance = {
   uran: 3,
   staebe: 3,
   elektrizitaet: 4,
-  syncSchwelle: 4,
-  ueberspannungAb: 3,
-  verbraucher: 5,
-  startNetzlast: 3,
+  startVerbraucher: 1,
   anfahrPraemie: 5,
   brennstoff: 12,
   absturzAb: 2,
+  schadenGrenze: 5,
   flussStart: 2,
   flussStrafeJe: 3,
   startkapital: 10,
@@ -23,6 +21,7 @@ export const DEFAULT_BALANCE: Balance = {
 
 /** Was die Lehranlage anders hat als der Fünfjahresplan. */
 export const LEHR_BALANCE: Partial<Balance> = {
+  uran: 2,
   staebe: 2,
   elektrizitaet: 2,
   brennstoff: 8,

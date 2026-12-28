@@ -1,8 +1,7 @@
 /**
  * Prüft, dass kein Brett unspielbar sein kann.
  *
- * 1. Jede Seite jedes normalen Teils: keine Wand auf einem Durchgang, alle sechs Plätze hängen innen zusammen,
- *    ein Turbinenplatz liegt direkt am Trafo.
+ * 1. Jede Seite jedes normalen Teils: keine Wand auf einem Durchgang, alle sechs Plätze hängen innen zusammen.
  * 2. Alle Lagen von Netzteil, Endlagerteil und Lagerhof auf den 12 Feldern, mit beiden Seiten: 1320 × 8 = 10 560 Bretter.
  *    Die übrigen 9 Felder bekommen das ungünstigste normale Teil, ringsum dicht bis auf die Durchgänge. Was damit spielbar ist,
  *    ist mit jedem echten Teil spielbar, denn echte Teile haben höchstens weniger Wände am Rand und hängen innen zusammen.
@@ -10,7 +9,7 @@
  *
  * Aufruf: node sim/bretter.ts [zufallsbretter]
  */
-import { DURCHGAENGE, LEHR_TEILE, RAND, SONDERTEILE, TEILE, ZWEITE_TEILE, baueBrett, netzOrte, pruefeBrett, pruefeSeite, trafoOrte, zufallsTeile } from '../src/game/brett.ts'
+import { DURCHGAENGE, LEHR_TEILE, RAND, SONDERTEILE, TEILE, ZWEITE_TEILE, baueBrett, netzOrte, pruefeBrett, pruefeSeite, zufallsTeile } from '../src/game/brett.ts'
 import type { Seite } from '../src/game/brett.ts'
 import { hashSeed } from '../src/game/rng.ts'
 import type { TeilLage } from '../src/game/types.ts'
@@ -54,7 +53,7 @@ for (const a of felder)
         })
         const brett = baueBrett(3, 4, teile, eigene)
         const fest = new Set(netzOrte(teile, brett.breite))
-        const f = pruefeBrett(brett, fest, [])
+        const f = pruefeBrett(brett, fest)
         if (f.length) {
           fehler++
           if (fehler < 10) console.log(`Netz ${a}, Endlager ${b}, Lagerhof ${c}, Seiten ${m}: ${f.join('; ')}`)
@@ -67,8 +66,7 @@ const echt = (teile: TeilLage[], name: string) => {
   const spalten = Math.max(...teile.map((t) => t.x)) + 1
   const reihen = Math.max(...teile.map((t) => t.y)) + 1
   const brett = baueBrett(spalten, reihen, teile)
-  const trafos = trafoOrte(teile, brett.breite)
-  const f = pruefeBrett(brett, new Set([...trafos, ...netzOrte(teile, brett.breite)]), trafos)
+  const f = pruefeBrett(brett, new Set(netzOrte(teile, brett.breite)))
   if (f.length) {
     fehler++
     if (fehler < 20) console.log(`${name}: ${f.join('; ')}`)

@@ -79,13 +79,6 @@ export function uranWirkt(b: Brett, plaetze: (Stueck | null)[], p: number): numb
   return [...out]
 }
 
-/** Ein Stab direkt daneben hält Uran auf, das so viel oder mehr zeigt wie er. */
-export const stabHaelt = (b: Brett, plaetze: (Stueck | null)[], p: number): boolean => {
-  const u = plaetze[p]
-  if (!u) return false
-  return offeneNachbarn(b, p).some((q) => plaetze[q]?.teil === 'stab' && u.wert >= plaetze[q]!.wert)
-}
-
 /* ---------- Brettteile ---------- */
 
 /** Ein Teil hat 3 × 2 Plätze. Örtliche Nummern: obere Reihe 0 1 2, untere Reihe 3 4 5 (um einen halben Platz nach rechts versetzt). */
@@ -93,14 +86,13 @@ export interface Seite {
   name: string
   text: string
   kern?: boolean
-  trafo?: number
   turbine?: [number, number, number]
   /** Kanten innen „a-b“ oder zum Nachbarteil „a:Richtung“. */
   dicht?: string[]
   tauscher?: string[]
   /** Gedruckte Löcher: offene Kanten in einer Wand. */
   loch?: string[]
-  /** Das Netzteil: auf den Plätzen 0 bis 4 die Verbraucher, auf 5 die Netzlast. */
+  /** Das Netzteil: sechs Verbraucher, offen zu allen Seiten. */
   netz?: boolean
   endlager?: boolean
   /** Die ummauerten Plätze des Lagerhofs. */
@@ -153,23 +145,23 @@ export const TEILE: TeilBauplan[] = [
   },
   {
     id: 'T1',
-    name: 'Trafoteil 1',
+    name: 'Turbinenteil 1',
     seiten: [
-      { name: 'A', text: 'Trafo mit Turbine daneben, dichte Wand unten links.', trafo: 2, turbine: [0, 1, 3], dicht: ['3:SW', '3:SO', '4:SO'] },
-      { name: 'Lehrseite', text: 'Trafo mit Turbine daneben.', trafo: 2, turbine: [0, 1, 3], lehre: true },
+      { name: 'A', text: 'Turbine oben links, dichte Wand unten links.', turbine: [0, 1, 3], dicht: ['3:SW', '3:SO', '4:SO'] },
+      { name: 'Lehrseite', text: 'Turbine oben links.', turbine: [0, 1, 3], lehre: true },
     ],
   },
   {
     id: 'T2',
-    name: 'Trafoteil 2',
+    name: 'Turbinenteil 2',
     seiten: [
-      { name: 'A', text: 'Trafo unten links, Turbine rechts, dichte Wand oben, Wärmetauscher rechts.', trafo: 3, turbine: [4, 5, 2], dicht: ['0:NW', '0:NO', '1:NO'], tauscher: ['5:O'] },
-      { name: 'B', text: 'Trafo oben links, Turbine daneben, dichte Wand rechts mit Loch.', trafo: 0, turbine: [1, 2, 4], dicht: ['5:O', '5:SO'], loch: ['2:O'] },
+      { name: 'A', text: 'Turbine rechts, dichte Wand oben, Wärmetauscher rechts.', turbine: [4, 5, 2], dicht: ['0:NW', '0:NO', '1:NO'], tauscher: ['5:O'] },
+      { name: 'B', text: 'Turbine oben, dichte Wand rechts mit Loch.', turbine: [1, 2, 4], dicht: ['5:O', '5:SO'], loch: ['2:O'] },
     ],
   },
   {
     id: 'U1',
-    name: 'Turbinenteil',
+    name: 'Turbinenteil 3',
     seiten: [
       { name: 'A', text: 'Turbine unten, dichte Wand links mit Loch.', turbine: [3, 4, 1], dicht: ['0:SW', '3:W'], loch: ['0:W'] },
       { name: 'B', text: 'Turbine rechts, Wärmetauscher links.', turbine: [1, 2, 4], tauscher: ['0:SW', '3:W'], dicht: ['5:SO'] },
@@ -211,8 +203,8 @@ export const TEILE: TeilBauplan[] = [
     id: 'N',
     name: 'Netzteil',
     seiten: [
-      { name: 'A', text: 'Fünf Verbraucher und die Netzlast, ummauert, mit Löchern an den vier Durchgängen.', netz: true, dicht: ringsum(DURCH), loch: DURCH },
-      { name: 'B', text: 'Fünf Verbraucher und die Netzlast, ummauert, mit Löchern an den vier Durchgängen.', netz: true, dicht: ringsum(DURCH), loch: DURCH },
+      { name: 'A', text: 'Sechs Verbraucher, ohne Wand.', netz: true },
+      { name: 'B', text: 'Sechs Verbraucher, ohne Wand.', netz: true },
     ],
   },
   {
@@ -306,20 +298,13 @@ export function baueBrett(spalten: number, reihen: number, teile: TeilLage[], se
   return b
 }
 
-export function trafoOrte(teile: TeilLage[], breite: number): number[] {
-  return teile.flatMap((lage) => {
-    const t = seiteVon(lage)?.trafo
-    return t === undefined ? [] : [ortVon(breite, lage, t)]
-  })
-}
-
-/** Die sechs Plätze des Netzteils: fünf Verbraucher, dann die Netzlast. */
+/** Die sechs Plätze des Netzteils, auf jedem ein Verbraucher. */
 export function netzOrte(teile: TeilLage[], breite: number): number[] {
   const lage = teile.find((l) => seiteVon(l)?.netz)
   return lage ? [0, 1, 2, 3, 4, 5].map((l) => ortVon(breite, lage, l)) : []
 }
 
-/** Die Lehranlage: zwei mal drei Teile, immer gleich gelegt. Oben Endlager und Netz, darunter Kern und Trafo, unten zwei Rohrteile am Ufer. */
+/** Die Lehranlage: zwei mal drei Teile, immer gleich gelegt. Oben Endlager und Netz, darunter Kern und Turbine, unten zwei Rohrteile am Ufer. */
 export const LEHR_TEILE: TeilLage[] = [
   { id: 'E', seite: 'A', x: 0, y: 0 },
   { id: 'N', seite: 'A', x: 1, y: 0 },
@@ -369,22 +354,14 @@ export function pruefeSeite(seite: Seite): string[] {
     eltern[w(a)] = w(c)
   }
   if (new Set([0, 1, 2, 3, 4, 5].map(w)).size > 1) fehler.push('Plätze hängen innen nicht zusammen')
-  if (seite.trafo !== undefined && seite.turbine) {
-    const t = seite.trafo
-    const an = seite.turbine.some((l) => {
-      const k = l < t ? `${l}-${t}` : `${t}-${l}`
-      return INNEN.includes(k) && !zu.includes(k)
-    })
-    if (!an) fehler.push('Kein Turbinenplatz direkt am Trafo')
-  }
   return fehler
 }
 
 /**
- * Prüft ein Brett mit seinen festen Teilen (Trafos, Netz): Alle freien Plätze müssen in einer Zone liegen, also jeder Kern,
- * jede Turbine, jeder Trafo, das Endlager und der Lagerhof. Und es muss einen freien Uferplatz geben, an dem Wasser ankommt.
+ * Prüft ein Brett mit dem festen Netz: Alle freien Plätze müssen in einer Zone liegen, also jeder Kern, jede Turbine,
+ * das Endlager und der Lagerhof. Und es muss einen freien Uferplatz geben, an dem Wasser ankommt. Das Netz muss von dort erreichbar sein.
  */
-export function pruefeBrett(b: Brett, fest: Set<number>, trafos: number[]): string[] {
+export function pruefeBrett(b: Brett, fest: Set<number>): string[] {
   const fehler: string[] = []
   const z = zonen(b)
   const frei = Array.from({ length: plaetzeZahl(b) }, (_, p) => p).filter((p) => !fest.has(p))
@@ -394,8 +371,7 @@ export function pruefeBrett(b: Brett, fest: Set<number>, trafos: number[]): stri
   const abseits = frei.filter((p) => z[p] !== haupt)
   if (abseits.length) fehler.push(`Plätze abseits: ${abseits.join(', ')}`)
   if (!frei.some((p) => b.ufer[p] && z[p] === haupt)) fehler.push('Kein freier Uferplatz')
-  for (const t of trafos) {
-    if (!offeneNachbarn(b, t).some((q) => !fest.has(q) && z[q] === haupt)) fehler.push(`Trafo ${t} ist eingemauert`)
-  }
+  const netz = [...fest]
+  if (netz.length && !netz.some((t) => offeneNachbarn(b, t).some((q) => !fest.has(q) && z[q] === haupt))) fehler.push('Das Netz ist eingemauert')
   return fehler
 }

@@ -68,7 +68,7 @@ if (!isMainThread) {
   const zeile = (name: string, ps: PartieErgebnis[]) => {
     const z = fasseZusammen(ps)
     console.log(
-      `${name.padEnd(22)} n=${z.partien} Runden ${z.runden10}/${z.rundenMedian}/${z.runden90} max ${z.rundenMax} lebt ${(z.ueberleben * 100).toFixed(0)}% nie am Netz ${(z.nichtAngefahren * 100).toFixed(0)}% an R${z.anfahrMedian} Rubel ~${z.rubelMedian} (${z.rubelSchnitt.toFixed(0)}) Wassili ${(z.wassili * 100).toFixed(0)}% Schicht ${z.schichtlaenge.toFixed(1)} Blackout ${z.blackout.toFixed(1)} Übersp. ${z.ueberspannung.toFixed(1)} Strom ${z.strom.toFixed(0)} Spaltpr. ${z.spaltprodukte.toFixed(1)} verseucht ${z.verseucht.toFixed(1)} Natur warf in ${(z.naturGeworfen * 100).toFixed(0)}% (${z.naturWuerfe.toFixed(1)}×) Fluss grün max ~${z.flussMax}`,
+      `${name.padEnd(22)} n=${z.partien} Runden ${z.runden10}/${z.rundenMedian}/${z.runden90} max ${z.rundenMax} lebt ${(z.ueberleben * 100).toFixed(0)}% nie am Netz ${(z.nichtAngefahren * 100).toFixed(0)}% an R${z.anfahrMedian} Rubel ~${z.rubelMedian} (${z.rubelSchnitt.toFixed(0)}) Wassili ${(z.wassili * 100).toFixed(0)}% Schicht ${z.schichtlaenge.toFixed(1)} Strom ${z.strom.toFixed(0)} Brennstoff ${z.abbrand.toFixed(1)} Schaden ${z.schaden.toFixed(1)} verseucht ${z.verseucht.toFixed(1)} Natur warf in ${(z.naturGeworfen * 100).toFixed(0)}% (${z.naturWuerfe.toFixed(1)}×) Fluss grün max ~${z.flussMax}`,
     )
     console.log(`${''.padEnd(22)} ${Object.entries(z.ursachen).map(([k, v]) => `${k}: ${v}`).join(' · ')}`)
   }

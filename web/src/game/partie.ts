@@ -1,11 +1,11 @@
-import { LEHR_TEILE, ZWEITE_TEILE, baueBrett, netzOrte, plaetzeZahl, trafoOrte, zufallsTeile } from './brett.ts'
+import { LEHR_TEILE, ZWEITE_TEILE, baueBrett, netzOrte, plaetzeZahl, zufallsTeile } from './brett.ts'
 import { DEFAULT_BALANCE, LEHR_BALANCE, ZWEITE_BALANCE, mergeBalance } from './config.ts'
 import { hashSeed } from './rng.ts'
-import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB, verbraucherWuerfeln } from './runde.ts'
+import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB } from './runde.ts'
 import type { Balance, GameState, Player, Result, Step, Stueck, Szenario, TeilLage } from './types.ts'
 import { cloneState, handgriffeFuer } from './zuege.ts'
 
-export const VERSION = 21
+export const VERSION = 22
 
 export type { Szenario }
 
@@ -26,8 +26,8 @@ export interface Start {
 export const LEHR = {
   wasser: [13, 14, 15, 21],
   elektrizitaet: 16,
-  /** In dieser Reihenfolge holt Wassili das Uran, damit das letzte zwischen beiden Stäben liegen bleibt. */
-  lagerUran: [2, 7, 0],
+  /** Die zwei Uran berühren sich nicht, die Stäbe auf 1 dazwischen verbinden nichts. */
+  lagerUran: [7, 0],
   lagerStaebe: [1, 6],
   uran: [20, 18],
   luecke: 19,
@@ -53,8 +53,7 @@ export function neuePartie(start: Start): GameState {
   const reihen = Math.max(...teile.map((t) => t.y)) + 1
   const brett = baueBrett(spalten, reihen, teile)
   const plaetze: (Stueck | null)[] = Array(plaetzeZahl(brett)).fill(null)
-  for (const t of trafoOrte(teile, brett.breite)) plaetze[t] = { teil: 'trafo', wert: 0, verseucht: false }
-  netzOrte(teile, brett.breite).forEach((p, i) => (plaetze[p] = { teil: 'netz', wert: i, verseucht: false }))
+  for (const p of netzOrte(teile, brett.breite)) plaetze[p] = { teil: 'netz', wert: balance.startVerbraucher, verseucht: false }
   const vorbereitet = lehre && !start.teile
   if (vorbereitet) {
     for (const p of LEHR.wasser) plaetze[p] = { teil: 'wasser', wert: 1, verseucht: false }
@@ -75,9 +74,7 @@ export function neuePartie(start: Start): GameState {
     plaetze,
     kiste: vorbereitet ? { uran: 0, stab: 0 } : { uran: balance.uran, stab: balance.staebe },
     fluss: { schwarz: balance.flussStart, gruen: 0 },
-    verbraucher: [],
-    netzlast: balance.startNetzlast,
-    amNetz: [],
+    schaden: 0,
     offen: [],
     players,
     aktiv: 0,
@@ -92,11 +89,10 @@ export function neuePartie(start: Start): GameState {
     balance,
     log: [],
     kette: [],
-    stats: { strom: 0, lieferungen: 0, ueberspannung: 0, blackout: 0, spaltprodukte: 0, kabelbrand: 0, flussStrafen: 0, anfahrRunde: 0, schichten: 1, verseucht: 0, schichtBuch: [] },
+    stats: { strom: 0, lieferungen: 0, abbrand: 0, kabelbrand: 0, flussStrafen: 0, anfahrRunde: 0, schichten: 1, verseucht: 0, schichtBuch: [] },
     ende: null,
     begonnen: 0,
   }
-  verbraucherWuerfeln(s)
   return s
 }
 
@@ -151,7 +147,7 @@ function schluss(s: GameState, ort: number, wassili: boolean, art: 'schmelze' | 
 function schmelzSchritt(s: GameState, ort: number): Step {
   return {
     titel: 'Kernschmelze',
-    zeilen: [{ text: 'Kein freier Platz mehr neben dem Uran. Der Kern schmilzt.', ton: 'schlimm' }],
+    zeilen: [{ text: `${s.balance.schadenGrenze} Schadensmarker. Der Kern schmilzt.`, ton: 'schlimm' }],
     orte: [ort],
     treffer: [ort],
     nachher: cloneState(s),
@@ -167,7 +163,7 @@ function abschliessen(s: GameState, leise: boolean, steps: Step[], wurf: boolean
     return { state: next, steps: [...steps, ...b.steps] }
   }
   next.phase = 'spiel'
-  if (next.stats.spaltprodukte >= next.balance.brennstoff) {
+  if (next.stats.abbrand >= next.balance.brennstoff) {
     next.players[next.aktiv].runden += next.wassili ? 0 : 1
     if (next.wassili) next.schichtkasse = 0
     else next.rundenInSchicht += 1
@@ -175,7 +171,7 @@ function abschliessen(s: GameState, leise: boolean, steps: Step[], wurf: boolean
     next.phase = 'ende'
     next.ende = { art: 'abgebrannt', ort: -1, spieler: next.players[next.aktiv].name, verloren: 0, strafe: 0, wassili: next.wassili, kette: next.kette.slice(-6) }
     next.log.push({ runde: next.runde, text: 'Der Brennstoff ist abgebrannt. Das Werk fährt herunter, es wird abgerechnet.', ton: 'info' })
-    if (!leise) b.steps.push({ titel: 'Brennstoff abgebrannt', zeilen: [{ text: 'Das letzte Spaltprodukt ist gefallen. Das Werk fährt herunter, es wird abgerechnet.', ton: 'info' }], orte: [], treffer: [], nachher: cloneState(next) })
+    if (!leise) b.steps.push({ titel: 'Brennstoff abgebrannt', zeilen: [{ text: 'Der Brennstoff ist verbraucht. Das Werk fährt herunter, es wird abgerechnet.', ton: 'info' }], orte: [], treffer: [], nachher: cloneState(next) })
     return { state: next, steps: [...steps, ...b.steps] }
   }
   if (next.wassili) {
@@ -195,12 +191,7 @@ function abschliessen(s: GameState, leise: boolean, steps: Step[], wurf: boolean
 /** Legt, was eindeutig ist, und fragt sonst. auto: alles selbst legen (Bots, Wassili, Simulation). */
 function weiterLegen(s: GameState, leise: boolean, auto: boolean, steps: Step[], wurf = true): Ablauf {
   const vorher = s.offen.length
-  const ort = legeEindeutige(s, auto)
-  if (ort !== null) {
-    schluss(s, ort, s.wassili)
-    if (!leise) steps.push(schmelzSchritt(s, ort))
-    return { state: s, steps }
-  }
+  legeEindeutige(s, auto)
   if (s.offen.length > 0) {
     s.phase = 'platzieren'
     if (!leise && vorher > s.offen.length) steps.push({ titel: 'Legen', zeilen: [{ text: 'Was nur einen Platz hatte, liegt.', ton: 'info' }], orte: [], treffer: [], nachher: cloneState(s) })
@@ -216,6 +207,11 @@ function weiterLegen(s: GameState, leise: boolean, auto: boolean, steps: Step[],
  */
 export function rundeBeenden(s: GameState, leise = false, auto = false, wurf = true): Ablauf {
   const a = rundenEndeA(s, leise)
+  if (a.geschmolzen !== null) {
+    schluss(a.state, a.geschmolzen, a.state.wassili)
+    if (!leise) a.steps.push(schmelzSchritt(a.state, a.geschmolzen))
+    return { state: a.state, steps: a.steps }
+  }
   return weiterLegen(a.state, leise, auto || a.state.wassili, a.steps, wurf)
 }
 

@@ -1,4 +1,4 @@
-import { offeneNachbarn, plaetzeZahl, zonen } from './brett.ts'
+import { plaetzeZahl, zonen } from './brett.ts'
 import type { Ablage, GameState, Ort, Result, Stueck, Teil, Zug } from './types.ts'
 
 export const ABLAGEN: Ablage[] = ['fluss', 'vorrat', 'kiste-uran', 'kiste-stab']
@@ -15,10 +15,8 @@ export const TEIL_NAME: Record<Teil, string> = {
   uran: 'Uran',
   elektrizitaet: 'Elektrizität',
   stab: 'Kontrollstab',
-  waerme: 'Wärme',
   schwarz: 'Schwarzer Chip',
-  trafo: 'Trafo',
-  netz: 'Netz',
+  netz: 'Verbraucher',
 }
 
 export const istAblage = (o: Ort): o is Ablage => typeof o === 'string'
@@ -30,8 +28,6 @@ export function cloneState(s: GameState): GameState {
     plaetze: s.plaetze.map((z) => (z ? { ...z } : null)),
     kiste: { ...s.kiste },
     fluss: { ...s.fluss },
-    verbraucher: s.verbraucher.slice(),
-    amNetz: s.amNetz.slice(),
     offen: s.offen.map((o) => ({ ...o })),
     players: s.players.map((p) => ({ ...p })),
     log: s.log.slice(),
@@ -47,20 +43,12 @@ export function handgriffeFuer(s: GameState, rundenInSchicht: number): number {
   return Math.max(b.minHandgriffe, b.handgriffe - muede)
 }
 
-/** Spaltprodukt: schwarzer Chip mit grüner Scheibe. Er bleibt liegen, solange Uran daneben mehr als 1 zeigt, und darf nicht in den Fluss. */
-export const istSpaltprodukt = (z: Stueck | null | undefined): boolean => Boolean(z && z.teil === 'schwarz' && z.verseucht)
-
 /** Elektrizitätswürfel, die gerade im Spiel sind. */
 export const elektrizitaetImSpiel = (s: GameState): number => s.plaetze.filter((z) => z?.teil === 'elektrizitaet').length
 
-/** Freie Plätze direkt neben einem Trafo: Dort erscheint neue Elektrizität. */
-export function amTrafo(s: GameState): Set<number> {
-  const out = new Set<number>()
-  s.plaetze.forEach((z, p) => {
-    if (z?.teil !== 'trafo') return
-    for (const q of offeneNachbarn(s.brett, p)) if (!s.plaetze[q]) out.add(q)
-  })
-  return out
+/** Freie Plätze an einer Turbine: Dort erscheint neue Elektrizität. */
+export function anTurbine(s: GameState): Set<number> {
+  return new Set(s.brett.turbinen.flat().filter((p) => !s.plaetze[p]))
 }
 
 /** Was eine Ablage hergibt, oder warum nicht. */
@@ -85,11 +73,9 @@ export function quelleGrund(s: GameState, von: Ort): string | null {
   }
   const z = s.plaetze[von]
   if (!z) return 'Hier liegt nichts.'
-  if (z.teil === 'trafo') return 'Der Trafo ist fest auf das Brett gedruckt.'
-  if (z.teil === 'netz') return 'Das Netz ist fest auf das Brett gedruckt. Die Würfel wirft das Rundenende.'
+  if (z.teil === 'netz') return 'Die Verbraucher bleiben im Netz. Elektrizität daneben zieht sie hoch.'
   if (s.phase === 'aufbau') return z.teil === 'uran' || z.teil === 'stab' ? null : 'Beim Aufbau legt man nur Uran und Stäbe.'
   if (z.teil === 'uran' && z.wert > 1) return 'Uran lässt sich nur bewegen, solange es 1 zeigt.'
-  if (istSpaltprodukt(z) && offeneNachbarn(s.brett, von).some((q) => s.plaetze[q]?.teil === 'uran' && s.plaetze[q]!.wert > 1)) return 'Ein Spaltprodukt bleibt liegen, solange Uran daneben mehr als 1 zeigt.'
   return null
 }
 
@@ -108,15 +94,15 @@ export function zielGrund(s: GameState, von: Ort, nach: Ort, zone = zonen(s.bret
     if (nach < 0 || nach >= plaetzeZahl(s.brett)) return 'Kein Platz.'
     if (s.plaetze[nach]) return 'Der Platz ist belegt.'
     if (von === 'fluss') return s.brett.ufer[nach] ? null : 'Wasser aus dem Fluss kommt nur am Ufer an, in der untersten Reihe.'
-    if (von === 'vorrat') return amTrafo(s).has(nach) ? null : 'Neue Elektrizität kommt nur direkt neben einen Trafo.'
+    if (von === 'vorrat') return anTurbine(s).has(nach) ? null : 'Neue Elektrizität kommt nur an eine Turbine.'
     if (zone[von as number] !== zone[nach]) return 'Eine Wand trennt die Zonen. Durch ein Loch ginge es.'
     return null
   }
   const z = s.plaetze[von as number] as Stueck
   if (nach !== 'fluss') return 'Dorthin kommt nichts zurück.'
   if (!s.brett.ufer[von as number]) return 'In den Fluss kippt man nur vom Ufer aus, aus der untersten Reihe.'
-  if (teil === 'wasser' || teil === 'waerme') return null
-  if (teil === 'schwarz') return z.verseucht ? 'Ein Spaltprodukt kommt nicht in den Fluss. Trag es ins Endlager.' : null
+  if (teil === 'wasser') return null
+  if (teil === 'schwarz') return z.verseucht ? 'Ein verseuchter Chip kommt nicht in den Fluss. Trag ihn ins Endlager.' : null
   return `${TEIL_NAME[teil]} gehört nicht in den Fluss.`
 }
 
