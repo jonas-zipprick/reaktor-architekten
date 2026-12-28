@@ -396,6 +396,36 @@ describe('Turbine und Netz', () => {
     expect(r.state.schichtkasse).toBe(0)
   })
 
+  it('Rundenende zeigt Würfeln und Ziehen getrennt, die Turbine vor der Zerstörung', () => {
+    const s = leer()
+    s.rng = 7
+    s.plaetze[7] = st('netz', 3)
+    s.plaetze[8] = st('elektrizitaet', 4)
+    const wurf = 1 + nextInt({ rng: s.rng }, 6)
+    const a = rundeBeenden(s, false, true)
+    const wuerfeln = a.steps.find((x) => x.titel === 'Würfeln')
+    const ziehen = a.steps.find((x) => x.titel === 'Ziehen')
+    expect(wuerfeln?.nachher.plaetze[7]?.wert).toBe(wurf)
+    expect(wuerfeln?.nachher.plaetze[8]?.wert).toBe(4)
+    if (wurf !== 4) {
+      expect(ziehen?.nachher.plaetze[8]?.wert).toBe(wurf > 4 ? 5 : 3)
+      expect(a.steps.findIndex((x) => x.titel === 'Würfeln')).toBeLessThan(a.steps.findIndex((x) => x.titel === 'Ziehen'))
+    }
+
+    const t = leer({ turbinen: [[1, 2, 8]] })
+    t.plaetze[1] = st('wasser', 3)
+    t.plaetze[7] = st('elektrizitaet', 5)
+    t.plaetze[8] = st('netz', 3)
+    const b = rundeBeenden(t, false, true)
+    const turbine = b.steps.find((x) => x.titel === 'Turbinen')
+    const tot = b.steps.find((x) => x.titel === 'Zerstörung')
+    expect(turbine?.nachher.plaetze[7]?.wert).toBe(6)
+    expect(turbine?.nachher.plaetze[8]?.teil).toBe('netz')
+    expect(tot?.nachher.plaetze[8]).toBeNull()
+    expect(b.steps.findIndex((x) => x.titel === 'Turbinen')).toBeLessThan(b.steps.findIndex((x) => x.titel === 'Zerstörung'))
+    expect(b.steps.some((x) => x.titel === 'Würfeln')).toBe(false)
+  })
+
   it('steigt die Frequenz auf 6, ist der Verbraucher weg, bevor er würfelt', () => {
     const s = leer({ turbinen: [[1, 2, 8]] })
     s.plaetze[1] = st('wasser', 3)

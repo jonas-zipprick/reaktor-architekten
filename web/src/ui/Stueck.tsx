@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Stueck } from '../game/types.ts'
 
 const AUGEN: Record<number, [number, number][]> = {
@@ -60,10 +61,42 @@ export function Scheibe({ farbe, s = 1 }: { farbe: 'gruen' | 'schwarz' | 'grau' 
   )
 }
 
-/** Ein Stück, wie es auf einem Platz liegt. Darunter liegt, was es mitträgt: grüne Scheibe, schwarzer Chip. */
-export function StueckBild({ z, s = 1 }: { z: Stueck; s?: number }) {
+const wuerfelArt = (z: Stueck): keyof typeof WUERFEL_FARBE | null => {
+  if (z.teil === 'wasser') return z.wert >= 2 ? 'dampf' : 'wasser'
+  if (z.teil === 'uran' || z.teil === 'elektrizitaet' || z.teil === 'stab') return z.teil
+  if (z.teil === 'netz') return 'verbraucher'
+  return null
+}
+
+/** Dreht einen Würfel sichtbar von der alten auf die neue Augenzahl. weg: er dreht sich und verschwindet. */
+export function WuerfelDrehung({ art, von, nach, s = 1, werk = false, dauer, weg = false }: { art: keyof typeof WUERFEL_FARBE; von: number; nach: number; s?: number; werk?: boolean; dauer: number; weg?: boolean }) {
+  const reduziert = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  const [wert, setWert] = useState(reduziert && !weg ? nach : von)
+  useEffect(() => {
+    if (reduziert) {
+      setWert(nach)
+      return
+    }
+    setWert(von)
+    if (weg) return
+    const t = window.setTimeout(() => setWert(nach), Math.round(dauer * 0.48))
+    return () => window.clearTimeout(t)
+  }, [von, nach, dauer, weg, reduziert])
+  const gezeigt = art === 'wasser' || art === 'dampf' ? (wert >= 2 ? 'dampf' : 'wasser') : art
+  return (
+    <g className={weg ? 'wuerfel-weg' : 'wuerfel-kippt'} style={{ ['--dreh' as string]: `${dauer}ms` }}>
+      <Wuerfel art={gezeigt} wert={wert} s={s} />
+      {werk && <circle r={0.64 * s} fill="none" stroke="#6b3f08" strokeWidth={0.08 * s} />}
+    </g>
+  )
+}
+
+/** Ein Stück, wie es auf einem Platz liegt. Darunter liegt, was es mitträgt: grüne Scheibe, schwarzer Chip. vorher dreht den Würfel, wenn sich sein Wert geändert hat. */
+export function StueckBild({ z, s = 1, vorher = null, dauer = 0 }: { z: Stueck; s?: number; vorher?: Stueck | null; dauer?: number }) {
   const unter = z.verseucht && z.teil !== 'schwarz'
   if (z.teil === 'netz') return null
+  const art = wuerfelArt(z)
+  const dreht = Boolean(dauer && vorher && art && vorher.teil === z.teil && vorher.wert !== z.wert)
   return (
     <g>
       {z.schmutzig && (
@@ -76,11 +109,15 @@ export function StueckBild({ z, s = 1 }: { z: Stueck; s?: number }) {
           <Scheibe farbe="gruen" s={0.7 * s} />
         </g>
       )}
-      {z.teil === 'wasser' && <Wuerfel art={z.wert >= 2 ? 'dampf' : 'wasser'} wert={z.wert} s={0.9 * s} />}
-      {z.teil === 'uran' && <Wuerfel art="uran" wert={z.wert} s={0.9 * s} />}
-      {z.teil === 'elektrizitaet' && <Wuerfel art="elektrizitaet" wert={z.wert} s={0.9 * s} />}
-      {z.teil === 'elektrizitaet' && z.werk && <circle r={0.58 * s} fill="none" stroke="#6b3f08" strokeWidth={0.07 * s} />}
-      {z.teil === 'stab' && <Wuerfel art="stab" wert={z.wert} s={0.9 * s} />}
+      {dreht && art && vorher ? <WuerfelDrehung art={art === 'dampf' || art === 'wasser' ? 'wasser' : art} von={vorher.wert} nach={z.wert} s={0.9 * s} werk={Boolean(z.werk)} dauer={dauer} /> : (
+        <>
+          {z.teil === 'wasser' && <Wuerfel art={z.wert >= 2 ? 'dampf' : 'wasser'} wert={z.wert} s={0.9 * s} />}
+          {z.teil === 'uran' && <Wuerfel art="uran" wert={z.wert} s={0.9 * s} />}
+          {z.teil === 'elektrizitaet' && <Wuerfel art="elektrizitaet" wert={z.wert} s={0.9 * s} />}
+          {z.teil === 'elektrizitaet' && z.werk && <circle r={0.58 * s} fill="none" stroke="#6b3f08" strokeWidth={0.07 * s} />}
+          {z.teil === 'stab' && <Wuerfel art="stab" wert={z.wert} s={0.9 * s} />}
+        </>
+      )}
       {z.teil === 'schwarz' && (
         <>
           {z.verseucht && (

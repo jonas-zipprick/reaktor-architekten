@@ -33,8 +33,8 @@ export interface Blick {
 }
 
 const DAUER = {
-  ruhig: { schritt: 1100, zeile: 450, deckel: 2600 },
-  flott: { schritt: 450, zeile: 160, deckel: 1000 },
+  ruhig: { schritt: 1700, zeile: 280, deckel: 2800 },
+  flott: { schritt: 800, zeile: 120, deckel: 1200 },
   aus: { schritt: 0, zeile: 0, deckel: 0 },
 } as const
 
@@ -341,7 +341,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   }, [s, film, hand])
 
   return {
-    s, zeige, film, hand, meldung, zuletzt, ziele, blick, rekord, stabWert,
+    s, zeige, film, hand, meldung, zuletzt, ziele, blick, rekord, stabWert, tempo: einst.tempo,
     kannZurueck: verlauf.length > 0 && !film, kannRundeZurueck: runden.length > 0,
     beginne, lade, nimm, legZurueck, lege, stelle, setStabWert, fertigAufbau, platziere, beendeRunde, uebergib, zurueck, rundeZurueck, antritt, beendePartie, aendere,
     weiter, ueberspringen, melde,

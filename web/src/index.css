@@ -459,6 +459,34 @@ p {
   }
 }
 
+.wuerfel-kippt,
+.wuerfel-weg {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.wuerfel-kippt {
+  animation: wuerfel-kippt var(--dreh, 900ms) ease-in-out both;
+}
+
+.wuerfel-weg {
+  animation: wuerfel-weg var(--dreh, 900ms) ease-in both;
+}
+
+@keyframes wuerfel-kippt {
+  0% { transform: scale(1); }
+  38% { transform: scale(0.18, 1.06); }
+  50% { transform: scale(0.06, 1.08); }
+  62% { transform: scale(0.18, 1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes wuerfel-weg {
+  0% { transform: scale(1); opacity: 1; }
+  45% { transform: scale(0.2, 1.05); opacity: 1; }
+  100% { transform: scale(0.1); opacity: 0; }
+}
+
 .dreht {
   animation: dreht 1.6s linear infinite;
   transform-box: fill-box;

@@ -105,10 +105,17 @@ function turbinen(s: GameState, pr: Protokoll): void {
     orte.push(...ecke, ziel)
     zeilen.push({ text: `Turbine: ${dampf.length} Dampf ${dampf.length === 1 ? 'sinkt' : 'sinken'} um 1, die Frequenz steigt auf ${e.wert}.`, ton: 'gut' })
   }
+  pr.schritt('Turbinen', zeilen, orte)
+  zerstoerungSchritt(s, pr)
+}
+
+/** Zerstört Verbraucher an einer Frequenz von 1 oder 6 und zeigt das als eigenen Schritt. */
+function zerstoerungSchritt(s: GameState, pr: Protokoll): void {
   const vorher = verbraucherOrte(s)
   const tot = zerstoereVerbraucher(s)
-  if (tot) zeilen.push({ text: `${tot} Verbraucher ${tot === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf 1 oder 6.`, ton: 'schlimm' })
-  pr.schritt('Turbinen', zeilen, orte, vorher.filter((p) => s.plaetze[p] === null))
+  if (!tot) return
+  const weg = vorher.filter((p) => s.plaetze[p] === null)
+  pr.schritt('Zerstörung', [{ text: `${tot} Verbraucher ${tot === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf 1 oder 6.`, ton: 'schlimm' }], weg, weg)
 }
 
 /**
@@ -118,9 +125,6 @@ function turbinen(s: GameState, pr: Protokoll): void {
  * Sobald ein Verbraucher einen Frequenzwürfel mit 1 oder 6 berührt, wird er sofort zerstört.
  */
 function netz(s: GameState, pr: Protokoll): void {
-  const zeilen: Zeile[] = []
-  const orte: number[] = []
-  const treffer: number[] = []
   const verbraucher = verbraucherOrte(s)
   if (verbraucher.length) {
     let summe = 0
@@ -128,13 +132,12 @@ function netz(s: GameState, pr: Protokoll): void {
       const wurf = 1 + nextInt(s, 6)
       s.plaetze[p]!.wert = wurf
       summe += wurf
-      orte.push(p)
     }
     s.schichtkasse += summe
     s.players[s.aktiv].strom += summe
     s.stats.strom += summe
     s.stats.lieferungen += 1
-    zeilen.push({ text: `Die Verbraucher würfeln: +${summe} Rubel.`, ton: 'gut' })
+    pr.schritt('Würfeln', [{ text: `Die Verbraucher würfeln: +${summe} Rubel.`, ton: 'gut' }], verbraucher)
   }
 
   const vorher = s.plaetze.map((z) => (z ? z.wert : 0))
@@ -144,15 +147,17 @@ function netz(s: GameState, pr: Protokoll): void {
     for (const q of offeneNachbarn(s.brett, v)) {
       if (!istFreq(s.plaetze[q]) || wurf === vorher[q]) continue
       zug.set(q, (zug.get(q) ?? 0) + (wurf > vorher[q] ? 1 : -1))
-      orte.push(q)
     }
   }
-  for (const [p, d] of zug) s.plaetze[p]!.wert = Math.max(1, Math.min(6, vorher[p] + d))
-  const nachZug = zerstoereVerbraucher(s)
-  if (nachZug) {
-    zeilen.push({ text: `${nachZug} Verbraucher ${nachZug === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf 1 oder 6.`, ton: 'schlimm' })
-    treffer.push(...verbraucher.filter((v) => s.plaetze[v] === null))
+  const gezogen: number[] = []
+  for (const [p, d] of zug) {
+    const wert = Math.max(1, Math.min(6, vorher[p] + d))
+    if (wert === vorher[p]) continue
+    s.plaetze[p]!.wert = wert
+    gezogen.push(p)
   }
+  if (gezogen.length) pr.schritt('Ziehen', [{ text: 'Jeder Verbraucher zieht die Frequenz, die er berührt, um 1 zu seinem Wurf.', ton: 'info' }], gezogen)
+  zerstoerungSchritt(s, pr)
 
   const stand = s.plaetze.map((z) => (z ? z.wert : 0))
   const hoch = new Set<number>()
@@ -169,21 +174,20 @@ function netz(s: GameState, pr: Protokoll): void {
       }
     }
   }
+  const angeglichen: number[] = []
   for (const p of frequenzOrte(s)) {
     const d = hoch.has(p) === runter.has(p) ? 0 : hoch.has(p) ? 1 : -1
-    if (d) s.plaetze[p]!.wert = Math.max(1, Math.min(6, stand[p] + d))
+    if (!d) continue
+    s.plaetze[p]!.wert = Math.max(1, Math.min(6, stand[p] + d))
+    angeglichen.push(p)
   }
+  if (angeglichen.length) pr.schritt('Angleichen', [{ text: 'Frequenzwürfel, die um 2 oder mehr auseinanderliegen, gleichen sich um 1 an.', ton: 'info' }], angeglichen)
+  zerstoerungSchritt(s, pr)
 
-  const nachAusgleich = zerstoereVerbraucher(s)
-  if (nachAusgleich) {
-    zeilen.push({ text: `${nachAusgleich} Verbraucher ${nachAusgleich === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf 1 oder 6.`, ton: 'schlimm' })
-    treffer.push(...verbraucher.filter((v) => s.plaetze[v] === null && !treffer.includes(v)))
-  }
   if (verbunden(s) && s.stats.anfahrRunde === 0) {
     s.stats.anfahrRunde = s.runde
-    zeilen.push({ text: 'Das Kraftwerk hängt am öffentlichen Netz.', ton: 'gut' })
+    pr.schritt('Verbunden', [{ text: 'Das Kraftwerk hängt am öffentlichen Netz.', ton: 'gut' }], frequenzOrte(s))
   }
-  if (zeilen.length || orte.length) pr.schritt('Netz', zeilen.length ? zeilen : [{ text: 'Die Frequenz gleicht sich an.', ton: 'info' }], orte, treffer)
 }
 
 /** 3. Ufer: Wasser in der untersten Reihe kühlt um 1. Verseuchtes Wasser lässt dabei eine grüne Scheibe in den Fluss. */

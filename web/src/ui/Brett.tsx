@@ -5,7 +5,7 @@ import { beruehrtTurbine, verbunden } from '../game/runde.ts'
 import { quelleGrund } from '../game/zuege.ts'
 import { ABLAGE_TITEL, prozent, stueckName } from './erklaerung.ts'
 import { brettMass, ecke, mitte, sechseck, seite } from './geometrie.ts'
-import { Scheibe, StueckBild, TurbineBild, Wuerfel } from './Stueck.tsx'
+import { Scheibe, StueckBild, TurbineBild, Wuerfel, WuerfelDrehung } from './Stueck.tsx'
 import { ortKey, type Spiel } from './useSpiel.ts'
 
 export interface Zeigt {
@@ -153,6 +153,8 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
   const { w, h } = brettMass(b)
   const n = b.breite * b.hoehe
   const schritt = film ? film.steps[Math.min(film.i, film.steps.length - 1)] : undefined
+  const vorherFilm = film ? (film.i > 0 ? film.steps[film.i - 1].nachher : spiel.s) : null
+  const dreh = film ? (spiel.tempo === 'flott' ? 420 : 900) : 0
   const orte = new Set(schritt?.orte ?? [])
   const treffer = new Set(schritt?.treffer ?? [])
   const warn = new Set(!film && hand === null && (s?.phase === 'spiel' || s?.phase === 'aufbau') ? (blick?.treffer ?? []) : [])
@@ -221,6 +223,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
       {Array.from({ length: n }, (_, p) => {
         const m = mitte(b, p)
         const z = zeige.plaetze[p]
+        const alt = vorherFilm?.plaetze[p] ?? null
         const key = ortKey(p)
         const istZiel = ziele.has(key)
         const gehoben = hand === p
@@ -242,12 +245,17 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
             <polygon points={sechseck(m.x, m.y, 0.97)} className="flaeche" />
             {z?.teil === 'netz' && (
               <g transform={`translate(${m.x} ${m.y})`} className="stueck">
-                <Wuerfel art="verbraucher" wert={z.wert} s={0.72} />
+                {dreh && alt?.teil === 'netz' && alt.wert !== z.wert ? <WuerfelDrehung key={`${film!.i}-${p}`} art="verbraucher" von={alt.wert} nach={z.wert} s={0.72} dauer={dreh} /> : <Wuerfel art="verbraucher" wert={z.wert} s={0.72} />}
+              </g>
+            )}
+            {!z && dreh > 0 && alt?.teil === 'netz' && (
+              <g transform={`translate(${m.x} ${m.y})`} className="stueck">
+                <WuerfelDrehung key={`weg-${film!.i}-${p}`} art="verbraucher" von={alt.wert} nach={alt.wert} s={0.72} dauer={dreh} weg />
               </g>
             )}
             {z && z.teil !== 'netz' && (
               <g transform={`translate(${m.x} ${m.y - (gehoben ? 0.12 : 0)})`} className="stueck">
-                <StueckBild z={z} s={0.78} />
+                <StueckBild key={dreh ? `${film!.i}-${p}-${z.wert}` : p} z={z} s={0.78} vorher={dreh ? alt : null} dauer={dreh} />
               </g>
             )}
           </g>
