@@ -240,7 +240,8 @@ function phaseUeberschuss(s: GameState, buch: Laufbuch, impulse: Map<number, num
   buch.schritt('Uran am Maximum', zeilen, treffer, treffer)
 }
 
-function phaseWasserUran(s: GameState, buch: Laufbuch): void {
+/** Uran zieht berührtes Wasser um 1 zu sich. Ein Würfel ändert sich dabei höchstens einmal. */
+function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
   const vorher = s.plaetze.map((z) => (z ? { ...z } : null))
   const wirk: Wirkung[] = []
   const orte: number[] = []
@@ -257,6 +258,7 @@ function phaseWasserUran(s: GameState, buch: Laufbuch): void {
     else if (z.wert > ziel) d = -Math.min(1, z.wert - ziel, z.wert - s.balance.minWert)
     if (!d) return
     s.plaetze[p]!.wert = z.wert + d
+    geaendert.add(p)
     buch.aendere(p, d > 0 ? `+${d} durch Uran` : `${d} durch Uran`, d)
     wirk.push({ von: zielU, nach: p, art: 'uran' })
     orte.push(p, zielU)
@@ -264,15 +266,70 @@ function phaseWasserUran(s: GameState, buch: Laufbuch): void {
     else runter++
   })
   const zeilen: Zeile[] = []
-  if (rauf) zeilen.push({ text: `${rauf} Wasser ${rauf === 1 ? 'wird' : 'werden'} am Uran wärmer.`, ton: 'info' })
-  if (runter) zeilen.push({ text: `${runter} Wasser ${runter === 1 ? 'kühlt' : 'kühlen'} am Uran ab.`, ton: 'info' })
+  if (rauf) zeilen.push({ text: `${rauf} Wasser ${rauf === 1 ? 'wird' : 'werden'} vom Uran um 1 gezogen.`, ton: 'info' })
+  if (runter) zeilen.push({ text: `${runter} Wasser ${runter === 1 ? 'kühlt' : 'kühlen'} zum Uran hin ab.`, ton: 'info' })
   buch.schritt('Wasser am Uran', zeilen, orte, [], wirk)
 }
 
-function phaseWasser(s: GameState, buch: Laufbuch): void {
-  const wirk = angleiche(s, 'wasser', buch)
-  const orte = wirk.flatMap((w) => [w.von, w.nach])
-  buch.schritt('Wasser untereinander', wirk.length ? [{ text: 'Wasser gleicht sich an, wenn der Unterschied groß genug ist.', ton: 'info' }] : [], orte, [], wirk)
+/** Ein geänderter Würfel zieht jeden noch unveränderten Nachbarn um 1 zu sich, bis jeder erreichbare Würfel einmal dran war. */
+function welle(
+  s: GameState,
+  buch: Laufbuch,
+  geaendert: Set<number>,
+  passt: (z: Stueck | null | undefined) => boolean,
+  nachbarnVon: (p: number) => number[],
+  art: Wirkung['art'],
+  titel: string,
+  satz: string,
+): void {
+  const b = s.balance
+  const wirk: Wirkung[] = []
+  const orte: number[] = []
+  let rand = [...geaendert].sort((a, c) => a - c)
+  while (rand.length) {
+    const kandidaten = new Map<number, { von: number; diff: number }>()
+    const gleich: number[] = []
+    for (const von of rand) {
+      const quelle = s.plaetze[von]
+      if (!passt(quelle)) continue
+      for (const nach of nachbarnVon(von)) {
+        if (!passt(s.plaetze[nach]) || geaendert.has(nach)) continue
+        const diff = Math.abs(quelle!.wert - s.plaetze[nach]!.wert)
+        if (diff === 0) {
+          if (!gleich.includes(nach)) gleich.push(nach)
+          continue
+        }
+        const alt = kandidaten.get(nach)
+        if (!alt || diff > alt.diff || (diff === alt.diff && von < alt.von)) kandidaten.set(nach, { von, diff })
+      }
+    }
+    const naechste: number[] = []
+    for (const nach of [...kandidaten.keys()].sort((a, c) => a - c)) {
+      const zug = kandidaten.get(nach)!
+      const quelle = s.plaetze[zug.von]!.wert
+      const wert = s.plaetze[nach]!.wert
+      const d = wert < quelle ? 1 : -1
+      const neu = wert + d
+      if (neu < b.minWert || neu > b.maxWert) continue
+      s.plaetze[nach]!.wert = neu
+      geaendert.add(nach)
+      buch.aendere(nach, d > 0 ? `+1 von ${zug.von}` : `−1 zu ${zug.von}`, d)
+      wirk.push({ von: zug.von, nach, art })
+      orte.push(zug.von, nach)
+      naechste.push(nach)
+    }
+    for (const nach of gleich.sort((a, c) => a - c)) {
+      if (geaendert.has(nach) || kandidaten.has(nach)) continue
+      geaendert.add(nach)
+      naechste.push(nach)
+    }
+    rand = naechste
+  }
+  buch.schritt(titel, wirk.length ? [{ text: satz, ton: 'info' }] : [], orte, [], wirk)
+}
+
+function phaseWasserWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
+  welle(s, buch, geaendert, istWasser, (p) => warmeNachbarn(s.brett, p), 'wasser', 'Wasserwelle', 'Die Änderung läuft durch das Wasser weiter, auch durch einen Wärmetauscher, bis jeder erreichbare Wasserwürfel einmal dran war.')
 }
 
 function phaseTurbine(s: GameState, buch: Laufbuch): void {
@@ -364,43 +421,9 @@ function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaend
   buch.schritt('Verbraucher an der Frequenz', zeilen, orte, [], wirk)
 }
 
-/** Geänderte Frequenzwürfel ziehen unveränderte Nachbarn um 1, wenn der Unterschied mindestens die Schwelle hat. */
+/** Geänderte Frequenzwürfel ziehen unveränderte Nachbarn um 1, bis jeder erreichbare Frequenzwürfel einmal dran war. */
 function phaseFrequenzWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
-  const b = s.balance
-  const wirk: Wirkung[] = []
-  const orte: number[] = []
-  let rand = [...geaendert].sort((a, c) => a - c)
-  while (rand.length) {
-    const kandidaten = new Map<number, { von: number; diff: number }>()
-    for (const von of rand) {
-      const quelle = s.plaetze[von]
-      if (!istFreq(quelle)) continue
-      for (const nach of offeneNachbarn(s.brett, von)) {
-        if (!istFreq(s.plaetze[nach]) || geaendert.has(nach)) continue
-        const diff = Math.abs(quelle.wert - s.plaetze[nach]!.wert)
-        if (diff < b.angleichSchwelle) continue
-        const alt = kandidaten.get(nach)
-        if (!alt || diff > alt.diff || (diff === alt.diff && von < alt.von)) kandidaten.set(nach, { von, diff })
-      }
-    }
-    const naechste: number[] = []
-    for (const nach of [...kandidaten.keys()].sort((a, c) => a - c)) {
-      const zug = kandidaten.get(nach)!
-      const quelle = s.plaetze[zug.von]!.wert
-      const wert = s.plaetze[nach]!.wert
-      const d = wert < quelle ? 1 : -1
-      const neu = wert + d
-      if (neu < b.minWert || neu > b.maxWert) continue
-      s.plaetze[nach]!.wert = neu
-      geaendert.add(nach)
-      buch.aendere(nach, d > 0 ? `+1 von Frequenz ${zug.von}` : `−1 zu Frequenz ${zug.von}`, d)
-      wirk.push({ von: zug.von, nach, art: 'frequenz' })
-      orte.push(zug.von, nach)
-      naechste.push(nach)
-    }
-    rand = naechste
-  }
-  buch.schritt('Frequenzwelle', wirk.length ? [{ text: 'Die Änderung läuft weiter, solange ein unveränderter Nachbar um mindestens 2 abweicht.', ton: 'info' }] : [], orte, [], wirk)
+  welle(s, buch, geaendert, istFreq, (p) => offeneNachbarn(s.brett, p), 'frequenz', 'Frequenzwelle', 'Die Änderung läuft weiter, bis jeder erreichbare Frequenzwürfel einmal dran war.')
 }
 
 function phaseZerstoerung(s: GameState, buch: Laufbuch): void {
@@ -531,8 +554,9 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
     phaseBedarf(s, buch, wurf)
     const impulse = phaseUran(s, buch)
     phaseUeberschuss(s, buch, impulse)
-    phaseWasserUran(s, buch)
-    phaseWasser(s, buch)
+    const wasserGeaendert = new Set<number>()
+    phaseWasserUran(s, buch, wasserGeaendert)
+    phaseWasserWelle(s, buch, wasserGeaendert)
     phaseTurbine(s, buch)
     const geaendert = new Set<number>()
     phaseVerbraucherZug(s, buch, wurf, geaendert)

@@ -210,6 +210,6 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
 
   if (verbunden(s) && s.stats.lieferungen > 0) return { text: 'Angeschlossene Verbraucher würfeln und ziehen jeden berührten Frequenzwürfel um 1 auf ihren Wurf zu. Nur wer einen Würfel verschiebt, zahlt. Danach läuft die Änderung als Welle weiter. Steht danach ein berührter Würfel auf 1 oder 6, ist der Verbraucher zerstört. Halte die Frequenz dazwischen. Beende die Runde.', knopf: 'runde' }
   if (dampf.length > 0) return { text: 'Dampf an der Turbine gibt Wärme ab und hebt die Frequenz, wenn ein Frequenzwürfel auf einem der drei Turbinenplätze liegt und noch unter 6 steht. Ein Würfel daneben steigt dadurch nicht. Ohne Anschluss wird kein Dampf verbraucht. Beende die Runde.', knopf: 'runde' }
-  if (uran.length >= 2) return { text: 'Beende die Runde. Wasser neben Uran geht um 1 auf das Uran zu. Ab 2 ist es Dampf. „Gleich“ zeigt, welche Würfel steigen oder fallen.', knopf: 'runde' }
+  if (uran.length >= 2) return { text: 'Beende die Runde. Uran zieht berührtes Wasser um 1 zu sich, danach läuft die Änderung durch das Wasser weiter. Ab 2 ist es Dampf. „Gleich“ zeigt, welche Würfel steigen oder fallen.', knopf: 'runde' }
   return { text: 'Beende die Runde.', knopf: 'runde' }
 }

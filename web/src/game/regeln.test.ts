@@ -4,7 +4,7 @@ import { DEFAULT_BALANCE } from './config.ts'
 import { LEHR, neuePartie, rundeBeenden, stilllegen } from './partie.ts'
 import { spielePartie } from './report.ts'
 import { naturRisiko, rundenEndeA, rundenEndeB } from './runde.ts'
-import { angleiche, simulationsTakt, uranQuellen, wertSumme } from './simulation.ts'
+import { simulationsTakt, uranQuellen, wertSumme } from './simulation.ts'
 import { alsPartie } from './storage.ts'
 import type { Balken, GameState, Stueck, Teil } from './types.ts'
 import { quelleGrund, ziehe, zielGrund } from './zuege.ts'
@@ -114,29 +114,39 @@ describe('Simulation', () => {
 
   it('die Speicherreihenfolge ändert das Ergebnis nicht', () => {
     const s = leer()
-    s.plaetze[1] = st('wasser', 6)
+    s.plaetze[7] = st('uran', 5)
+    s.plaetze[1] = st('wasser', 1)
     s.plaetze[2] = st('wasser', 1)
-    s.plaetze[7] = st('wasser', 4)
+    s.plaetze[8] = st('wasser', 4)
     const a = takt(s)
     const t = leer()
-    t.plaetze[7] = st('wasser', 4)
+    t.plaetze[8] = st('wasser', 4)
     t.plaetze[2] = st('wasser', 1)
-    t.plaetze[1] = st('wasser', 6)
+    t.plaetze[1] = st('wasser', 1)
+    t.plaetze[7] = st('uran', 5)
     const b = takt(t)
     expect(a.plaetze.map((z) => z?.wert ?? null)).toEqual(b.plaetze.map((z) => z?.wert ?? null))
   })
 
-  it('Wasserangleichung erhält die Summe und wertet jede Kante einmal', () => {
+  it('ohne Uran bleiben Wasserwürfel stehen', () => {
     const s = leer()
     s.plaetze[0] = st('wasser', 6)
     s.plaetze[1] = st('wasser', 3)
     s.plaetze[2] = st('wasser', 1)
-    const vorher = wertSumme(s, 'wasser')
-    const wirk = angleiche(s, 'wasser')
-    expect(wertSumme(s, 'wasser')).toBe(vorher)
-    const kanten = wirk.map((w) => [Math.min(w.von, w.nach), Math.max(w.von, w.nach)].join('-'))
-    expect(new Set(kanten).size).toBe(kanten.length)
-    expect(s.plaetze.every((z) => !z || (z.wert >= 1 && z.wert <= 6))).toBe(true)
+    const n = takt(s)
+    expect([n.plaetze[0]!.wert, n.plaetze[1]!.wert, n.plaetze[2]!.wert]).toEqual([6, 3, 1])
+  })
+
+  it('die Wasserwelle dreht jeden erreichbaren Wasserwürfel einmal, auch bei Unterschied 1', () => {
+    const s = leer()
+    s.plaetze[7] = st('uran', 5)
+    s.plaetze[8] = st('wasser', 1)
+    s.plaetze[9] = st('wasser', 1)
+    s.plaetze[10] = st('wasser', 1)
+    const n = takt(s)
+    expect(n.plaetze[8]!.wert).toBe(2)
+    expect(n.plaetze[9]!.wert).toBe(2)
+    expect(n.plaetze[10]!.wert).toBe(2)
   })
 
   it('ohne Verbraucheränderung bleiben Frequenzwürfel stehen', () => {
@@ -163,16 +173,16 @@ describe('Simulation', () => {
     expect(takt(gleich).plaetze[8]!.wert).toBe(3)
   })
 
-  it('die Frequenzwelle zieht unveränderte Nachbarn um 1, wenn der Unterschied mindestens 2 ist', () => {
+  it('die Frequenzwelle dreht jeden erreichbaren Würfel einmal, auch bei Unterschied 1', () => {
     const s = leer()
-    s.plaetze[7] = st('netz', 1)
+    s.plaetze[7] = st('netz', 5)
     s.plaetze[8] = st('elektrizitaet', 4)
-    s.plaetze[9] = st('elektrizitaet', 1)
-    s.plaetze[3] = st('elektrizitaet', 3)
+    s.plaetze[9] = st('elektrizitaet', 4)
+    s.plaetze[10] = st('elektrizitaet', 3)
     const n = takt(s)
-    expect(n.plaetze[8]!.wert).toBe(3)
-    expect(n.plaetze[9]!.wert).toBe(2)
-    expect(n.plaetze[3]!.wert).toBe(3)
+    expect(n.plaetze[8]!.wert).toBe(5)
+    expect(n.plaetze[9]!.wert).toBe(5)
+    expect(n.plaetze[10]!.wert).toBe(4)
   })
 
   it('ein Frequenzwürfel ändert sich in der Welle höchstens einmal', () => {
@@ -187,13 +197,16 @@ describe('Simulation', () => {
     expect(n.plaetze[10]!.wert).toBe(2)
   })
 
-  it('1-6-1 wird 2-4-2', () => {
+  it('ein Wasserwürfel ändert sich in der Welle höchstens einmal', () => {
     const s = leer()
-    s.plaetze[0] = st('wasser', 1)
-    s.plaetze[1] = st('wasser', 6)
-    s.plaetze[2] = st('wasser', 1)
-    angleiche(s, 'wasser')
-    expect([s.plaetze[0]!.wert, s.plaetze[1]!.wert, s.plaetze[2]!.wert]).toEqual([2, 4, 2])
+    s.plaetze[7] = st('uran', 6)
+    s.plaetze[8] = st('wasser', 3)
+    s.plaetze[9] = st('wasser', 3)
+    s.plaetze[10] = st('wasser', 3)
+    const n = takt(s)
+    expect(n.plaetze[8]!.wert).toBe(4)
+    expect(n.plaetze[9]!.wert).toBe(4)
+    expect(n.plaetze[10]!.wert).toBe(4)
   })
 
   it('Umsetzen erzeugt keine Energie und kühlt nicht', () => {
@@ -361,15 +374,16 @@ describe('Konstruktionen', () => {
     expect(n.plaetze[14]!.wert).toBe(3)
   })
 
-  it('4 eine lange Wasserleitung trägt Wärme weiter', () => {
+  it('4 eine lange Wasserleitung trägt den Zug vom Uran weiter', () => {
     const s = leer()
-    s.plaetze[0] = st('wasser', 6)
+    s.plaetze[6] = st('uran', 4)
+    s.plaetze[0] = st('wasser', 1)
     s.plaetze[1] = st('wasser', 1)
     s.plaetze[2] = st('wasser', 1)
-    let n = s
-    for (let i = 0; i < 4; i++) n = takt(n)
-    expect(n.plaetze[2]!.wert).toBeGreaterThan(1)
-    expect(wertSumme(n, 'wasser')).toBe(8)
+    const n = takt(s)
+    expect(n.plaetze[0]!.wert).toBe(2)
+    expect(n.plaetze[1]!.wert).toBe(2)
+    expect(n.plaetze[2]!.wert).toBe(2)
   })
 
   it('5 ein geschlossener Wasserring bleibt in der Summe erhalten', () => {
@@ -453,12 +467,13 @@ describe('Konstruktionen', () => {
     expect(n.plaetze[7]).toBeNull()
   })
 
-  it('11 ein Wärmetauscher gibt Wärme weiter und hält Verseuchung auf', () => {
+  it('11 ein Wärmetauscher gibt die Wasserwelle weiter und hält Verseuchung auf', () => {
     const s = leer({ balken: { [kante(7, 8)]: 'tauscher' } })
-    s.plaetze[7] = st('wasser', 6, true)
+    s.plaetze[1] = st('uran', 5)
+    s.plaetze[7] = st('wasser', 1, true)
     s.plaetze[8] = st('wasser', 1)
     const n = takt(s)
-    expect(n.plaetze[7]!.wert).toBe(5)
+    expect(n.plaetze[7]!.wert).toBe(2)
     expect(n.plaetze[8]!.wert).toBe(2)
     expect(n.plaetze[8]!.verseucht).toBe(false)
   })

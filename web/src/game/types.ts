@@ -83,7 +83,7 @@ export interface Balance {
   frequenzVorrat: number
   minWert: number
   maxWert: number
-  /** Ab dieser Differenz gleicht sich Wasser an, und die Frequenzwelle zieht einen Nachbarn. */
+  /** Früher die Angleichungsschwelle. Wasser und Frequenz laufen jetzt als Welle ohne diese Schwelle. */
   angleichSchwelle: number
   /** So viele Punkte wandern bei einer Angleichung. */
   angleichMenge: number

@@ -5,11 +5,11 @@ import type { Ablage, GameState, Ort, Stueck, Teil } from '../game/types.ts'
 
 export const TEIL_TEXT: Record<Teil, string> = {
   wasser:
-    'Ein Würfel. Mit 1 ist er Wasser, ab 2 ist er Dampf. Neues Wasser kommt aus dem Fluss ans Ufer. Am Rundenende geht er um 1 auf das höchste Uran daneben zu. Danach gleicht er sich mit anderem Wasser an, auch durch einen Wärmetauscher. Uran wirkt nur über offene Kanten, nicht durch einen Wärmetauscher. An der Turbine gibt Dampf Wärme ab und hebt die Frequenz.',
+    'Ein Würfel. Mit 1 ist er Wasser, ab 2 ist er Dampf. Neues Wasser kommt aus dem Fluss ans Ufer. Am Rundenende zieht Uran jeden Wasserwürfel, den es berührt, um 1 zu sich. Danach läuft die Änderung durch das Wasser weiter, auch durch einen Wärmetauscher, bis jeder erreichbare Wasserwürfel einmal dran war. Ein Würfel ändert sich dabei höchstens einmal. Uran wirkt nur über offene Kanten, nicht durch einen Wärmetauscher. An der Turbine gibt Dampf Wärme ab und hebt die Frequenz.',
   uran:
     'Ein Würfel, der beim Aufbau mit 1 aufs Brett kommt. Jedes Uran, das es erreicht, hebt es um 1: direkt daneben, oder über einen Stab, den beide berühren, wenn die Quelle weniger zeigt als der Stab. Ohne solchen Impuls kühlt es um 1, nicht unter 1. Auf 6 bleibt es stehen. Jeder weitere Heizimpuls gibt einen Schadensmarker. Die Wärme geht nicht ins Wasser. Jedes Uran mit mindestens einem Impuls zählt für den Brennstoff. Bewegen darf man es bei jedem Wert.',
   elektrizitaet:
-    'Ein Frequenzwürfel. Ein neuer beginnt bei 3. Berührt er beim Legen Frequenzwürfel, übernimmt er deren höchsten Wert. Verbraucher geben keinen Frequenzwert weiter. Zurückgelegte Würfel behalten Wert und Verseuchung. Dampf an einer Turbine hebt den niedrigsten Frequenzwürfel, der auf einem der drei Plätze dieser Turbine liegt. Ein Würfel daneben steigt dadurch nicht. Danach ziehen Verbraucher die Frequenz um 1 auf ihren Wurf zu. Die Änderung läuft als Welle weiter, solange ein unveränderter Nachbar um mindestens 2 abweicht. Ein Würfel ändert sich dabei höchstens einmal. Steht ein berührter Würfel danach auf 1 oder 6, wird der Verbraucher zerstört.',
+    'Ein Frequenzwürfel. Ein neuer beginnt bei 3. Berührt er beim Legen Frequenzwürfel, übernimmt er deren höchsten Wert. Verbraucher geben keinen Frequenzwert weiter. Zurückgelegte Würfel behalten Wert und Verseuchung. Dampf an einer Turbine hebt den niedrigsten Frequenzwürfel, der auf einem der drei Plätze dieser Turbine liegt. Ein Würfel daneben steigt dadurch nicht. Danach ziehen Verbraucher die Frequenz um 1 auf ihren Wurf zu. Die Änderung läuft als Welle weiter, bis jeder erreichbare Frequenzwürfel einmal dran war. Ein Würfel ändert sich dabei höchstens einmal. Steht ein berührter Würfel danach auf 1 oder 6, wird der Verbraucher zerstört.',
   stab:
     'Ein Kontrollstab, ein grauer Würfel. Er ist eine Wand mit Schwelle: Zwei Uran, die ihn berühren, verbindet er, aber nur Uran, das weniger zeigt als er, hebt durch ihn hindurch das andere. Uran direkt nebeneinander hält er nicht auf. Auf 1 lässt er nichts durch. Verstellen kostet einen Handgriff. Er wird nie verseucht.',
   schwarz:
@@ -84,7 +84,7 @@ export function ortInfo(s: GameState, o: Ort): Info {
   const warm = balken.filter((x) => x === 'tauscher').length
   const loch = nachbarn(b, o).filter((q) => b.loecher.includes(o < q ? `${o}-${q}` : `${q}-${o}`)).length
   if (dicht) lage.push(`${dicht === 1 ? 'Eine dichte Wand' : `${dicht} dichte Wände`} am Rand: Dort geht nichts hindurch, keine Wärme, keine Verseuchung, und von Hand trägst du nur innerhalb einer Zone.`)
-  if (warm) lage.push(`${warm === 1 ? 'Ein Wärmetauscher' : `${warm} Wärmetauscher`} am Rand: Nur Wasser gleicht sich mit Wasser hindurch an. Uranwirkung, Chips und Verseuchung gehen nicht hindurch.`)
+  if (warm) lage.push(`${warm === 1 ? 'Ein Wärmetauscher' : `${warm} Wärmetauscher`} am Rand: Die Wasserwelle läuft hindurch. Uranwirkung, Chips und Verseuchung gehen nicht hindurch.`)
   if (loch) lage.push(`${loch === 1 ? 'Ein Loch' : `${loch} Löcher`} in der Wand am Rand: Dort ist offen. Alles geht hindurch, auch die Verseuchung.`)
   const teil = b.teile.find((t) => o % b.breite >= t.x * 3 && o % b.breite < t.x * 3 + 3 && Math.floor(o / b.breite) >= t.y * 2 && Math.floor(o / b.breite) < t.y * 2 + 2)
   if (teil) {
