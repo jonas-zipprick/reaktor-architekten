@@ -1,598 +1,409 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
-import { feld } from '../game/anlage.ts'
-import { griffe, pruefe } from '../game/moves.ts'
-import { anlagenWege } from '../game/wege.ts'
-import type { Chip, Fam, GameState, Tile } from '../game/types.ts'
-import { aufbau, naechsteFam, zelleBei } from './aufbau.ts'
-import { nimmAusGitter } from '../game/gitter.ts'
-import { leitung, nachbarn, weg } from './leitungen.ts'
-import { handWuerfe } from '../game/wasser.ts'
-import { ChipSvg } from './Chip.tsx'
-import { Feld, FeldDefs } from './Feld.tsx'
-import { besteLage, type Lage } from './layout.ts'
-import { feldUnter } from './treffer.ts'
-import type { Spiel } from './useSpiel.ts'
+import { useEffect, useRef, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
+import { balkenZwischen, nachbarn, ortVon } from '../game/brett.ts'
+import { sofortlast } from '../game/runde.ts'
+import type { Ablage, Brett as BrettT, GameState, Ort } from '../game/types.ts'
+import { quelleGrund } from '../game/zuege.ts'
+import { ABLAGE_TITEL, stueckName } from './erklaerung.ts'
+import { brettMass, ecke, mitte, sechseck, seite } from './geometrie.ts'
+import { Scheibe, StueckBild, TurbineBild, Wuerfel } from './Stueck.tsx'
+import { ortKey, type Spiel } from './useSpiel.ts'
+
+export interface Zeigt {
+  von?: Ort
+  nach?: Ort
+}
+
+export type InfoZiel = Ort | 'netz'
 
 interface Props {
   spiel: Spiel
   zeige: GameState
-  onInfo: (tileId: string) => void
-  /** Felder, auf die die Einführung zeigt. */
-  zeigt: { von?: string; nach?: string; n?: number; fam?: Fam; platz?: number }
-  vorschauAn: boolean
+  zeigt: Zeigt
+  onInfo: (o: InfoZiel) => void
 }
 
-const VERTRETER: Record<Fam, Chip> = {
-  wasser: 'wasser', dampf: 'dampf', uran: 'uran', absorption: 'absorption', waerme: 'waerme', schwarz: 'schwarz', dreh: 'dreh', stecker: 'stecker', strom: 'strom',
+const FLUSS_HOEHE = 1.2
+
+function teilVon(b: BrettT, p: number): number {
+  return Math.floor(Math.floor(p / b.breite) / 2) * 100 + Math.floor((p % b.breite) / 3)
 }
 
-const SORTEN: Partial<Record<Fam, Chip[]>> = {
-  wasser: ['strahl', 'wasser', 'schmutz'],
-  dampf: ['strahldampf', 'dampf', 'strahlabdampf', 'abdampf'],
-  uran: ['uran', 'xenon'],
-  absorption: ['absorption'],
-  waerme: ['waerme'],
-}
+/** Fläche für Brett und Ablagen. Tippen, Ziehen, langes Drücken und Rechtsklick laufen hier zusammen. */
+export function Spielflaeche({ spiel, zeige, zeigt, onInfo }: Props) {
+  const { s, hand, film, ziele } = spiel
+  const druck = useRef<{ ort: Ort; x: number; y: number; aufgenommen: boolean; lang?: ReturnType<typeof setTimeout>; fertig?: boolean } | null>(null)
 
-/** Was aus der Kammer in die Hand käme, vom angetippten Platz aus. */
-export function kammerHand(t: Tile, fam: Fam, k: number, platz?: number): { chips: Chip[]; wuerfe: number[] } {
-  const kopie: Tile = { ...t, chips: { ...t.chips }, gitter: t.gitter?.map((z) => (z ? { ...z } : null)) }
-  const out = { chips: [] as Chip[], wuerfe: [] as number[] }
-  for (let i = 0; i < k; i++) {
-    const z = nimmAusGitter(kopie, SORTEN[fam] ?? [], platz)
-    if (!z) break
-    out.chips.push(z.chip)
-    out.wuerfe.push(z.wurf)
-  }
-  return out
-}
-
-/** Welche Chips man konkret in der Hand hält, damit strahlendes Wasser auch in der Hand strahlt. */
-export function handChips(t: Tile, fam: Fam, k: number): Chip[] {
-  if (t.kind === 'fluss' || fam === 'strom') return Array.from({ length: k }, () => VERTRETER[fam])
-  const sorten: Chip[] =
-    fam === 'wasser' ? ['strahl', 'wasser', 'schmutz'] : fam === 'dampf' ? ['strahlabdampf', 'abdampf', 'strahldampf', 'dampf'] : fam === 'uran' ? ['uran', 'xenon'] : [VERTRETER[fam]]
-  const out: Chip[] = []
-  for (const c of sorten) for (let i = 0; i < (t.chips[c] ?? 0) && out.length < k; i++) out.push(c)
-  return out
-}
-
-function useGroesse(): [React.RefObject<HTMLDivElement | null>, { b: number; h: number }] {
-  const ref = useRef<HTMLDivElement>(null)
-  const [g, setG] = useState({ b: 0, h: 0 })
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const messen = () => setG({ b: el.clientWidth, h: el.clientHeight })
-    messen()
-    const ro = new ResizeObserver(messen)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  return [ref, g]
-}
-
-export function Brett({ spiel, zeige, onInfo, zeigt, vorschauAn }: Props) {
-  const { s, hand, ziele, film, meldung, neu, blick, karte } = spiel
-  const [ref, g] = useGroesse()
-  const lage: Lage = useMemo(() => besteLage(zeige.tiles, g.b, g.h), [zeige.tiles, g.b, g.h])
-  const klein = lage.w < 150
-  const [ueber, setUeber] = useState<string | null>(null)
-  const [maus, setMaus] = useState(false)
-  /** Chip unter der Maus, solange noch nichts aufgenommen ist. */
-  const [schwebt, setSchwebt] = useState<{ id: string; fam: Fam } | null>(null)
-  const geist = useRef<HTMLDivElement>(null)
-  const druck = useRef<{ x: number; y: number; id: string | null; fam: Fam | null; zelle?: number; zieht: boolean; typ: string; lang?: ReturnType<typeof setTimeout>; info: boolean; schalter: boolean } | null>(null)
-  const letztesNein = useRef<{ id: string; wann: number } | null>(null)
-
-  const ort = useCallback((id: string) => lage.punkte[zeige.tiles.findIndex((t) => t.id === id)], [lage, zeige.tiles])
-
-  const trifft = useCallback(
-    (clientX: number, clientY: number): { t: Tile; x: number; y: number } | null => {
-      const r = ref.current?.getBoundingClientRect()
-      if (!r || lage.w === 0) return null
-      const treffer = feldUnter(zeige.tiles, lage, clientX - r.left, clientY - r.top)
-      const t = treffer ? zeige.tiles[treffer.index] : undefined
-      return treffer && t ? { t, x: treffer.x, y: treffer.y } : null
-    },
-    [ref, lage, zeige.tiles],
-  )
-
-  const zelleBeiTipp = useCallback(
-    (t: Tile, x: number, y: number): number | undefined => {
-      if (!s || t.kind !== 'kammer') return undefined
-      const echt = feld(s, t.id)
-      return echt ? zelleBei(aufbau(s, echt, klein), x, y) : undefined
-    },
-    [s, klein],
-  )
-
-  const famBei = useCallback(
-    (t: Tile, x: number, y: number): Fam | null => {
-      if (!s) return null
-      const echt = feld(s, t.id)
-      if (!echt) return null
-      const vorgabe = zeigt.von === t.id ? (zeigt.fam ?? null) : null
-      return naechsteFam(aufbau(s, echt, klein), x, y, griffe(s, echt).map((q) => q.fam), t.kind === 'turbine', t.kind === 'fluss', vorgabe)
-    },
-    [s, klein, zeigt.von, zeigt.fam],
-  )
-
-  const bewegeGeist = (x: number, y: number) => {
-    if (geist.current) geist.current.style.transform = `translate(${x}px, ${y}px)`
+  const ortBei = (x: number, y: number): Ort | null => {
+    const el = document.elementFromPoint(x, y)?.closest('[data-ort]')
+    const roh = el?.getAttribute('data-ort')
+    if (roh === null || roh === undefined) return null
+    return /^\d+$/.test(roh) ? Number(roh) : (roh as Ablage)
   }
 
-  const wunsch = (id: string, fam: Fam) => (zeigt.von === id && zeigt.n && (!zeigt.fam || zeigt.fam === fam) ? zeigt.n : undefined)
-
-  const tippe = (t: Tile, fam: Fam | null, zelle?: number) => {
-    if (karte !== null) {
-      if (ziele.has(t.id)) spiel.spiele(karte, t.id)
-      else spiel.waehleKarte(null)
-      return
-    }
-    if (hand) {
-      if (t.id === hand.from && t.kind === 'kammer' && zelle !== undefined && zelle !== hand.platz && s) {
-        const echt = feld(s, t.id)
-        if (echt && !echt.gitter?.[zelle]) {
-          spiel.lege(t.id, hand, zelle)
-          return
-        }
-        if (fam) {
-          spiel.nimm(t.id, fam, undefined, zelle)
-          return
-        }
-      }
-      if (t.id === hand.from) {
-        if (fam && (fam !== hand.fam || hand.max > 1)) spiel.nimm(t.id, fam)
-        else spiel.legZurueck()
-        return
-      }
-      if (!ziele.has(t.id)) {
-        const nochmal = letztesNein.current?.id === t.id && Date.now() - letztesNein.current.wann < 2500
-        if (nochmal && fam) {
-          letztesNein.current = null
-          spiel.nimm(t.id, fam, undefined, zelle)
-          return
-        }
-        letztesNein.current = { id: t.id, wann: Date.now() }
-      }
-      spiel.lege(t.id, hand, zelle)
-      return
-    }
-    if (fam) spiel.nimm(t.id, fam, wunsch(t.id, fam), zelle)
-    else onInfo(t.id)
-  }
-
-  const runter = (e: RPointerEvent) => {
+  const tippe = (o: Ort) => {
+    if (!s) return
     if (film) {
       spiel.weiter()
       return
     }
-    if (e.button !== 0) return
-    const tr = trifft(e.clientX, e.clientY)
-    setMaus(e.pointerType === 'mouse')
-    if (!tr) {
-      if (hand || karte !== null) spiel.legZurueck()
+    if (s.phase === 'platzieren') {
+      if (typeof o === 'number' && ziele.has(ortKey(o))) spiel.platziere(o)
+      else spiel.melde('Tipp einen leuchtenden Platz neben dem, was gerade herabfällt.', true, o)
       return
     }
-    const info = tr.y > 72 && Math.abs(tr.x) < 24
-    const schalter = tr.t.kind === 'turbine' && tr.y > -34 && tr.y < -8 && Math.abs(tr.x) < 36
-    const fam = schalter ? null : famBei(tr.t, tr.x, tr.y)
-    const zelle = zelleBeiTipp(tr.t, tr.x, tr.y)
-    druck.current = { x: e.clientX, y: e.clientY, id: tr.t.id, fam, zelle, zieht: false, typ: e.pointerType, info, schalter }
-    if (!hand && karte === null && !schalter) {
-      druck.current.lang = setTimeout(() => {
-        if (druck.current && !druck.current.zieht) {
-          druck.current = null
-          onInfo(tr.t.id)
-        }
-      }, 550)
+    if (s.phase !== 'spiel') return
+    if (hand !== null) {
+      if (o === hand) spiel.legZurueck()
+      else if (ziele.has(ortKey(o))) spiel.lege(o)
+      else if (typeof o === 'number' && s.plaetze[o] && !quelleGrund(s, o)) spiel.nimm(o)
+      else spiel.lege(o)
+      return
     }
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    if ((typeof o === 'number' && !s.plaetze[o]) || quelleGrund(s, o)) {
+      if (typeof o === 'number' && s.plaetze[o]) spiel.melde(quelleGrund(s, o) ?? '', true, o)
+      onInfo(o)
+      return
+    }
+    spiel.nimm(o)
+  }
+
+  const runter = (e: RPointerEvent) => {
+    if (e.button !== 0) return
+    const o = ortBei(e.clientX, e.clientY)
+    if (o === null) {
+      if (hand !== null) spiel.legZurueck()
+      return
+    }
+    let aufgenommen = false
+    if (s && !film && s.phase === 'spiel' && hand === null && !quelleGrund(s, o) && !(typeof o === 'number' && !s.plaetze[o])) aufgenommen = spiel.nimm(o)
+    const d: NonNullable<typeof druck.current> = { ort: o, x: e.clientX, y: e.clientY, aufgenommen }
+    d.lang = setTimeout(() => {
+      if (druck.current !== d) return
+      d.fertig = true
+      if (d.aufgenommen) spiel.legZurueck()
+      onInfo(o)
+    }, 550)
+    druck.current = d
   }
 
   const bewegt = (e: RPointerEvent) => {
-    const tr = film ? null : trifft(e.clientX, e.clientY)
-    const id = tr?.t.id ?? null
-    if (id !== ueber && (e.pointerType === 'mouse' || druck.current?.zieht)) setUeber(id)
-    if (e.pointerType === 'mouse' && !hand && karte === null && !film) {
-      const fam = tr ? famBei(tr.t, tr.x, tr.y) : null
-      const next = fam && tr ? { id: tr.t.id, fam } : null
-      if (next?.id !== schwebt?.id || next?.fam !== schwebt?.fam) setSchwebt(next)
-    } else if (schwebt) setSchwebt(null)
-    bewegeGeist(e.clientX, e.clientY)
     const d = druck.current
-    if (!d || d.zieht || !d.id || d.schalter || !d.fam) return
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > (d.typ === 'mouse' ? 7 : 12)) {
-      clearTimeout(d.lang)
-      if (karte !== null) return
-      d.zieht = true
-      setMaus(true)
-      if (!hand || hand.from !== d.id || hand.fam !== d.fam) spiel.nimm(d.id, d.fam, wunsch(d.id, d.fam), d.zelle)
-    }
+    if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) clearTimeout(d.lang)
   }
 
   const hoch = (e: RPointerEvent) => {
     const d = druck.current
     druck.current = null
-    if (!d || !d.id) return
+    if (!d) return
     clearTimeout(d.lang)
-    const tr = trifft(e.clientX, e.clientY)
-    if (d.zieht) {
-      setMaus(d.typ === 'mouse')
-      setUeber(null)
-      const ziel = tr ? zelleBeiTipp(tr.t, tr.x, tr.y) : undefined
-      if (tr && tr.t.id !== d.id) {
-        if (!spiel.lege(tr.t.id, undefined, ziel)) spiel.legZurueck()
-      } else if (tr && tr.t.kind === 'kammer' && ziel !== undefined && ziel !== d.zelle && s && !feld(s, tr.t.id)?.gitter?.[ziel]) {
-        if (!spiel.lege(tr.t.id, undefined, ziel)) spiel.legZurueck()
-      } else spiel.legZurueck()
+    if (d.fertig) return
+    const o = ortBei(e.clientX, e.clientY)
+    if (o === null) return
+    if (o !== d.ort) {
+      if (d.aufgenommen) {
+        if (!spiel.lege(o, d.ort)) spiel.legZurueck()
+      }
       return
     }
-    const t = zeige.tiles.find((x) => x.id === d.id)
-    if (!t || !tr || tr.t.id !== d.id) return
-    if (d.info && !hand && karte === null) {
-      onInfo(t.id)
-      return
-    }
-    if (!hand && karte === null && d.schalter) {
-      spiel.schalteKopplung()
-      return
-    }
-    tippe(t, d.fam, d.zelle)
+    if (!d.aufgenommen) tippe(o)
   }
 
-  // Der Geist folgt der Maus auch über Leisten hinweg.
-  useEffect(() => {
-    if (!hand) return
-    const f = (e: PointerEvent) => bewegeGeist(e.clientX, e.clientY)
-    window.addEventListener('pointermove', f)
-    return () => window.removeEventListener('pointermove', f)
-  }, [hand])
+  useEffect(() => () => clearTimeout(druck.current?.lang), [])
 
-  const quelle = hand && s ? feld(s, hand.from) : undefined
-  const ausKammer = hand && quelle?.kind === 'kammer' ? kammerHand(quelle, hand.fam, hand.n, hand.platz) : null
-  const chips = ausKammer ? ausKammer.chips : hand && quelle ? handChips(quelle, hand.fam, hand.n) : []
-  const wuerfe = ausKammer ? ausKammer.wuerfe : hand && quelle ? handWuerfe(quelle, chips) : []
-  const schritt = film ? film.steps[film.i] : undefined
-  const treffer = film ? (film.fliegt ? [] : (schritt?.treffer ?? [])) : neu
-  const aktivZiel = hand && ueber && ziele.has(ueber) && s ? pruefe(s, hand.fam, hand.from, ueber) : null
-
+  if (!s) return null
   return (
     <div
-      ref={ref}
-      className={`brett ${hand || karte !== null ? 'traegt' : ''} ${klein ? 'klein' : ''}`}
+      className={`spielflaeche ${hand !== null ? 'traegt' : ''} ${s.phase === 'platzieren' && !film ? 'legt' : ''}`}
       onPointerDown={runter}
       onPointerMove={bewegt}
       onPointerUp={hoch}
       onPointerCancel={() => {
         clearTimeout(druck.current?.lang)
-        if (druck.current?.zieht) spiel.legZurueck()
         druck.current = null
-      }}
-      onPointerLeave={() => {
-        setUeber(null)
-        setSchwebt(null)
       }}
       onContextMenu={(e) => {
         e.preventDefault()
-        if (hand || karte !== null) {
+        const o = ortBei(e.clientX, e.clientY)
+        if (o !== null && !film) {
           spiel.legZurueck()
-          return
+          onInfo(o)
         }
-        const tr = trifft(e.clientX, e.clientY)
-        if (tr && !film) onInfo(tr.t.id)
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        const roh = (e.target as HTMLElement).closest?.('[data-ort]')?.getAttribute('data-ort')
+        if (roh === null || roh === undefined) return
+        e.preventDefault()
+        tippe(/^\d+$/.test(roh) ? Number(roh) : (roh as Ablage))
       }}
     >
-      <FeldDefs />
-      {lage.w > 0 &&
-        zeige.tiles.map((t, i) => {
-          const p = lage.punkte[i]
-          if (!p) return null
-          const rolle = hand?.from === t.id ? 'quelle' : hand || karte !== null ? (ziele.has(t.id) ? 'ziel' : 'nein') : ''
-          const warnung = !film && !hand && karte === null ? blick?.warnungen[t.id] : undefined
-          const zeiger = !film && (zeigt.von === t.id && !hand ? 'zeigt' : zeigt.nach === t.id && (hand?.from === zeigt.von || !zeigt.von) ? 'zeigt' : '')
-          return (
-            <div
-              key={t.id}
-              role="button"
-              tabIndex={film ? -1 : 0}
-              data-feld={t.id}
-              aria-label={t.name}
-              className={`feld ${rolle} ${zeiger} ${treffer.includes(t.id) ? 'getroffen' : ''} ${ueber === t.id && !film ? 'ueber' : ''} ${warnung?.stufe === 'schlimm' ? 'gefahr' : ''}`}
-              style={{ width: lage.w * 0.975, height: lage.w * 0.975 * 1.19, transform: `translate(${p.x - lage.w * 0.4875}px, ${p.y - lage.w * 0.4875 * 1.16}px)` }}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' && e.key !== ' ') return
-                e.preventDefault()
-                if (s) tippe(t, hand?.from === t.id ? hand.fam : (griffe(s, feld(s, t.id) ?? t)[0]?.fam ?? null))
-              }}
-            >
-              <Feld s={zeige} t={t} klein={klein} rolle={rolle} gehoben={hand?.from === t.id ? { fam: hand.fam, n: hand.n, platz: hand.platz } : undefined} markiert={!film && zeigt.nach === t.id && (!hand || hand.from === zeigt.von) ? zeigt.platz : undefined} />
-              {warnung && (
-                <span className={`schild ${warnung.stufe} ${p.x < g.b * 0.16 ? 'links' : p.x > g.b * 0.84 ? 'rechts' : ''}`} role="status">
-                  {warnung.text}
-                </span>
-              )}
-              {meldung?.tileId === t.id && (
-                <span key={meldung.nr} className={`blase ${meldung.schlecht ? 'schlecht' : ''} ${p.x < g.b * 0.25 ? 'links' : p.x > g.b * 0.75 ? 'rechts' : ''}`} role="alert">
-                  {meldung.text}
-                </span>
-              )}
-              {aktivZiel?.hinweis && ueber === t.id && meldung?.tileId !== t.id && (
-                <span className={`blase ${aktivZiel.gefahr ? 'schlecht' : ''} ${p.x < g.b * 0.25 ? 'links' : p.x > g.b * 0.75 ? 'rechts' : ''}`}>{aktivZiel.hinweis}</span>
-              )}
-            </div>
-          )
-        })}
-      {lage.punkte.length > 1 && s && <Grundnetz s={zeige} lage={lage} />}
-      {hand && s && <Leitungen s={s} lage={lage} von={hand.from} fam={hand.fam} ziele={[...ziele.keys()]} aktiv={ueber} />}
-      {!hand && !film && schwebt && s && karte === null && (
-        <Leitungen s={s} lage={lage} von={schwebt.id} fam={schwebt.fam} ziele={zieleVon(s, schwebt.id, schwebt.fam)} leise />
-      )}
-      {!hand && !film && !schwebt && zeigt.von && zeigt.nach && s && (
-        <Leitungen s={s} lage={lage} von={zeigt.von} fam={famZwischen(s, zeigt.von, zeigt.nach) ?? 'wasser'} ziele={[zeigt.nach]} leise />
-      )}
-      {!hand && !film && vorschauAn && blick && s && <Vorschaupfeile s={s} spiel={spiel} ort={ort} w={lage.w} />}
-      {film?.fliegt && schritt && <Flug key={`${film.i}-${schritt.titel}`} schritt={schritt} ort={ort} w={lage.w} />}
-      {hand && chips.length > 0 && (maus ? (
-        <div ref={geist} className="geist" style={{ transform: 'translate(-300px, -300px)' }}>
-          <Faecher chips={chips} wuerfe={wuerfe} groesse={Math.max(30, lage.w * 0.2)} />
-        </div>
-      ) : (
-        ort(hand.from) && (
-          <div className="schweb" style={{ transform: `translate(${ort(hand.from).x}px, ${ort(hand.from).y - lage.w * 0.42}px)` }}>
-            <Faecher chips={chips} wuerfe={wuerfe} groesse={Math.max(30, lage.w * 0.24)} />
-          </div>
-        )
-      ))}
+      <BrettSvg spiel={spiel} zeige={zeige} zeigt={zeigt} />
+      <Seitenleiste spiel={spiel} zeige={zeige} zeigt={zeigt} onInfo={onInfo} />
     </div>
   )
 }
 
-export function Faecher({ chips, groesse, wuerfe }: { chips: Chip[]; groesse: number; wuerfe?: number[] }) {
+function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zeigt: Zeigt }) {
+  const { s, hand, film, ziele, blick, meldung } = spiel
+  const b = zeige.brett
+  const { w, h } = brettMass(b)
+  const n = b.breite * b.hoehe
+  const schritt = film ? film.steps[Math.min(film.i, film.steps.length - 1)] : undefined
+  const orte = new Set(schritt?.orte ?? [])
+  const treffer = new Set(schritt?.treffer ?? [])
+  const warn = new Set(!film && hand === null && s?.phase === 'spiel' ? (blick?.treffer ?? []) : [])
+  const offen = !film && zeige.phase === 'platzieren' ? zeige.offen[0] : undefined
+
+  const kanten: { p: number; q: number }[] = []
+  for (let p = 0; p < n; p++) for (const q of nachbarn(b, p)) if (p < q) kanten.push({ p, q })
+
   return (
-    <span className="faecher" style={{ '--g': `${groesse}px` } as React.CSSProperties}>
-      {chips.map((c, i) => (
-        <ChipSvg key={i} chip={c} groesse={groesse} wurf={wuerfe?.[i] ?? 0} />
-      ))}
-    </span>
-  )
-}
-
-const FARBE: Record<Fam, string> = {
-  wasser: '#3d9ad4',
-  dampf: '#f3eef1',
-  uran: '#86c43a',
-  absorption: '#c5c7c0',
-  waerme: '#e45d42',
-  schwarz: '#d9cbb0',
-  dreh: '#e4e6df',
-  stecker: '#f0b429',
-  strom: '#e0b04a',
-}
-
-const HOLZ = '#3a2416'
-
-function kurve(a: { x: number; y: number }, b: { x: number; y: number }): string {
-  const mx = (a.x + b.x) / 2
-  const my = (a.y + b.y) / 2
-  const d = Math.hypot(b.x - a.x, b.y - a.y) || 1
-  const h = Math.min(60, d * 0.18)
-  return `M${a.x} ${a.y}Q${mx + ((b.y - a.y) / d) * h} ${my - ((b.x - a.x) / d) * h} ${b.x} ${b.y}`
-}
-
-function zieleVon(s: GameState, from: string, fam: Fam): string[] {
-  return s.tiles.filter((t) => t.id !== from && pruefe(s, fam, from, t.id).max > 0).map((t) => t.id)
-}
-
-export function famZwischen(s: GameState, von: string, nach: string): Fam | null {
-  const t = feld(s, von)
-  if (!t) return null
-  for (const g of griffe(s, t)) if (pruefe(s, g.fam, von, nach).max > 0) return g.fam
-  return null
-}
-
-const FAM_FOLGE: Fam[] = ['wasser', 'dampf', 'uran', 'absorption', 'waerme', 'schwarz', 'dreh', 'stecker', 'strom']
-
-/** Jeder erlaubte Chipweg bleibt sichtbar, auch wenn Start und Ziel nicht benachbart sind. */
-function Grundnetz({ s, lage }: { s: GameState; lage: Lage }) {
-  const graph = useMemo(() => nachbarn(lage.punkte, lage.w), [lage])
-  const { wege, rueck } = useMemo(() => {
-    const alle = anlagenWege(s)
-    const hin = new Set(alle.map((w) => `${w.fam}:${w.von}:${w.nach}`))
-    return {
-      wege: alle.filter((w) => w.von < w.nach || !hin.has(`${w.fam}:${w.nach}:${w.von}`)),
-      rueck: hin,
-    }
-  }, [s])
-  const dick = Math.max(4.5, lage.w * 0.038)
-  return (
-    <svg className="leitungen grund" width={lage.breite} height={lage.hoehe} aria-hidden="true">
-      {wege.map((wegstueck) => {
-        const iVon = s.tiles.findIndex((t) => t.id === wegstueck.von)
-        const iNach = s.tiles.findIndex((t) => t.id === wegstueck.nach)
-        if (iVon < 0 || iNach < 0) return null
-        const kette = weg(graph, iVon, iNach)
-        const rohr = leitung(lage.punkte, kette, lage.w, graph)
-        if (!rohr.d || kette.length < 2) return null
-        const beide = rueck.has(`${wegstueck.fam}:${wegstueck.nach}:${wegstueck.von}`)
-        const spur = FAM_FOLGE.indexOf(wegstueck.fam) - 3
-        const punkte = versetzt(rohr.punkte, spur * Math.max(2.2, lage.w * 0.016))
-        const d = punkte.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
-        const farbe = FARBE[wegstueck.fam]
-        const breite = wegstueck.fam === 'schwarz' ? dick * 0.62 : dick
-        const lasche = Math.max(16, lage.w * 0.2)
+    <svg className="brett-svg" viewBox={`-0.15 -0.15 ${w + 0.3} ${h + FLUSS_HOEHE + 0.4}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label="Spielbrett">
+      <defs>
+        <pattern id="wellen" width="0.6" height="0.32" patternUnits="userSpaceOnUse">
+          <path d="M0 .2q.15-.1.3 0t.3 0" fill="none" stroke="#9cc9e6" strokeWidth=".04" />
+        </pattern>
+        <radialGradient id="leuchten">
+          <stop offset="0" stopColor="#ffe27a" stopOpacity=".95" />
+          <stop offset="1" stopColor="#ffe27a" stopOpacity=".25" />
+        </radialGradient>
+      </defs>
+      <rect x={-0.15} y={-0.15} width={w + 0.3} height={h + 0.3} rx={0.3} fill="#c9b48a" />
+      {Array.from({ length: n }, (_, p) => {
+        const m = mitte(b, p)
+        const kern = b.kern[p]
+        const ufer = b.ufer[p]
         return (
-          <g key={`${wegstueck.fam}:${wegstueck.von}:${wegstueck.nach}`} data-leitung={`${wegstueck.fam}:${wegstueck.von}:${wegstueck.nach}`} opacity={wegstueck.fam === 'schwarz' ? 0.78 : 1}>
-            {kette.length > 2 && (
-              <>
-                <path d={d} stroke={HOLZ} strokeWidth={breite + 3.2} strokeLinejoin="round" strokeLinecap="round" />
-                <path d={d} stroke={farbe} strokeWidth={breite} strokeLinejoin="round" strokeLinecap="round" />
-              </>
-            )}
-            {kette.slice(0, -1).map((von, hop) => {
-              const a = lage.punkte[von]
-              const b = lage.punkte[kette[hop + 1]]
-              const fuge = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-              const kante = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
-              const schub = spur * Math.max(3.2, lage.w * 0.028)
-              return (
-                <g key={`${von}-${kette[hop + 1]}`} transform={`translate(${fuge.x} ${fuge.y}) rotate(${kante}) translate(${schub} 0)`}>
-                  <rect x={-breite * 0.95} y={-lasche / 2} width={breite * 1.9} height={lasche} rx={breite * 0.45} fill={HOLZ} />
-                  <rect x={-breite * 0.55} y={-lasche / 2 + 2} width={breite * 1.1} height={lasche - 4} rx={breite * 0.28} fill={farbe} />
-                </g>
-              )
-            })}
-            <Pfeil x={rohr.spitze.x} y={rohr.spitze.y} winkel={rohr.winkel} farbe={farbe} groesse={Math.max(8, lage.w * 0.06)} />
-            {beide && (
-              <Pfeil
-                x={lage.punkte[iVon].x + (punkte[0].x - lage.punkte[iVon].x) * 0.92}
-                y={lage.punkte[iVon].y + (punkte[0].y - lage.punkte[iVon].y) * 0.92}
-                winkel={rohr.winkel + 180}
-                farbe={farbe}
-                groesse={Math.max(8, lage.w * 0.06)}
-              />
+          <polygon key={`f${p}`} points={sechseck(m.x, m.y, 0.97)} fill={kern ? '#e3d9a6' : ufer ? '#cfe2ea' : '#f1e7cf'} stroke="#b19d74" strokeWidth={0.03} />
+        )
+      })}
+      {Array.from({ length: n }, (_, p) => (b.ufer[p] ? <polygon key={`u${p}`} points={sechseck(mitte(b, p).x, mitte(b, p).y, 0.9)} fill="url(#wellen)" pointerEvents="none" /> : null))}
+      {/* Kernsymbole: kleine Striche zwischen verbundenen Kernplätzen. */}
+      {kanten.map(({ p, q }) => {
+        if (!b.kern[p] || !b.kern[q] || balkenZwischen(b, p, q)) return null
+        const a = mitte(b, p)
+        const c = mitte(b, q)
+        return <line key={`k${p}-${q}`} x1={a.x + (c.x - a.x) * 0.22} y1={a.y + (c.y - a.y) * 0.22} x2={a.x + (c.x - a.x) * 0.78} y2={a.y + (c.y - a.y) * 0.78} stroke="#a3933f" strokeWidth={0.07} strokeLinecap="round" strokeDasharray=".12 .1" pointerEvents="none" />
+      })}
+      {/* Fugen der Brettteile. */}
+      {kanten.map(({ p, q }) => {
+        if (teilVon(b, p) === teilVon(b, q) || balkenZwischen(b, p, q)) return null
+        const k = seite(b, p, q)
+        return <line key={`t${p}-${q}`} {...k} stroke="#8f7a52" strokeWidth={0.05} strokeDasharray=".1 .08" pointerEvents="none" />
+      })}
+      {Object.entries(b.balken).map(([k, art]) => {
+        const [p, q] = k.split('-').map(Number)
+        const l = seite(b, p, q)
+        return (
+          <g key={`b${k}`} pointerEvents="none">
+            <line {...l} stroke="#1d1a17" strokeWidth={art === 'dicht' ? 0.24 : 0.2} strokeLinecap="round" />
+            <line {...l} stroke={art === 'dicht' ? '#6b4423' : '#d4622e'} strokeWidth={art === 'dicht' ? 0.15 : 0.11} strokeLinecap="round" strokeDasharray={art === 'waerme' ? '.14 .09' : undefined} />
+          </g>
+        )
+      })}
+      {Array.from({ length: n }, (_, p) => {
+        const m = mitte(b, p)
+        const z = zeige.plaetze[p]
+        const key = ortKey(p)
+        const istZiel = ziele.has(key)
+        const gehoben = hand === p
+        const klasse = [
+          'platz',
+          istZiel ? 'ziel' : '',
+          gehoben ? 'gehoben' : '',
+          hand !== null && !istZiel && !gehoben ? 'matt' : '',
+          zeigt.von === p && hand === null ? 'zeigt' : '',
+          zeigt.nach === p && (hand === zeigt.von || zeigt.von === undefined) ? 'zeigt' : '',
+          orte.has(p) ? 'tut' : '',
+          treffer.has(p) ? 'trifft' : '',
+          warn.has(p) ? 'warnt' : '',
+          offen?.von === p ? 'quelle' : '',
+          meldung?.ort === p ? (meldung.schlecht ? 'nein' : 'ja') : '',
+        ].join(' ')
+        return (
+          <g key={`p${p}`} data-ort={p} className={klasse} role="button" tabIndex={film ? -1 : 0} aria-label={`${z ? stueckName(z) : 'Freier Platz'}${b.kern[p] ? ', Kern' : ''}${b.ufer[p] ? ', Ufer' : ''}`}>
+            <polygon points={sechseck(m.x, m.y, 0.97)} className="flaeche" />
+            {z && (
+              <g transform={`translate(${m.x} ${m.y - (gehoben ? 0.12 : 0)})`} className="stueck">
+                <StueckBild z={z} s={0.78} />
+              </g>
             )}
           </g>
         )
       })}
+      {b.turbinen.map((t, i) => {
+        const e = ecke(b, t)
+        const laeuft = t.some((p) => zeige.plaetze[p]?.teil === 'wasser' && zeige.plaetze[p]!.wert >= 2) && t.some((p) => zeige.plaetze[p]?.teil === 'elektrizitaet')
+        return (
+          <g key={`tu${i}`} transform={`translate(${e.x} ${e.y})`} pointerEvents="none">
+            <TurbineBild s={0.62} laeuft={laeuft} />
+          </g>
+        )
+      })}
+      {offen && (
+        <g transform={`translate(${mitte(b, offen.von).x + 0.55} ${mitte(b, offen.von).y - 0.55})`} pointerEvents="none">
+          <g className="faellt">
+          {offen.art === 'waerme' ? <Scheibe farbe="rot" s={0.8} /> : offen.art === 'spaltprodukt' ? <StueckBild z={{ teil: 'schwarz', wert: 0, verseucht: true }} s={0.6} /> : <Scheibe farbe="schwarz" s={0.8} />}
+          </g>
+        </g>
+      )}
+      <Fluss zeige={zeige} spiel={spiel} zeigt={zeigt} y={h + 0.15} w={w} />
+      <TeilNamen b={b} />
     </svg>
   )
 }
 
-function versetzt(punkte: { x: number; y: number }[], abstand: number): { x: number; y: number }[] {
-  if (punkte.length < 2 || abstand === 0) return punkte
-  return punkte.map((p, i) => {
-    const a = punkte[Math.max(0, i - 1)]
-    const b = punkte[Math.min(punkte.length - 1, i + 1)]
-    const dx = b.x - a.x
-    const dy = b.y - a.y
-    const len = Math.hypot(dx, dy) || 1
-    return { x: p.x + (-dy / len) * abstand, y: p.y + (dx / len) * abstand }
-  })
-}
-
-function Pfeil({ x, y, winkel, farbe, groesse }: { x: number; y: number; winkel: number; farbe: string; groesse: number }) {
+function TeilNamen({ b }: { b: BrettT }) {
   return (
-    <g transform={`translate(${x} ${y}) rotate(${winkel})`}>
-      <path d={`M${-groesse} ${-groesse * 0.55} L0 0 L${-groesse} ${groesse * 0.55} Z`} fill={HOLZ} />
-      <path d={`M${-groesse * 0.72} ${-groesse * 0.32} L${-groesse * 0.12} 0 L${-groesse * 0.72} ${groesse * 0.32} Z`} fill={farbe} />
+    <g pointerEvents="none">
+      {b.teile.map((t) => {
+        const m = mitte(b, ortVon(b.breite, t, 0))
+        return (
+          <text key={t.id} x={m.x - 0.72} y={m.y - 0.62} className="teilname">
+            {t.id}
+          </text>
+        )
+      })}
     </g>
   )
 }
 
-/** Leitungen wie auf einem Fließschema: nur zu Feldern, die den Chip aufnehmen. */
-function Leitungen({
-  s,
-  lage,
-  von,
-  fam,
-  ziele,
-  aktiv,
-  leise,
-}: {
-  s: GameState
-  lage: Lage
-  von: string
-  fam: Fam
-  ziele: string[]
-  aktiv?: string | null
-  leise?: boolean
-}) {
-  const graph = useMemo(() => nachbarn(lage.punkte, lage.w), [lage])
-  const iVon = s.tiles.findIndex((t) => t.id === von)
-  const dick = Math.max(6, lage.w * 0.05)
-  const farbe = FARBE[fam]
+function Fluss({ zeige, spiel, zeigt, y, w }: { zeige: GameState; spiel: Spiel; zeigt: Zeigt; y: number; w: number }) {
+  const { hand, ziele, film } = spiel
+  const istZiel = ziele.has('fluss')
+  const k = ['platz', 'ablage-fluss', istZiel ? 'ziel' : '', hand === 'fluss' ? 'gehoben' : '', hand !== null && !istZiel && hand !== 'fluss' ? 'matt' : '', zeigt.von === 'fluss' && hand === null ? 'zeigt' : '', zeigt.nach === 'fluss' && hand === zeigt.von ? 'zeigt' : ''].join(' ')
+  const chips = [...Array(zeige.fluss.schwarz).fill('schwarz'), ...Array(zeige.fluss.gruen).fill('gruen')] as ('schwarz' | 'gruen')[]
   return (
-    <svg className={`leitungen ${leise ? 'leise' : ''}`} width={lage.breite} height={lage.hoehe} aria-hidden="true">
-      {ziele.map((id) => {
-        const iNach = s.tiles.findIndex((t) => t.id === id)
-        if (iVon < 0 || iNach < 0) return null
-        const kette = weg(graph, iVon, iNach)
-        const { d, pfeil, spitze, winkel } = leitung(lage.punkte, kette, lage.w, graph)
-        if (!d || kette.length < 2) return null
-        const betont = !aktiv || aktiv === id || !ziele.includes(aktiv)
-        const a = Math.max(11, Math.hypot(spitze.x - pfeil.x, spitze.y - pfeil.y) + lage.w * 0.012)
-        const vor = lage.punkte[kette[kette.length - 2]]
-        const ziel = lage.punkte[iNach]
-        const fuge = { x: (vor.x + ziel.x) / 2, y: (vor.y + ziel.y) / 2 }
-        const kante = (Math.atan2(ziel.y - vor.y, ziel.x - vor.x) * 180) / Math.PI
-        const lasche = Math.max(16, lage.w * 0.24)
-        return (
-          <g key={id} opacity={betont ? (leise ? 0.96 : 1) : 0.34}>
-            <g transform={`translate(${fuge.x} ${fuge.y}) rotate(${kante})`}>
-              <rect x={-dick * 0.85} y={-lasche / 2} width={dick * 1.7} height={lasche} rx={dick * 0.45} fill={HOLZ} />
-              <rect x={-dick * 0.48} y={-lasche / 2 + 2.2} width={dick * 0.96} height={lasche - 4.4} rx={dick * 0.28} fill={farbe} />
-            </g>
-            <path d={d} stroke={HOLZ} strokeWidth={dick + 4} strokeLinejoin="round" strokeLinecap="butt" />
-            <path d={d} stroke={farbe} strokeWidth={dick} strokeLinejoin="round" strokeLinecap="butt" />
-            <path d={d} stroke="#fff" strokeOpacity=".55" strokeWidth={dick * 0.28} strokeDasharray="4 16" strokeLinecap="butt" className="stroemt" />
-            <g transform={`translate(${spitze.x} ${spitze.y}) rotate(${winkel})`}>
-              <path d={`M${-a} ${-a * 0.62} L0 0 L${-a} ${a * 0.62} Z`} fill={HOLZ} />
-              <path d={`M${-a * 0.78} ${-a * 0.38} L${-a * 0.16} 0 L${-a * 0.78} ${a * 0.38} Z`} fill={farbe} />
-            </g>
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
-/** Fliegende Chips eines Schritts. */
-function Flug({ schritt, ort, w }: { schritt: Spiel['zuletzt'][number]; ort: (id: string) => { x: number; y: number } | undefined; w: number }) {
-  const teile = schritt.flows.flatMap((f, fi) => {
-    const a = ort(f.from)
-    const b = ort(f.to)
-    if (!a || !b) return []
-    return Array.from({ length: Math.min(6, f.n) }, (_, i) => ({ key: `${fi}-${i}`, a, b, chip: f.chip, verzug: fi * 40 + i * 55 }))
-  })
-  return (
-    <>
-      {teile.map((t) => (
-        <span
-          key={t.key}
-          className="flug"
-          style={{ '--ax': `${t.a.x}px`, '--ay': `${t.a.y}px`, '--bx': `${t.b.x}px`, '--by': `${t.b.y}px`, '--hub': `${-Math.min(70, w * 0.35)}px`, animationDelay: `${t.verzug}ms` } as React.CSSProperties}
-        >
-          <ChipSvg chip={t.chip} groesse={Math.max(22, w * 0.17)} />
-        </span>
+    <g data-ort="fluss" className={k} role="button" tabIndex={film ? -1 : 0} aria-label={`Fluss, ${zeige.fluss.schwarz} schwarze Chips, ${zeige.fluss.gruen} grüne Scheiben`}>
+      <rect x={0} y={y} width={w} height={FLUSS_HOEHE} rx={0.35} className="flaeche fluss-wasser" />
+      <rect x={0} y={y} width={w} height={FLUSS_HOEHE} rx={0.35} fill="url(#wellen)" pointerEvents="none" />
+      <text x={0.35} y={y + 0.75} className="flussname">
+        Fluss
+      </text>
+      <g transform={`translate(${2.0} ${y + 0.6})`} pointerEvents="none">
+        <Wuerfel art="wasser" wert={1} s={0.55} />
+      </g>
+      {chips.slice(0, 14).map((c, i) => (
+        <g key={i} transform={`translate(${2.9 + i * 0.72} ${y + 0.6})`} pointerEvents="none">
+          <Scheibe farbe={c} s={0.62} />
+        </g>
       ))}
-    </>
+      {chips.length >= 3 && (
+        <text x={w - 0.3} y={y + 0.74} textAnchor="end" className="flussstrafe">
+          −{Math.floor(chips.length / zeige.balance.flussStrafeJe)} ₽ je Runde
+        </text>
+      )}
+    </g>
   )
 }
 
-/** Was am Rundenende von selbst fließen wird, als Pfeile mit Zahlen. */
-function Vorschaupfeile({ s, spiel, ort, w }: { s: GameState; spiel: Spiel; ort: (id: string) => { x: number; y: number } | undefined; w: number }) {
-  const flows = useMemo(() => spiel.blick?.fluesse ?? [], [spiel.blick])
-  const zahl = Math.max(20, w * 0.15)
-  const r = ort(s.tiles[0].id)
-  if (!r) return null
+function Ablagefeld({ spiel, zeigt, ort, titel, zahl, children, voll }: { spiel: Spiel; zeigt: Zeigt; ort: Ablage; titel: string; zahl: string; children: ReactNode; voll?: boolean }) {
+  const { hand, ziele, film, meldung } = spiel
+  const istZiel = ziele.has(ort)
+  const k = [
+    'ablage', 'platz',
+    istZiel ? 'ziel' : '',
+    hand === ort ? 'gehoben' : '',
+    hand !== null && !istZiel && hand !== ort ? 'matt' : '',
+    zeigt.von === ort && hand === null ? 'zeigt' : '',
+    zeigt.nach === ort && hand === zeigt.von ? 'zeigt' : '',
+    voll ? 'voll' : '',
+    meldung?.ort === ort ? (meldung.schlecht ? 'nein' : 'ja') : '',
+  ].join(' ')
   return (
-    <svg className="leitungen vorschau" width="100%" height="100%" aria-hidden="true">
-      <defs>
-        <marker id="spitze" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto">
-          <path d="M0 0L10 5L0 10Z" fill="#fff6dc" />
-        </marker>
-      </defs>
-      {flows.map((f, i) => {
-        const a = ort(f.from)
-        const b = ort(f.to)
-        if (!a || !b) return null
-        const d = Math.hypot(b.x - a.x, b.y - a.y) || 1
-        const h = Math.min(60, d * 0.18)
-        const mx = (a.x + b.x) / 2 + ((b.y - a.y) / d) * h * 0.5
-        const my = (a.y + b.y) / 2 - ((b.x - a.x) / d) * h * 0.5
-        return (
-          <g key={i}>
-            <path d={kurve(a, b)} stroke="#1d1a17" strokeWidth={Math.max(6, w * 0.05)} />
-            <path d={kurve(a, b)} stroke="#fff6dc" strokeWidth={Math.max(3, w * 0.025)} markerEnd="url(#spitze)" strokeDasharray="9 7" className="stroemt" />
-            <circle cx={mx} cy={my} r={zahl * 0.62} fill="#1d1a17" />
-            <text x={mx} y={my + zahl * 0.27} textAnchor="middle" fontSize={zahl * 0.78} fill="#fff6dc" className="f-zahl">
-              {f.n}
-            </text>
-          </g>
-        )
-      })}
+    <div data-ort={ort} className={k} role="button" tabIndex={film ? -1 : 0} aria-label={`${titel}, ${zahl}`}>
+      <span className="ablage-kopf">
+        <b>{titel}</b>
+        <span>{zahl}</span>
+      </span>
+      <span className="ablage-inhalt">{children}</span>
+    </div>
+  )
+}
+
+function Stapel({ n, max, bild }: { n: number; max: number; bild: ReactNode }) {
+  return (
+    <svg viewBox={`-0.6 -0.6 ${Math.max(1, Math.min(n, max)) * 0.8 + 0.4} 1.3`} className="stapel" aria-hidden="true">
+      {Array.from({ length: Math.min(n, max) }, (_, i) => (
+        <g key={i} transform={`translate(${i * 0.8} 0)`}>
+          {bild}
+        </g>
+      ))}
     </svg>
   )
 }
+
+function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: GameState; zeigt: Zeigt; onInfo: (o: InfoZiel) => void }) {
+  const b = zeige.balance
+  const rest = Math.max(0, b.brennstoff - zeige.stats.spaltprodukte)
+  const last = sofortlast(zeige)
+  return (
+    <aside className="seitenleiste">
+      <Netz zeige={zeige} last={last} onInfo={() => onInfo('netz')} />
+      <div className="ablagen">
+        <Ablagefeld spiel={spiel} zeigt={zeigt} ort="lager" titel={ABLAGE_TITEL.lager} zahl={`${zeige.lager} Uran`}>
+          <Stapel n={zeige.lager} max={6} bild={<Wuerfel art="uran" wert={1} s={0.7} />} />
+        </Ablagefeld>
+        <Ablagefeld spiel={spiel} zeigt={zeigt} ort="stab" titel={ABLAGE_TITEL.stab} zahl={`${zeige.stab} Absorber`}>
+          <Stapel n={zeige.stab} max={6} bild={<Scheibe farbe="grau" s={1.3} />} />
+        </Ablagefeld>
+        <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} zahl={`${zeige.vorrat} Würfel`}>
+          <Stapel n={zeige.vorrat} max={6} bild={<Wuerfel art="elektrizitaet" wert={1} s={0.7} />} />
+        </Ablagefeld>
+        <Ablagefeld spiel={spiel} zeigt={zeigt} ort="endlager" titel={ABLAGE_TITEL.endlager} zahl={`${zeige.endlager} von ${b.endlager}`} voll={zeige.endlager >= b.endlager}>
+          <span className="endlager-plaetze">
+            {Array.from({ length: b.endlager }, (_, i) => (
+              <i key={i} className={i < zeige.endlager ? 'belegt' : ''} />
+            ))}
+          </span>
+        </Ablagefeld>
+      </div>
+      <div className="brennstoff" title="Ist das letzte Spaltprodukt gefallen, endet die Partie nach dieser Runde.">
+        <b>Brennstoff</b>
+        <span className="brennstoff-leiste" aria-label={`Noch ${rest} Spaltprodukte, dann ist der Brennstoff abgebrannt`}>
+          {Array.from({ length: b.brennstoff }, (_, i) => (
+            <i key={i} className={i < rest ? 'da' : ''} />
+          ))}
+        </span>
+        <small>noch {rest} Spaltprodukte</small>
+      </div>
+    </aside>
+  )
+}
+
+function Netz({ zeige, last, onInfo }: { zeige: GameState; last: number; onInfo: () => void }) {
+  const N = zeige.netzlast
+  const ziel = Math.max(zeige.balance.syncSchwelle, N)
+  return (
+    <button className="netz" onClick={onInfo} onPointerDown={(e) => e.stopPropagation()} aria-label="Netz erklären">
+      <span className="netz-kopf">
+        <b>Netz</b>
+        <span>Trafo braucht {ziel}, bringt {N} ₽</span>
+      </span>
+      <span className="netz-reihe">
+        <span className="verbraucher" aria-label={`Verbraucher: ${zeige.verbraucher.join(', ')}`}>
+          {zeige.verbraucher.map((v, i) => (
+            <svg key={i} viewBox="-0.6 -0.6 1.2 1.3" aria-hidden="true">
+              <Wuerfel art="dampf" wert={v} s={0.95} />
+            </svg>
+          ))}
+        </span>
+        <span className="pfeil" aria-hidden="true">
+          → {last} →
+        </span>
+        <span className="netzlast" aria-label={`Netzlast ${N}`}>
+          <svg viewBox="-0.6 -0.6 1.2 1.3" aria-hidden="true">
+            <g>
+              <rect x={-0.55} y={-0.55} width={1.1} height={1.1} rx={0.2} fill="#c5402d" />
+              <text y={0.22} textAnchor="middle" className="netzzahl">
+                {N}
+              </text>
+            </g>
+          </svg>
+          <small>Netzlast</small>
+        </span>
+      </span>
+    </button>
+  )
+}
+

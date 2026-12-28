@@ -1,18 +1,23 @@
-import { VERSION } from './ablauf.ts'
-import { cloneBalance, DEFAULT_BALANCE, DEFAULT_MECHANICS, mergeBalance, mergeMechanics } from './config.ts'
-import { CARD_INFO } from './karten.ts'
-import { KERN, TILE_INFO } from './tiles.ts'
-import type { Balance, GameState, Mechanics } from './types.ts'
+import { abweichung, DEFAULT_BALANCE, mergeBalance } from './config.ts'
+import { balanceFuer, VERSION } from './partie.ts'
+import type { Balance, GameState } from './types.ts'
 
-const PARTIE = 'reaktor-v5-partie'
-const EINSTELLUNGEN = 'reaktor-v5-einstellungen'
-const STAENDE = 'reaktor-v5-spielstaende'
-const REKORDE = 'reaktor-v5-rekorde'
-const ALT = ['reaktor-architekten-partie', 'reaktor-architekten-einstellungen', 'reaktor-architekten-spielstaende', 'reaktor-v3-partie', 'reaktor-v3-einstellungen', 'reaktor-v3-spielstaende', 'reaktor-v4-partie', 'reaktor-v4-einstellungen', 'reaktor-v4-spielstaende']
+const PARTIE = 'reaktor-v6-partie'
+const EINSTELLUNGEN = 'reaktor-v6-einstellungen'
+const STAENDE = 'reaktor-v6-spielstaende'
+const REKORDE = 'reaktor-v6-rekorde'
+/** Die Einstellungen des Spiels mit Feldern und Karten. Ton, Tempo und Namen werden übernommen. */
+const VORHER = 'reaktor-v5-einstellungen'
+const ALT = [
+  'reaktor-architekten-partie', 'reaktor-architekten-einstellungen', 'reaktor-architekten-spielstaende',
+  'reaktor-v3-partie', 'reaktor-v3-einstellungen', 'reaktor-v3-spielstaende',
+  'reaktor-v4-partie', 'reaktor-v4-einstellungen', 'reaktor-v4-spielstaende',
+  'reaktor-v5-partie', 'reaktor-v5-spielstaende', 'reaktor-v5-rekorde',
+]
 
 export interface Einstellungen {
-  balance: Balance
-  mechanics: Mechanics
+  /** Nur die Werte, die im Konstruktionsbüro vom Standard abweichen. */
+  balance: Partial<Balance>
   tempo: 'ruhig' | 'flott' | 'aus'
   ton: boolean
   namen: string[]
@@ -24,30 +29,6 @@ export interface Rekord {
   rubel: number
   runden: number
   szenario: string
-}
-
-/** Die Werkskammer hatte erst 5, dann 6 Wärmeplätze. Wer sie nicht selbst verstellt hat, bekommt das neue Gitter. */
-function alteKammer(balance: Balance, roh: unknown): Balance {
-  const plaetze = roh && typeof roh === 'object' ? (roh as { plaetze?: { kammer?: unknown } }).plaetze : undefined
-  if (plaetze?.kammer !== 5 && plaetze?.kammer !== 6) return balance
-  const andereWieWerk = (Object.keys(DEFAULT_BALANCE.plaetze) as (keyof Balance['plaetze'])[])
-    .every((k) => k === 'kammer' || balance.plaetze[k] === DEFAULT_BALANCE.plaetze[k])
-  if (andereWieWerk) balance.plaetze.kammer = DEFAULT_BALANCE.plaetze.kammer
-  return balance
-}
-
-/** Der Fünfjahresplan hatte 9 gezogene Felder, weil die Trommel fest dazugehörte. */
-function alteZusatzfelder(balance: Balance, roh: unknown): Balance {
-  const wert = roh && typeof roh === 'object' ? (roh as { zusatzfelder?: unknown }).zusatzfelder : undefined
-  if (wert === 9) balance.zusatzfelder = DEFAULT_BALANCE.zusatzfelder
-  return balance
-}
-
-/** Zwei ruhige Nächte waren die Werkzahl, solange Trommel und Becken mit im Stapel lagen. */
-function alteRuhe(balance: Balance, roh: unknown): Balance {
-  const wert = roh && typeof roh === 'object' ? (roh as { ruheKarten?: unknown }).ruheKarten : undefined
-  if (wert === 2) balance.ruheKarten = DEFAULT_BALANCE.ruheKarten
-  return balance
 }
 
 function lies(key: string): unknown {
@@ -76,28 +57,33 @@ export function raeumeAltesAuf(): void {
   }
 }
 
+const zahlen = (x: unknown, laenge?: number): boolean =>
+  Array.isArray(x) && x.every((v) => typeof v === 'number' && Number.isFinite(v)) && (laenge === undefined || x.length === laenge)
+
 /** Prüft fremde oder alte Daten so weit, dass die Oberfläche nicht daran zerbricht. */
 export function alsPartie(x: unknown): GameState | null {
   if (!x || typeof x !== 'object') return null
   const s = x as GameState
   if (s.version !== VERSION) return null
-  if (!Array.isArray(s.tiles) || !Array.isArray(s.players) || s.players.length === 0) return null
-  if (!s.tiles.every((t) => t && typeof t.id === 'string' && t.kind in TILE_INFO && t.chips && typeof t.chips === 'object')) return null
-  if (!KERN.every((k) => s.tiles.some((t) => t.kind === k))) return null
-  if (!s.players.every((p) => p && typeof p.name === 'string' && typeof p.rubel === 'number' && Array.isArray(p.hand))) return null
-  if (!s.players[s.aktiv] || !['spiel', 'uebergabe', 'ende'].includes(s.phase)) return null
-  if (!s.stats || !Array.isArray(s.stats.schichtBuch) || !Array.isArray(s.bedarf) || !Array.isArray(s.verschleissStapel)) return null
-  if (!s.tiles.filter((t) => t.kind === 'kammer').every((t) => Array.isArray(t.gitter))) return null
+  if (s.szenario !== 'lehre' && s.szenario !== 'zufall') return null
+  const b = s.brett
+  if (!b || typeof b.breite !== 'number' || typeof b.hoehe !== 'number' || b.breite < 3 || b.hoehe < 2) return null
+  const n = b.breite * b.hoehe
+  if (!Array.isArray(b.kern) || b.kern.length !== n || !Array.isArray(b.ufer) || b.ufer.length !== n) return null
+  if (!b.balken || typeof b.balken !== 'object' || !Array.isArray(b.turbinen) || !b.turbinen.every((t) => zahlen(t, 3)) || !Array.isArray(b.teile)) return null
+  if (!Array.isArray(s.plaetze) || s.plaetze.length !== n) return null
+  if (!s.plaetze.every((z) => z === null || (z && typeof z.teil === 'string' && typeof z.wert === 'number'))) return null
+  if (!Array.isArray(s.players) || s.players.length === 0 || !s.players.every((p) => p && typeof p.name === 'string' && typeof p.rubel === 'number')) return null
+  if (!s.players[s.aktiv] || !['spiel', 'platzieren', 'uebergabe', 'ende'].includes(s.phase)) return null
+  if (!s.stats || !Array.isArray(s.stats.schichtBuch) || !zahlen(s.verbraucher) || !zahlen(s.amNetz) || !Array.isArray(s.offen)) return null
+  if (!s.fluss || typeof s.fluss.schwarz !== 'number') return null
+  if (s.phase === 'platzieren' && s.offen.length === 0) return null
   if (s.phase === 'ende' && !s.ende) return null
   return {
     ...s,
-    balance: alteRuhe(alteZusatzfelder(alteKammer(mergeBalance(s.balance), s.balance), s.balance), s.balance),
-    mechanics: mergeMechanics(s.mechanics),
-    players: s.players.map((p) => ({ ...p, hand: p.hand.filter((c) => c in CARD_INFO) })),
+    balance: mergeBalance(s.balance, balanceFuer(s.szenario)),
     log: Array.isArray(s.log) ? s.log : [],
     kette: Array.isArray(s.kette) ? s.kette : [],
-    kartenStapel: Array.isArray(s.kartenStapel) ? s.kartenStapel.filter((c) => c in CARD_INFO) : [],
-    bedarfStapel: Array.isArray(s.bedarfStapel) ? s.bedarfStapel : [],
   }
 }
 
@@ -113,23 +99,21 @@ export function sicherePartie(s: GameState | null): void {
 }
 
 export function ladeEinstellungen(): Einstellungen {
-  const x = lies(EINSTELLUNGEN) as Partial<Einstellungen> | null
+  const neu = lies(EINSTELLUNGEN) as Partial<Einstellungen> | null
+  const x = neu ?? (lies(VORHER) as Partial<Einstellungen> | null)
   return {
-    balance: alteRuhe(alteZusatzfelder(alteKammer(mergeBalance(x?.balance), x?.balance), x?.balance), x?.balance),
-    mechanics: mergeMechanics(x?.mechanics),
+    balance: neu ? abweichung(mergeBalance(neu.balance)) : {},
     tempo: x?.tempo === 'flott' || x?.tempo === 'aus' ? x.tempo : 'ruhig',
     ton: x?.ton !== false,
     namen: Array.isArray(x?.namen) ? x.namen.filter((n): n is string => typeof n === 'string').slice(0, 4) : [],
-    einfuehrungFertig: x?.einfuehrungFertig === true,
+    // Das Spiel mit dem großen Gitter ist neu. Wassili erklärt es auch denen, die das alte kannten.
+    einfuehrungFertig: neu?.einfuehrungFertig === true,
   }
 }
 
 export const sichereEinstellungen = (e: Einstellungen): boolean => schreibe(EINSTELLUNGEN, e)
 
-export const werkseinstellung = (): { balance: Balance; mechanics: Mechanics } => ({
-  balance: cloneBalance(DEFAULT_BALANCE),
-  mechanics: { ...DEFAULT_MECHANICS },
-})
+export const werkseinstellung = (): Partial<Balance> => abweichung(DEFAULT_BALANCE)
 
 export interface Spielstand {
   name: string

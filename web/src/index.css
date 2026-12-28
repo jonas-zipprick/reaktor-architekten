@@ -315,404 +315,425 @@ p {
   height: 22px;
 }
 
-/* Brett */
+/* Spielfläche: Brett mit Fluss, daneben Netz und Ablagen */
 
-.brett {
-  position: relative;
-  width: 100%;
-  margin: 2px 0;
+.spielflaeche {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 21vw, 280px);
+  gap: 12px;
+  min-height: 0;
+  padding: 2px 14px 6px;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  cursor: default;
 }
 
-.brett.traegt {
+.spielflaeche.traegt {
   cursor: grabbing;
 }
 
-.feld {
-  position: absolute;
-  left: 0;
-  top: 0;
-  outline: none;
-  z-index: 1;
-}
-
-.feld.ueber {
-  z-index: 3;
-}
-
-.feld:has(.schild) {
-  z-index: 4;
-}
-
-.brett .feld:has(.blase) {
-  z-index: 8;
-}
-
-.feld-svg {
-  display: block;
+.brett-svg {
   width: 100%;
   height: 100%;
+  min-height: 0;
+  display: block;
   overflow: visible;
-  fill: var(--tinte);
-  filter: drop-shadow(0 5px 5px rgb(10 20 18 / 0.42));
-  transition: filter 0.18s, transform 0.18s, opacity 0.18s;
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.35));
 }
 
-.feld:focus-visible .feld-svg {
-  filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 5px #fff);
+.platz {
+  cursor: pointer;
+  outline: none;
 }
 
-.brett:not(.traegt) .feld.ueber .feld-svg {
-  transform: translateY(-3px);
-  filter: drop-shadow(0 9px 8px rgb(10 20 18 / 0.45));
-}
-
-.feld.nein .feld-svg {
-  filter: brightness(0.46) saturate(0.4);
-}
-
-.feld.ziel {
-  cursor: copy;
-  z-index: 2;
-}
-
-.feld.ziel.ueber .feld-svg {
-  transform: scale(1.035);
-}
-
-.f-titel,
-.f-zahl {
-  font-family: var(--titel);
-}
-
-.f-klein {
-  font-family: var(--schmal);
-  font-weight: 700;
-}
-
-.f-zeiger,
-.f-marke {
-  transition: transform 0.55s cubic-bezier(0.3, 1.4, 0.5, 1);
-}
-
-.f-info circle {
-  fill: rgb(43 36 32 / 0.12);
-}
-
-.f-info text {
-  font-family: var(--titel);
-  fill: rgb(43 36 32 / 0.62);
-}
-
-.f-chip {
-  animation: landet 0.2s cubic-bezier(0.3, 1.6, 0.6, 1);
-}
-
-.f-wurf {
-  fill: #fffdf6;
-  stroke: #1b2830;
-  stroke-width: 2.4px;
-  paint-order: stroke fill;
-  pointer-events: none;
-}
-
-@keyframes landet {
-  from {
-    transform: scale(1.35);
-    opacity: 0.4;
-  }
-}
-
-.f-rahmen {
-  fill: none;
+.platz .flaeche {
+  fill: transparent;
   stroke: transparent;
-  stroke-width: 7;
+  stroke-width: 0.08;
+  transition: fill 0.15s;
 }
 
-.ist-ziel .f-rahmen {
+.platz:hover .flaeche,
+.platz:focus-visible .flaeche {
+  fill: rgb(255 255 255 / 0.28);
+}
+
+.platz:focus-visible .flaeche {
   stroke: var(--leuchten);
-  stroke-width: 9;
-  animation: leuchtet 1.1s ease-in-out infinite alternate;
 }
 
-.ist-quelle .f-rahmen {
-  stroke: #fff;
-  stroke-dasharray: 10 8;
-  stroke-width: 5;
+.platz .stueck {
+  transition: transform 0.12s, opacity 0.15s;
 }
 
-.f-platz-ziel {
-  animation: leuchtet 0.7s ease-in-out infinite alternate;
+.platz.matt .stueck {
+  opacity: 0.55;
 }
 
-@keyframes leuchtet {
-  from {
-    stroke-opacity: 0.55;
-  }
+.platz.ziel .flaeche {
+  fill: rgb(255 226 122 / 0.55);
+  stroke: #e8b923;
+  animation: ziel 0.9s ease-in-out infinite alternate;
+}
+
+.platz.ziel:hover .flaeche {
+  fill: rgb(255 226 122 / 0.95);
+}
+
+@keyframes ziel {
   to {
-    stroke-opacity: 1;
+    fill: rgb(255 226 122 / 0.85);
   }
 }
 
-.feld.zeigt::before {
-  content: '';
-  position: absolute;
-  inset: 3% 1% 5%;
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: var(--leuchten);
-  transform: scale(1.09);
-  animation: zeigt 0.8s ease-in-out infinite alternate;
+.platz.gehoben .flaeche {
+  stroke: var(--rot);
+  stroke-width: 0.1;
+  fill: rgb(197 64 45 / 0.12);
 }
 
-.feld.zeigt .feld-svg {
-  position: relative;
+.platz.gehoben .stueck {
+  filter: drop-shadow(0 0.12px 0.1px rgb(0 0 0 / 0.5));
+}
+
+.platz.zeigt .flaeche {
+  stroke: var(--leuchten);
+  stroke-width: 0.14;
+  animation: zeigt 0.75s ease-in-out infinite alternate;
 }
 
 @keyframes zeigt {
   from {
-    opacity: 0.35;
-    transform: scale(1.02);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1.1);
+    stroke-opacity: 0.35;
   }
 }
 
-.feld.getroffen .feld-svg {
-  animation: ruckt 0.42s;
+.platz.tut .flaeche {
+  stroke: #f0c419;
+  stroke-width: 0.12;
+  fill: rgb(255 226 122 / 0.3);
 }
 
-@keyframes ruckt {
-  0%,
-  100% {
-    transform: none;
-  }
-  20% {
-    transform: translate(-4px, 2px) rotate(-1.2deg);
-  }
-  50% {
-    transform: translate(4px, -1px) rotate(1deg);
+.platz.trifft .flaeche {
+  stroke: #d8301c;
+  stroke-width: 0.14;
+  fill: rgb(216 48 28 / 0.22);
+}
+
+.platz.warnt .flaeche {
+  stroke: #d8301c;
+  stroke-width: 0.08;
+  stroke-dasharray: 0.14 0.1;
+}
+
+.platz.quelle .flaeche {
+  stroke: #d4622e;
+  stroke-width: 0.14;
+}
+
+.platz.nein {
+  animation: nein 0.32s;
+}
+
+.platz.ja .flaeche {
+  fill: rgb(110 154 58 / 0.3);
+}
+
+@keyframes nein {
+  25% {
+    translate: -0.06px 0;
   }
   75% {
-    transform: translate(-2px, 1px);
+    translate: 0.06px 0;
   }
 }
 
-.feld.gefahr .feld-svg {
-  filter: drop-shadow(0 0 7px #ff4a2c) drop-shadow(0 5px 5px rgb(10 20 18 / 0.42));
+.faellt {
+  animation: faellt 0.9s ease-in-out infinite alternate;
 }
 
-.schild {
-  position: absolute;
-  left: 50%;
-  bottom: 9%;
-  translate: -50% 0;
+@keyframes faellt {
+  to {
+    translate: 0 0.14px;
+  }
+}
+
+.dreht {
+  animation: dreht 1.6s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes dreht {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.teilname {
+  font: 700 0.32px var(--schmal);
+  fill: #8f7a52;
+  opacity: 0.8;
+}
+
+.fluss-wasser {
+  fill: #6aa3c4;
+}
+
+.ablage-fluss .flaeche.fluss-wasser {
+  stroke: #3f7697;
+  stroke-width: 0.05;
+}
+
+.ablage-fluss.ziel .flaeche.fluss-wasser {
+  fill: #9cd0ea;
+  stroke: #e8b923;
+  stroke-width: 0.12;
+  animation: none;
+}
+
+.ablage-fluss.gehoben .flaeche.fluss-wasser {
+  stroke: var(--rot);
+  stroke-width: 0.12;
+}
+
+.ablage-fluss.zeigt .flaeche.fluss-wasser {
+  stroke: var(--leuchten);
+  stroke-width: 0.14;
+}
+
+.flussname {
+  font: 400 0.42px var(--titel);
+  fill: #eaf5fb;
+}
+
+.flussstrafe {
+  font: 700 0.4px var(--schmal);
+  fill: #fff3b8;
+}
+
+.seitenleiste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.netz {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 8px 10px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: #2b2420;
+  color: var(--papier);
+  text-align: left;
+  box-shadow: 0 3px 0 #120f0d, 0 6px 12px rgb(0 0 0 / 0.3);
+}
+
+.netz-kopf {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.netz-kopf b {
+  font: 400 16px var(--titel);
+  color: var(--senf);
+}
+
+.netz-reihe {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.verbraucher {
+  display: flex;
+  gap: 2px;
+}
+
+.verbraucher svg {
+  width: 24px;
+  height: 26px;
+}
+
+.pfeil {
+  font: 400 14px var(--titel);
+  opacity: 0.8;
   white-space: nowrap;
-  padding: 2px 9px 3px;
-  border-radius: 5px;
-  font: 700 14px/1.25 var(--schmal);
-  background: var(--senf);
-  color: var(--tinte);
-  box-shadow: 0 2px 5px rgb(0 0 0 / 0.35);
-  pointer-events: none;
 }
 
-.schild.links {
-  left: 2%;
-  translate: 0 0;
+.netzlast {
+  display: grid;
+  justify-items: center;
+  margin-left: auto;
 }
 
-.schild.rechts {
-  left: auto;
-  right: 2%;
-  translate: 0 0;
+.netzlast svg {
+  width: 34px;
+  height: 36px;
 }
 
-.schild.schlimm {
-  background: var(--rot);
-  color: #fff;
+.netzlast small {
+  font: 700 11px var(--schmal);
+  opacity: 0.8;
 }
 
-.brett.klein .schild {
-  font-size: 12px;
-  padding: 1px 6px 2px;
-  bottom: 6%;
+.netzzahl {
+  font: 400 0.7px var(--titel);
+  fill: #fff;
 }
 
-.blase {
-  position: absolute;
-  left: 50%;
-  bottom: 88%;
-  translate: -50% 0;
-  width: max-content;
-  max-width: 230px;
-  padding: 7px 11px 8px;
-  border-radius: 9px;
+.ablagen {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ablage {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 66px;
+  padding: 6px 8px;
+  border-radius: 8px;
   background: var(--papier);
-  color: var(--tinte);
-  font-size: 15px;
-  line-height: 1.25;
-  text-wrap: balance;
-  box-shadow: 0 5px 14px rgb(0 0 0 / 0.42);
-  pointer-events: none;
-  animation: auftauchen 0.14s;
+  box-shadow: 0 3px 0 #b5a27c, 0 5px 10px rgb(0 0 0 / 0.25);
+  transition: box-shadow 0.15s, opacity 0.15s, background 0.15s;
 }
 
-.blase.schlecht {
-  background: #fff1ea;
-  box-shadow: 0 0 0 3px var(--rot), 0 6px 14px rgb(0 0 0 / 0.42);
+.ablage:hover {
+  background: #fff8e6;
 }
 
-.blase.links {
-  left: 6%;
-  translate: 0 0;
+.ablage.ziel {
+  background: #fff3b8;
+  box-shadow: 0 0 0 3px #e8b923, 0 3px 0 3px #b5a27c;
 }
 
-.blase.rechts {
-  left: auto;
-  right: 6%;
-  translate: 0 0;
+.ablage.gehoben {
+  box-shadow: 0 0 0 3px var(--rot), 0 3px 0 3px #b5a27c;
 }
 
-@keyframes auftauchen {
-  from {
-    opacity: 0;
-    scale: 0.94;
-  }
+.ablage.zeigt {
+  animation: ablagezeigt 0.75s ease-in-out infinite alternate;
 }
 
-.leitungen {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  fill: none;
-  stroke-linecap: round;
-  z-index: 5;
-  filter: drop-shadow(0 2px 1px rgb(20 12 8 / 0.35));
-}
-
-.leitungen.grund {
-  z-index: 5;
-}
-
-.leitungen.leise {
-  opacity: 0.94;
-}
-
-.stroemt {
-  animation: stroemt 0.7s linear infinite;
-}
-
-@keyframes stroemt {
+@keyframes ablagezeigt {
   to {
-    stroke-dashoffset: -34;
+    box-shadow: 0 0 0 4px var(--leuchten), 0 0 18px 6px rgb(255 226 122 / 0.6);
   }
 }
 
-.leitungen.vorschau .stroemt {
-  animation-duration: 1.2s;
-  animation-name: stroemt-vorschau;
+.ablage.matt {
+  opacity: 0.6;
 }
 
-@keyframes stroemt-vorschau {
-  to {
-    stroke-dashoffset: -32;
-  }
+.ablage.nein {
+  box-shadow: 0 0 0 3px var(--rot);
 }
 
-.leitungen text {
-  stroke: none;
+.ablage.voll .ablage-kopf span {
+  color: var(--rot-tief);
+  font-weight: 700;
 }
 
-.leitungen .f-zahl {
-  fill: #fff6dc;
+.ablage-kopf {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.15;
 }
 
-.flug {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 6;
-  pointer-events: none;
-  animation: fliegt 0.52s cubic-bezier(0.45, 0.05, 0.4, 1) both;
+.ablage-kopf b {
+  font-family: var(--schmal);
 }
 
-.flug svg {
-  display: block;
-  translate: -50% -50%;
-  filter: drop-shadow(0 6px 5px rgb(0 0 0 / 0.4));
+.ablage-inhalt {
+  display: flex;
+  min-height: 26px;
+  align-items: center;
 }
 
-@keyframes fliegt {
-  0% {
-    transform: translate(var(--ax), var(--ay)) scale(0.7);
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  50% {
-    transform: translate(calc((var(--ax) + var(--bx)) / 2), calc((var(--ay) + var(--by)) / 2 + var(--hub))) scale(1.2);
-  }
-  90% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--bx), var(--by)) scale(0.9);
-    opacity: 0;
-  }
+.stapel {
+  height: 26px;
+  width: auto;
+  max-width: 100%;
 }
 
-.geist {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 40;
-  pointer-events: none;
+.endlager-plaetze {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
 }
 
-.geist .faecher {
-  translate: -30% -64%;
+.endlager-plaetze i,
+.brennstoff-leiste i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #8a7c66;
 }
 
-.schweb {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 7;
-  pointer-events: none;
+.endlager-plaetze i.belegt {
+  background: #1d1a17;
+  border-color: #1d1a17;
+  box-shadow: inset 0 0 0 2px #6e9a3a;
 }
 
-.schweb .faecher {
-  translate: -50% -50%;
-  animation: schwebt 0.9s ease-in-out infinite alternate;
+.brennstoff {
+  display: grid;
+  gap: 3px;
+  padding: 6px 10px 7px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.22);
+  color: var(--papier);
+  font-size: 13px;
 }
 
-@keyframes schwebt {
-  to {
-    margin-top: -7px;
-  }
+.brennstoff b {
+  font: 400 14px var(--titel);
 }
 
-.faecher {
-  display: inline-flex;
-  flex: none;
+.brennstoff-leiste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
 }
 
-.faecher svg {
-  display: block;
-  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 0.38));
+.brennstoff-leiste i {
+  border-color: rgb(246 236 214 / 0.5);
 }
 
-.faecher svg + svg {
-  margin-left: calc(var(--g) * -0.34);
+.brennstoff-leiste i.da {
+  background: var(--senf);
+  border-color: var(--senf);
 }
 
+.brennstoff small {
+  opacity: 0.8;
+}
+
+.lieferliste li {
+  line-height: 1.3;
+}
+
+.hinweis {
+  font-weight: 700;
+  color: var(--rot-tief);
+  margin-bottom: 8px;
+}
+
+.blatt-inhalt p + p {
+  margin-top: 8px;
+}
 /* Unterer Rand: Beziehungen, Ansage, Hebel */
 
 .fuss {
@@ -722,80 +743,6 @@ p {
   align-items: end;
   padding: 0 14px 12px;
   z-index: 10;
-}
-
-.handkarten {
-  container-type: inline-size;
-  --kw: 108px;
-  display: flex;
-  align-items: flex-end;
-  height: 84px;
-  padding-left: 4px;
-}
-
-.karte {
-  position: relative;
-  width: var(--kw);
-  height: 118px;
-  flex: none;
-  margin: 0 min(-18px, (100cqw - var(--kw) - 8px) / max(1, var(--anzahl) - 1) - var(--kw)) -46px 0;
-  padding: 8px 8px 30px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  border: 1px solid #b9a67f;
-  border-radius: 7px;
-  background: linear-gradient(#f6ecd6, #eadbb9);
-  box-shadow: 0 4px 9px rgb(0 0 0 / 0.36);
-  transform: rotate(var(--dreh));
-  transform-origin: 50% 130%;
-  transition: transform 0.16s;
-}
-
-.karte:hover:not(:disabled),
-.karte:focus-visible,
-.karte.gewaehlt {
-  transform: translateY(-24px) rotate(var(--dreh));
-  z-index: 3;
-}
-
-.karte.gewaehlt {
-  box-shadow: 0 0 0 3px var(--leuchten), 0 8px 14px rgb(0 0 0 / 0.4);
-}
-
-.karte-name {
-  font: 700 13.5px/1.12 var(--schmal);
-  overflow-wrap: anywhere;
-  hyphens: auto;
-}
-
-.karte-stempel {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 13px;
-  padding: 2px 0;
-  border: 2px solid var(--rot);
-  border-radius: 3px;
-  color: var(--rot);
-  font: 700 11px/1.1 var(--schmal);
-  text-align: center;
-  rotate: -7deg;
-  opacity: 0.85;
-  overflow: hidden;
-}
-
-.karte.matt .karte-stempel {
-  color: #8a7c66;
-  border-color: #8a7c66;
-}
-
-.keine-karten {
-  color: var(--papier);
-  opacity: 0.75;
-  font-size: 14px;
-  align-self: center;
 }
 
 /* Feste Höhe, damit das Brett nicht springt, wenn die Ansage wechselt. */
@@ -910,90 +857,23 @@ li.gut {
   color: #42631a;
 }
 
-.menge {
-  display: flex;
-  gap: 6px;
-}
-
-.menge button {
-  width: 44px;
-  height: 40px;
-  border: 0;
-  border-radius: 8px;
-  background: #4d463f;
-  color: #fff;
-  font: 400 22px/1 var(--titel);
-}
-
-.menge button:disabled {
-  opacity: 0.35;
-}
-
 .ansage.gleich {
   flex-wrap: wrap;
   gap: 4px 16px;
   padding: 6px 10px 7px 8px;
 }
 
-.gleich-knopf {
-  flex: 1;
+.gleich-zeile {
   display: flex;
   align-items: baseline;
-  gap: 9px;
-  min-height: 42px;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  text-align: left;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.gleich-knopf:hover,
-.gleich-knopf.an {
-  background: rgb(43 36 32 / 0.09);
+  gap: 10px;
+  flex: 1 1 100%;
+  min-width: 0;
 }
 
 .kopfwort {
   font: 400 14px/1.2 var(--titel);
   color: var(--rot-tief);
-}
-
-.gefahrmesser {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--tinte);
-}
-
-.gefahrmesser svg {
-  width: 48px;
-  height: 28px;
-}
-
-.gefahrmesser span {
-  display: grid;
-  line-height: 1.05;
-}
-
-.gefahrmesser small {
-  font: 700 12.5px/1.1 var(--schmal);
-  color: var(--tinte-2);
-}
-
-.gefahrmesser b {
-  font: 400 18px/1.1 var(--titel);
-  font-variant-numeric: tabular-nums;
-}
-
-.gefahrmesser.gelb b {
-  color: #935c00;
-}
-
-.gefahrmesser.rot b {
-  color: #b3200b;
 }
 
 .zuletzt {
@@ -1013,15 +893,6 @@ li.gut {
 
 .zuletzt:hover {
   color: var(--tinte);
-}
-
-.karte-gross .satz {
-  display: grid;
-}
-
-.karte-gross .hinweis {
-  font-weight: 700;
-  max-width: 220px;
 }
 
 .werkzeug {
@@ -1205,18 +1076,13 @@ li.gut {
 }
 
 .legende,
-.felderliste,
-.kartenliste {
+.lieferliste {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: 12px 24px;
   grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-}
-
-.felderliste.einspaltig {
-  grid-template-columns: 1fr;
 }
 
 .bildchen {
@@ -1821,19 +1687,47 @@ td {
 
 /* Foldable aufgeklappt und kleinere Fenster */
 
+@media (max-aspect-ratio: 5/4) {
+  .spielflaeche {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: space-evenly;
+    gap: 8px;
+  }
+
+  .brett-svg {
+    height: auto;
+    max-height: calc(100dvh - 470px);
+  }
+
+  .seitenleiste {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr);
+    grid-template-rows: auto auto;
+    overflow: visible;
+  }
+
+  .seitenleiste .netz {
+    grid-row: 1;
+  }
+
+  .seitenleiste .brennstoff {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .seitenleiste .ablagen {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
 @media (max-width: 1040px) and (max-aspect-ratio: 5/4) {
   .fuss {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px 16px;
-  }
-
-  .mitte {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-
-  .handkarten {
-    height: 72px;
   }
 
   .hebel {
@@ -1886,10 +1780,6 @@ td {
     padding-bottom: 8px;
   }
 
-  .handkarten {
-    height: 62px;
-  }
-
   .knopf.rund {
     width: 70px;
     height: 70px;
@@ -1939,13 +1829,37 @@ td {
     padding: 1px 7px 2px;
   }
 
-  .brett {
-    margin: 0 4px;
+  .spielflaeche {
+    padding: 0 6px 4px;
+  }
+
+  .seitenleiste {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seitenleiste .brennstoff,
+  .seitenleiste .ablagen {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .seitenleiste .ablagen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .fuss {
     padding: 0 8px 10px;
     gap: 4px 8px;
+  }
+
+  .mitte {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .hebel {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
   }
 
   .ansage {
@@ -1962,42 +1876,6 @@ td {
 
   .mitte {
     height: 134px;
-  }
-
-  .ansage.hand .faecher {
-    display: none;
-  }
-
-  .gleich-knopf {
-    font-size: 15.5px;
-    gap: 6px;
-    padding: 4px;
-  }
-
-  .gefahrmesser svg {
-    width: 38px;
-    height: 23px;
-  }
-
-  .handkarten {
-    --kw: 78px;
-  }
-
-  .karte {
-    height: 104px;
-    padding: 6px 6px 24px;
-  }
-
-  .karte-name {
-    font-size: 11.5px;
-  }
-
-  .karte-stempel {
-    font-size: 9px;
-  }
-
-  .handkarten {
-    height: 62px;
   }
 
   .hebel {

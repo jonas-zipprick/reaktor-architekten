@@ -1,93 +1,42 @@
 import { useMemo, useRef, useState } from 'react'
-import { freieId, neuesFeld, sortiere } from '../game/ablauf.ts'
-import { benennen, bedarfJetzt } from '../game/anlage.ts'
 import { BOT_ARTEN, type BotArt } from '../game/bots.ts'
-import { DEFAULT_BALANCE, DEFAULT_MECHANICS, mergeBalance, mergeMechanics } from '../game/config.ts'
+import { DEFAULT_BALANCE, abweichung, mergeBalance } from '../game/config.ts'
+import { balanceFuer } from '../game/partie.ts'
 import { fasseZusammen, spielePartie, type PartieErgebnis } from '../game/report.ts'
-import { risiko } from '../game/risiko.ts'
 import { alsPartie, ladeStaende, sichereStaende, werkseinstellung, type Einstellungen, type Spielstand } from '../game/storage.ts'
-import { ALLE, EXTRAS, KERN, TILE_INFO } from '../game/tiles.ts'
-import type { Balance, Chip, GameState, Mechanics, TileKind } from '../game/types.ts'
-import { gleicheWuerfe } from '../game/wasser.ts'
+import type { Balance, GameState } from '../game/types.ts'
 import { Blatt } from './Blaetter.tsx'
-import { CHIP_NAME } from './Chip.tsx'
 import { OHNE_SPEICHERN } from './eingabe.ts'
 import type { Spiel } from './useSpiel.ts'
 
-type Reiter = 'werte' | 'mechanik' | 'zustand' | 'staende' | 'bericht'
+type Reiter = 'werte' | 'staende' | 'bericht'
 
 const REITER: [Reiter, string][] = [
   ['werte', 'Werte'],
-  ['mechanik', 'Mechaniken'],
-  ['zustand', 'Zustand'],
   ['staende', 'Spielstände'],
   ['bericht', 'Playtest'],
 ]
 
-const WERTE: Partial<Record<keyof Balance, string>> = {
+const WERTE: Record<keyof Balance, string> = {
   handgriffe: 'Handgriffe je Runde',
-  handgroesse: 'Chips je Handgriff',
   frischeRunden: 'Runden ohne Müdigkeit',
   minHandgriffe: 'Mindestens so viele Handgriffe',
   mindestRunden: 'Mindestrunden je Schicht',
   lagerUran: 'Uran im Zwischenlager',
-  stabStart: 'Absorption je Kontrollstab',
-  syncDrehzahl: 'Drehzahl zum Koppeln',
-  sicherBisDrehzahl: 'Sicher bis Drehzahl',
-  maxDrehzahl: 'Höchste Drehzahl',
-  auslauf: 'Auslauf ohne Dampf',
-  spannungsgrenze: 'Spannungsgrenze',
-  ueberspannungSchaden: 'Schaden bei Überspannung',
-  blackoutStrafe: 'Strafe je Blackout',
-  maxBlackouts: 'Ende nach so vielen Blackouts (0: nie)',
-  punktlandung: 'Prämie bei Spannung 0',
+  stabStart: 'Absorber auf dem Kontrollstab',
+  vorratStart: 'Elektrizitätswürfel im Vorrat',
+  endlager: 'Plätze im Endlager',
+  brennstoff: 'Brennstoff in Spaltprodukten',
+  absturzAb: 'Spaltprodukt beim Absturz ab',
+  syncSchwelle: 'Trafo braucht mindestens',
+  ueberspannungAb: 'Überspannung ab Netzlast plus',
+  verbraucher: 'Verbraucherwürfel',
+  startNetzlast: 'Netzlast zu Beginn',
   anfahrPraemie: 'Anfahrprämie',
-  rubelProStrom: 'Rubel je Strom',
-  kernschmelzProzent: 'Kernschmelze kostet Vermögen in %',
-  bedarfProKammer: 'Mehr Bedarf je weitere Kammer',
-  bedarfZuwachs: 'Mehr Bedarf je Durchlauf',
-  bedarfMaxZuwachs: 'Bedarfszuwachs höchstens',
-  flussStart: 'Dreck im Fluss zu Beginn',
-  flussStrafeJe: 'Strafe je so viele Chips im Fluss',
-  flussAbtrieb: 'Treibt je Runde ab',
-  trockenWaerme: 'Mehr Wärme bei Trockenlauf',
-  nachwaerme: 'Nachwärme',
+  flussStart: 'Schwarze Chips im Fluss zu Beginn',
+  flussStrafeJe: '1 Rubel Strafe je so viele Chips im Fluss',
   startkapital: 'Startkapital',
-  zusatzfelder: 'Gezogene Zusatzfelder',
-}
-
-const MECHANIK: Record<keyof Mechanics, [string, string]> = {
-  alterung: ['Alterung', 'Es werden keine Schadenskarten mehr gezogen.'],
-  bedarf: ['Bedarf und Spannung', 'Das Netz verlangt jede Runde eine bestimmte Menge Strom.'],
-  kontakte: ['Regierungskontakte', 'Die Beziehungskarten sind nicht mehr im Spiel.'],
-  befehl: ['Anruf aus dem Ministerium', 'Früher lud das Ministerium nach einem Blackout. Die Kammer lädt der Spieler selbst.'],
-  muedigkeit: ['Müdigkeit', 'Ab der vierten Runde einer Schicht gibt es weniger Handgriffe.'],
-  strahlung: ['Strahlendes Wasser', 'Kammerwasser strahlt und verseucht den Fluss.'],
-  schmutz: ['Schmutziges Wasser', 'Dreck aus dem Fluss wird zu Kesselstein.'],
-  abbrand: ['Abbrand', 'Früher hoben eigene Karten den Balken. Den Balken gibt es nicht mehr.'],
-  trockenlauf: ['Dampfblaseneffekt', 'Früher machte eine trockene Kammer zusätzliche Wärme. Jetzt heizt Uran nur das Wasser daneben.'],
-  nachwaerme: ['Nachzerfallswärme', 'Früher ließ das letzte Uran Wärme zurück. Jetzt bleibt nur Wärme liegen, die schon auf einem Platz lag.'],
-  ueberdrehzahl: ['Überdrehzahl', 'Die Turbine nimmt über der sicheren Drehzahl Schaden.'],
-  xenon: ['Verbrauchtes Uran', 'Früher lag Uran nach dem Schieben umgedreht. Uran wird nicht mehr umgedreht.'],
-  handgriffLimit: ['Begrenzte Handgriffe', 'Aus: beliebig viele Bewegungen je Runde.'],
-}
-
-const CHIPS_FUER: Partial<Record<TileKind, Chip[]>> = {
-  fluss: ['schwarz', 'gruen'],
-  lager: ['uran'],
-  kammer: ['uran', 'absorption', 'wasser', 'strahl', 'dampf', 'strahldampf', 'waerme', 'schwarz'],
-  trommel: ['dampf', 'strahldampf', 'schwarz'],
-  druck: ['dampf', 'strahldampf', 'schwarz'],
-  bypass: ['dampf', 'strahldampf', 'schwarz'],
-  sicherheit: ['dampf', 'strahldampf', 'schwarz'],
-  entgaser: ['dampf', 'strahldampf', 'schwarz'],
-  turbine: ['dreh', 'schwarz'],
-  stab: ['absorption', 'schwarz'],
-  kuehlturm: ['waerme', 'schwarz'],
-  bremse: ['dreh', 'schwarz'],
-  kondensator: ['wasser', 'strahl', 'schmutz', 'abdampf', 'strahlabdampf', 'schwarz'],
-  becken: ['wasser', 'strahl', 'schmutz', 'schwarz'],
-  tauscher: ['wasser', 'strahl', 'schmutz', 'dampf', 'strahldampf', 'waerme', 'schwarz'],
+  kernschmelzProzent: 'Kernschmelze kostet Vermögen in %',
 }
 
 function Zahl({ wert, onWert, label }: { wert: number; onWert: (n: number) => void; label: string }) {
@@ -116,25 +65,6 @@ function Zahl({ wert, onWert, label }: { wert: number; onWert: (n: number) => vo
   )
 }
 
-/** Eigenes Eingabefeld, damit Zwischenstände beim Tippen nicht sofort verworfen werden. */
-function Liste({ wert, onWert, label }: { wert: number[]; onWert: (n: number[]) => void; label: string }) {
-  const [text, setText] = useState(wert.join(' '))
-  return (
-    <input
-      {...OHNE_SPEICHERN}
-      className="listenfeld"
-      type="text"
-      value={text}
-      aria-label={label}
-      onChange={(e) => {
-        setText(e.target.value)
-        const zahlen = e.target.value.split(/[\s,;]+/).filter(Boolean).map(Number)
-        if (zahlen.length > 0 && zahlen.every((z) => Number.isInteger(z) && z >= 0)) onWert(zahlen)
-      }}
-    />
-  )
-}
-
 export function Buero({ spiel, einst, setEinst, onZu, onSeed }: {
   spiel: Spiel
   einst: Einstellungen
@@ -144,15 +74,20 @@ export function Buero({ spiel, einst, setEinst, onZu, onSeed }: {
 }) {
   const [reiter, setReiter] = useState<Reiter>('werte')
   const [notiz, setNotiz] = useState('')
-  const s = spiel.s
   return (
     <Blatt titel="Konstruktionsbüro" onZu={onZu} breit>
       <div className="reiter" role="tablist">
         {REITER.map(([id, name]) => (
-          <button key={id} role="tab" aria-selected={reiter === id} className={reiter === id ? 'an' : ''} onClick={() => {
+          <button
+            key={id}
+            role="tab"
+            aria-selected={reiter === id}
+            className={reiter === id ? 'an' : ''}
+            onClick={() => {
               setReiter(id)
               setNotiz('')
-            }}>
+            }}
+          >
             {name}
           </button>
         ))}
@@ -163,8 +98,6 @@ export function Buero({ spiel, einst, setEinst, onZu, onSeed }: {
         </p>
       )}
       {reiter === 'werte' && <Werte einst={einst} setEinst={setEinst} spiel={spiel} sag={setNotiz} />}
-      {reiter === 'mechanik' && <Mechanik einst={einst} setEinst={setEinst} spiel={spiel} />}
-      {reiter === 'zustand' && (s ? <Zustand s={s} spiel={spiel} /> : <p>Erst eine Partie beginnen.</p>)}
       {reiter === 'staende' && <Staende spiel={spiel} onSeed={onSeed} sag={setNotiz} />}
       {reiter === 'bericht' && <Bericht spiel={spiel} einst={einst} sag={setNotiz} />}
     </Blatt>
@@ -172,199 +105,42 @@ export function Buero({ spiel, einst, setEinst, onZu, onSeed }: {
 }
 
 function Werte({ einst, setEinst, spiel, sag }: { einst: Einstellungen; setEinst: (e: Einstellungen) => void; spiel: Spiel; sag: (t: string) => void }) {
-  const b = einst.balance
-  const [runde, setRunde] = useState(0)
-  const setze = (next: Balance) => setEinst({ ...einst, balance: next })
-  const geaendert = JSON.stringify(b) !== JSON.stringify(DEFAULT_BALANCE)
+  const b = mergeBalance(einst.balance)
+  const setze = (k: keyof Balance, v: number) => setEinst({ ...einst, balance: abweichung({ ...b, [k]: Math.max(0, v) }) })
+  const s = spiel.s
   return (
-    <div key={runde}>
-      <p>Gilt für neue Partien. Die laufende bekommt neue Werte nur auf Knopfdruck.</p>
+    <>
+      <p>Die Werte gelten für jede neue Partie. Die Lehranlage hat weniger Uran, Absorber, Würfel, Endlager und Brennstoff, solange hier nichts anderes steht.</p>
+      <div className="wertetabelle">
+        {(Object.keys(WERTE) as (keyof Balance)[]).map((k) => (
+          <label key={k} className={b[k] !== DEFAULT_BALANCE[k] ? 'anders' : ''}>
+            <span>{WERTE[k]}</span>
+            <Zahl wert={b[k]} onWert={(v) => setze(k, v)} label={WERTE[k]} />
+          </label>
+        ))}
+      </div>
       <div className="reihe">
         <button
-          className="knopf"
-          disabled={!spiel.s}
-          onClick={() => {
-            if (!spiel.s) return
-            spiel.aendere({ ...spiel.s, balance: mergeBalance(b) })
-            sag('Werte in die laufende Partie übernommen.')
-          }}
-        >
-          In die laufende Partie übernehmen
-        </button>
-        <button
           className="knopf leise"
-          disabled={!geaendert}
           onClick={() => {
-            setze(werkseinstellung().balance)
-            setRunde(runde + 1)
-            sag('Zurück auf Werkseinstellung.')
+            setEinst({ ...einst, balance: werkseinstellung() })
+            sag('Werkseinstellung.')
           }}
         >
           Werkseinstellung
         </button>
-      </div>
-      <div className="wertetabelle">
-        <label>
-          <span>Bedarfskarten</span>
-          <Liste label="Bedarfskarten" wert={b.bedarfKarten} onWert={(v) => setze({ ...b, bedarfKarten: v })} />
-        </label>
-        {(Object.keys(WERTE) as (keyof Balance)[]).map((k) => (
-          <label key={k} className={b[k] !== DEFAULT_BALANCE[k] ? 'anders' : ''}>
-            <span>{WERTE[k]}</span>
-            <Zahl label={WERTE[k] ?? k} wert={b[k] as number} onWert={(v) => setze({ ...b, [k]: Math.max(0, v) })} />
-          </label>
-        ))}
-      </div>
-      <h3>Plätze je Feld</h3>
-      <div className="wertetabelle">
-        {(Object.keys(b.plaetze) as (keyof Balance['plaetze'])[]).filter((k) => k !== 'entgaser').map((k) => (
-          <label key={k} className={b.plaetze[k] !== DEFAULT_BALANCE.plaetze[k] ? 'anders' : ''}>
-            <span>{TILE_INFO[k].name}</span>
-            <Zahl label={`Plätze ${TILE_INFO[k].name}`} wert={b.plaetze[k]} onWert={(v) => setze({ ...b, plaetze: { ...b.plaetze, [k]: Math.max(1, Math.min(12, v)) } })} />
-          </label>
-        ))}
-      </div>
-      <h3>Vorrat im Ziehbeutel</h3>
-      <div className="wertetabelle">
-        {EXTRAS.filter((k) => k !== 'entgaser').map((k) => (
-          <label key={k} className={b.vorrat[k] !== DEFAULT_BALANCE.vorrat[k] ? 'anders' : ''}>
-            <span>{TILE_INFO[k].name}</span>
-            <Zahl label={`Vorrat ${TILE_INFO[k].name}`} wert={b.vorrat[k] ?? 0} onWert={(v) => setze({ ...b, vorrat: { ...b.vorrat, [k]: Math.max(0, Math.min(8, v)) } })} />
-          </label>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function Mechanik({ einst, setEinst, spiel }: { einst: Einstellungen; setEinst: (e: Einstellungen) => void; spiel: Spiel }) {
-  return (
-    <>
-      <p>Schalter wirken sofort, auch in der laufenden Partie.</p>
-      <ul className="schalter">
-        {(Object.keys(MECHANIK) as (keyof Mechanics)[]).filter((k) => k !== 'alterung' && k !== 'kontakte' && k !== 'abbrand').map((k) => (
-          <li key={k}>
-            <label>
-              <input
-                type="checkbox"
-                checked={einst.mechanics[k]}
-                onChange={(e) => {
-                  const mechanics = { ...einst.mechanics, [k]: e.target.checked }
-                  setEinst({ ...einst, mechanics })
-                  if (spiel.s) spiel.aendere({ ...spiel.s, mechanics })
-                }}
-              />
-              <span>
-                <b>{MECHANIK[k][0]}</b> {MECHANIK[k][1]}
-                {DEFAULT_MECHANICS[k] !== einst.mechanics[k] && <em> Geändert.</em>}
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
-function Zustand({ s, spiel }: { s: GameState; spiel: Spiel }) {
-  const [neu, setNeu] = useState<TileKind>('bypass')
-  const aendere = (f: (next: GameState) => void) => {
-    const next = structuredClone(s)
-    f(next)
-    spiel.aendere(next)
-  }
-  const werte: [string, number, (n: GameState, v: number) => void][] = [
-    ['Handgriffe', s.handgriffe, (n, v) => (n.handgriffe = Math.max(0, v))],
-    ['Spannung', s.spannung, (n, v) => (n.spannung = v)],
-    ['Bedarf jetzt (Karte)', s.bedarf[0], (n, v) => (n.bedarf[0] = Math.max(0, v))],
-    ['Bedarf danach (Karte)', s.bedarf[1], (n, v) => (n.bedarf[1] = Math.max(0, v))],
-    ['Schichtkasse', s.schichtkasse, (n, v) => (n.schichtkasse = v)],
-    ['Runden in dieser Schicht', s.rundenInSchicht, (n, v) => (n.rundenInSchicht = Math.max(0, v))],
-  ]
-  return (
-    <>
-      <div className="reihe">
-        <button className="knopf" disabled={!spiel.kannRundeZurueck} onClick={spiel.rundeZurueck}>
-          Eine Runde zurück
-        </button>
-        <button className="knopf leise" disabled={!spiel.kannZurueck} onClick={spiel.zurueck}>
-          Letzte Änderung zurück
-        </button>
-      </div>
-      <div className="wertetabelle">
-        {werte.map(([name, wert, f]) => (
-          <label key={name}>
-            <span>{name}</span>
-            <Zahl label={name} wert={wert} onWert={(v) => aendere((n) => f(n, v))} />
-          </label>
-        ))}
-        {s.players.map((p, i) => (
-          <label key={i}>
-            <span>Rubel {p.name}</span>
-            <Zahl label={`Rubel ${p.name}`} wert={p.rubel} onWert={(v) => aendere((n) => (n.players[i].rubel = v))} />
-          </label>
-        ))}
-      </div>
-      <h3>Felder</h3>
-      <div className="reihe">
-        <select value={neu} onChange={(e) => setNeu(e.target.value as TileKind)} aria-label="Neues Feld">
-          {ALLE.filter((k) => EXTRAS.includes(k) && k !== 'entgaser').map((k) => (
-            <option key={k} value={k}>
-              {TILE_INFO[k].name}
-            </option>
-          ))}
-        </select>
         <button
           className="knopf"
-          onClick={() =>
-            aendere((n) => {
-              const id = freieId(n, neu)
-              n.tiles = sortiere([...n.tiles, neuesFeld(n, neu, id)])
-              benennen(n.tiles)
-            })
-          }
+          disabled={!s}
+          onClick={() => {
+            if (!s) return
+            spiel.aendere({ ...s, balance: balanceFuer(s.szenario, einst.balance) })
+            sag('Die laufende Partie nutzt jetzt diese Werte.')
+          }}
         >
-          Anbauen
+          Auf laufende Partie anwenden
         </button>
       </div>
-      <ul className="feldwerte">
-        {s.tiles.map((t) => (
-          <li key={t.id}>
-            <b>{t.name}</b>
-            {(CHIPS_FUER[t.kind] ?? (t.kind === 'lager' || t.kind === 'netz' ? [] : ['schwarz' as Chip])).map((c) => (
-              <span key={c} className="feldwert">
-                {CHIP_NAME[c]}
-                <Zahl
-                  label={`${CHIP_NAME[c]} auf ${t.name}`}
-                  wert={t.chips[c] ?? 0}
-                  onWert={(v) =>
-                    aendere((n) => {
-                      const x = n.tiles.find((y) => y.id === t.id)
-                      if (x) {
-                        x.chips[c] = Math.max(0, Math.min(20, v))
-                        gleicheWuerfe(x)
-                      }
-                    })
-                  }
-                />
-              </span>
-            ))}
-            {(!KERN.includes(t.kind) || (t.kind === 'kammer' && s.tiles.filter((x) => x.kind === 'kammer').length > 1)) && (
-              <button
-                className="textknopf"
-                onClick={() =>
-                  aendere((n) => {
-                    n.tiles = n.tiles.filter((x) => x.id !== t.id)
-                    benennen(n.tiles)
-                  })
-                }
-              >
-                Abreißen
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
     </>
   )
 }
@@ -406,7 +182,7 @@ function Staende({ spiel, onSeed, sag }: { spiel: Spiel; onSeed: (seed: string, 
       <div className="reihe">
         <input {...OHNE_SPEICHERN} type="text" value={seed} onChange={(e) => setSeed(e.target.value)} aria-label="Seed" className="listenfeld" />
         <button className="knopf" disabled={!seed.trim()} onClick={() => onSeed(seed.trim(), 'zufall')}>
-          Zufallsanlage bauen
+          Fünfjahresplan bauen
         </button>
         <button className="knopf leise" disabled={!seed.trim()} onClick={() => onSeed(seed.trim(), 'lehre')}>
           Lehranlage bauen
@@ -416,6 +192,9 @@ function Staende({ spiel, onSeed, sag }: { spiel: Spiel; onSeed: (seed: string, 
       <div className="reihe">
         <button className="knopf" disabled={!s} onClick={() => s && speichere([{ name: `${s.seed}, Runde ${s.runde}`, wann: Date.now(), state: s }, ...liste])}>
           Jetzigen Stand sichern
+        </button>
+        <button className="knopf leise" disabled={!spiel.kannRundeZurueck} onClick={spiel.rundeZurueck}>
+          Eine Runde zurück
         </button>
         <button className="knopf leise" disabled={!s} onClick={() => s && herunterladen(`reaktor-${s.seed}-runde-${s.runde}.json`, JSON.stringify(s))}>
           Als Datei exportieren
@@ -461,39 +240,29 @@ function Staende({ spiel, onSeed, sag }: { spiel: Spiel; onSeed: (seed: string, 
   )
 }
 
-function abweichungen(b: Balance, m: Mechanics): string[] {
-  const out: string[] = []
-  for (const k of Object.keys(DEFAULT_BALANCE) as (keyof Balance)[]) {
-    const a = JSON.stringify(b[k])
-    const d = JSON.stringify(DEFAULT_BALANCE[k])
-    if (a === d) continue
-    if (k === 'plaetze' || k === 'vorrat') {
-      const jetzt = b[k] as Record<string, number>
-      const werk = DEFAULT_BALANCE[k] as Record<string, number>
-      for (const x of Object.keys(werk)) if (jetzt[x] !== werk[x]) out.push(`${k === 'plaetze' ? 'Plätze' : 'Vorrat'} ${TILE_INFO[x as TileKind].name}: ${jetzt[x]} statt ${werk[x]}`)
-    } else if (WERTE[k] || k === 'bedarfKarten') out.push(`${WERTE[k] ?? 'Bedarfskarten'}: ${a} statt ${d}`)
-  }
-  for (const k of Object.keys(DEFAULT_MECHANICS) as (keyof Mechanics)[]) if (m[k] !== DEFAULT_MECHANICS[k]) out.push(`${MECHANIK[k][0]}: ${m[k] ? 'an' : 'aus'}`)
-  return out
-}
-
 function berichtText(s: GameState): string {
   const st = s.stats
+  const zeichen = (p: number) => {
+    const z = s.plaetze[p]
+    if (!z) return s.brett.kern[p] ? '*' : '.'
+    return { wasser: 'w', uran: 'U', elektrizitaet: 'e', absorption: 'A', waerme: 'h', schwarz: 'x', trafo: 'T' }[z.teil] + (z.wert || '') + (z.verseucht ? 'g' : '')
+  }
+  const brett = Array.from({ length: s.brett.hoehe }, (_, r) => (r % 2 ? '  ' : '') + Array.from({ length: s.brett.breite }, (_, c) => zeichen(r * s.brett.breite + c).padEnd(4)).join(''))
+  const abw = abweichung(s.balance)
   const zeilen = [
     'Playtest-Bericht Reaktor-Architekten',
-    `Seed ${s.seed}, ${s.szenario === 'lehre' ? 'Lehranlage' : 'Zufallsanlage'}, Runde ${s.runde}, Schicht ${s.schicht}`,
-    `Spieler: ${s.players.map((p) => `${p.name} ${p.rubel} Rubel (${p.runden} Runden, ${p.strom} Strom, ${p.reparaturen} Reparaturen)`).join('; ')}`,
-    `Schichtkasse ${s.schichtkasse}, Spannung ${s.spannung}, Bedarf ${bedarfJetzt(s)}, Schmelzgefahr ${Math.round(risiko(s) * 100)} %`,
+    `Seed ${s.seed}, ${s.szenario === 'lehre' ? 'Lehranlage' : 'Fünfjahresplan'}, Runde ${s.runde}, Schicht ${s.schicht}`,
+    `Spieler: ${s.players.map((p) => `${p.name} ${p.rubel} Rubel (${p.runden} Runden, ${p.strom} Strom)`).join('; ')}`,
+    `Schichtkasse ${s.schichtkasse}, Netzlast ${s.netzlast}, Verbraucher ${s.verbraucher.join(' ')}`,
     s.ende ? `Ende: ${s.ende.art}, am Schalter ${s.ende.spieler}, verloren ${s.ende.verloren}, Strafe ${s.ende.strafe}` : 'Partie läuft',
     '',
-    `Erste Synchronisation Runde ${st.anfahrRunde || '-'}, Synchronisationen ${st.synchronisationen}, davon unsauber ${st.fehlsyncs}`,
-    `Strom ${st.strom}, verlangt ${st.bedarf}, Blackouts ${st.blackout}, Überspannungen ${st.ueberspannung}, Überdrehzahl ${st.ueberdrehzahl}, Überdruck ${st.ueberdruck}`,
-    `Schwarze Chips ${st.schwarz}, Reparaturen ${st.reparaturen}, Flussstrafen ${st.flussStrafen}`,
+    `Am Netz ab Runde ${st.anfahrRunde || '-'}, Lieferungen ${st.lieferungen}, Strom ${st.strom}, Blackouts ${st.blackout}, Überspannungen ${st.ueberspannung}`,
+    `Spaltprodukte ${st.spaltprodukte} von ${s.balance.brennstoff}, Kabelbrand ${st.kabelbrand}, verseucht ${st.verseucht}, Flussstrafen ${st.flussStrafen}`,
     `Schichten: ${st.schichtBuch.map((b) => `${b.spieler} ${b.runden}R ${b.rubel} Rubel`).join(', ') || 'noch keine'}`,
-    `Nutzung: ${Object.entries(st.nutzung).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0)).map(([k, v]) => `${TILE_INFO[k as TileKind].name} ${v}`).join(', ')}`,
-    '',
-    `Anlage: ${s.tiles.map((t) => `${t.name} [${Object.entries(t.chips).filter(([, v]) => v).map(([c, v]) => `${v} ${CHIP_NAME[c as Chip]}`).join(', ') || 'leer'}]`).join('; ')}`,
-    `Abweichungen von der Werkseinstellung: ${abweichungen(s.balance, s.mechanics).join('; ') || 'keine'}`,
+    `Teile: ${s.brett.teile.map((t) => `${t.id}/${t.seite}`).join(' ')}`,
+    ...brett,
+    `Lager ${s.lager}, Stab ${s.stab}, Vorrat ${s.vorrat}, Endlager ${s.endlager}, Fluss ${s.fluss.schwarz} schwarz ${s.fluss.gruen} grün`,
+    `Abweichungen: ${Object.entries(abw).map(([k, v]) => `${k} ${v}`).join(', ') || 'keine'}`,
     '',
     'Schichtbuch, letzte Einträge:',
     ...s.log.slice(-40).map((l) => `R${l.runde} ${l.text}`),
@@ -501,7 +270,7 @@ function berichtText(s: GameState): string {
   return zeilen.join('\n')
 }
 
-const BOT_NAME: Record<BotArt, string> = { vorsichtig: 'Vorsichtig', gierig: 'Gierig', wechselnd: 'Übergibt sofort', planlos: 'Planlos', repariert: 'Repariert zuerst' }
+const BOT_NAME: Record<BotArt, string> = { vorsichtig: 'Vorsichtig', gierig: 'Gierig', wechselnd: 'Wechselnd', planlos: 'Planlos' }
 
 function Bericht({ spiel, einst, sag }: { spiel: Spiel; einst: Einstellungen; sag: (t: string) => void }) {
   const s = spiel.s
@@ -516,7 +285,7 @@ function Bericht({ spiel, einst, sag }: { spiel: Spiel; einst: Einstellungen; sa
     const tick = () => {
       const a = auftraege[ergebnisse.length]
       if (!a || stopp.current) return
-      ergebnisse.push(spielePartie({ seed: a.seed, szenario, arten: [a.art], balance: mergeBalance(einst.balance), mechanics: mergeMechanics(einst.mechanics) }))
+      ergebnisse.push(spielePartie({ seed: a.seed, szenario, arten: [a.art], balance: einst.balance }))
       setLauf({ fertig: ergebnisse.length, soll: auftraege.length, ergebnisse: ergebnisse.slice() })
       setTimeout(tick, 0)
     }
@@ -545,17 +314,17 @@ function Bericht({ spiel, einst, sag }: { spiel: Spiel; einst: Einstellungen; sa
         </button>
       </div>
       <h3>Automatische Partien</h3>
-      <p>Fünf Spielweisen spielen mit den eingestellten Werten allein gegen die Anlage.</p>
+      <p>Vier Spielweisen spielen mit den eingestellten Werten allein gegen die Anlage. Das dauert eine Weile.</p>
       <div className="reihe">
         <select value={szenario} onChange={(e) => setSzenario(e.target.value as 'lehre' | 'zufall')} aria-label="Anlage">
-          <option value="zufall">Zufallsanlagen</option>
+          <option value="zufall">Fünfjahresplan</option>
           <option value="lehre">Lehranlage</option>
         </select>
-        <button className="knopf" onClick={() => starte(10)}>
-          40 Partien
+        <button className="knopf" onClick={() => starte(5)}>
+          20 Partien
         </button>
-        <button className="knopf leise" onClick={() => starte(40)}>
-          160 Partien
+        <button className="knopf leise" onClick={() => starte(20)}>
+          80 Partien
         </button>
         {lauf && lauf.fertig < lauf.soll && (
           <button className="textknopf" onClick={() => (stopp.current = true)}>

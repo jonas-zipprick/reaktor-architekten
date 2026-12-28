@@ -1,167 +1,94 @@
-export type TileKind =
-  | 'fluss'
-  | 'lager'
-  | 'kammer'
-  | 'trommel'
-  | 'turbine'
-  | 'generator'
-  | 'netz'
-  | 'stab'
-  | 'kondensator'
-  | 'becken'
-  | 'bypass'
-  | 'druck'
-  | 'kuehlturm'
-  | 'sicherheit'
-  | 'entgaser'
-  | 'filter'
-  | 'werkstatt'
-  | 'endlager'
-  | 'bremse'
-  | 'automatik'
-  | 'notaus'
-  | 'tauscher'
+/** Was auf einem Platz des Spielbretts liegen kann. Wasser, Uran und Elektrizität sind Würfel. */
+export type Teil = 'wasser' | 'uran' | 'elektrizitaet' | 'absorption' | 'waerme' | 'schwarz' | 'trafo'
 
-/** Was physisch auf einem Feld liegen kann. Wasser und Dampf sind Stapel. */
-export type Chip =
-  | 'wasser'
-  | 'schmutz'
-  | 'strahl'
-  | 'dampf'
-  | 'strahldampf'
-  | 'abdampf'
-  | 'strahlabdampf'
-  | 'uran'
-  | 'xenon'
-  | 'absorption'
-  | 'waerme'
-  | 'schwarz'
-  | 'gruen'
-  | 'dreh'
-  | 'stecker'
-  | 'strom'
-
-/** Was man mit einer Hand aufnimmt. Wasserarten zählen zusammen, Dampfarten auch. */
-export type Fam = 'wasser' | 'dampf' | 'uran' | 'absorption' | 'waerme' | 'schwarz' | 'dreh' | 'stecker' | 'strom'
-
-export type Chips = Partial<Record<Chip, number>>
-
-export interface Zelle {
-  chip: Chip
-  /** Augenzahl von Wasser, Dampf und Uran. 0 für alles andere. */
-  wurf: number
+export interface Stueck {
+  teil: Teil
+  /** Augenzahl der Würfel, 0 für Scheiben und den Trafo. */
+  wert: number
+  /** Grüne Scheibe darunter. */
+  verseucht: boolean
+  /** Wasser aus dem Fluss mit schwarzem Chip darunter. Wird beim ersten Kochen zu Kesselstein. */
+  schmutzig?: boolean
 }
 
-export interface Tile {
+/** Die Felder neben dem Brett. Sie nehmen Chips aus jeder Zone an und geben sie in jede Zone ab. */
+export type Ablage = 'fluss' | 'lager' | 'stab' | 'vorrat' | 'endlager'
+
+/** Ein Platz auf dem Brett ist eine Zahl, eine Ablage ihr Name. */
+export type Ort = number | Ablage
+
+export type Balken = 'dicht' | 'waerme'
+
+export interface TeilLage {
+  /** Name des Brettteils, z. B. „K1“. */
   id: string
-  kind: TileKind
-  chips: Chips
-  /** Augenzahl jedes Wasserwürfels, Reihenfolge Wasser, strahlend, schmutzig. Frisches Wasser zeigt 1. */
-  wurf?: number[]
-  /** Augenzahl jedes Dampfwürfels, Reihenfolge strahlend, sauber, strahlender Abdampf, Abdampf. Nach der Turbine zeigt er 1 weniger. */
-  dampfWurf?: number[]
-  /** Augenzahl jedes Uranwürfels, Reihenfolge Uran, verbrauchtes Uran. 0 heißt noch nicht gewürfelt. */
-  uranWurf?: number[]
-  /** Kammer: das Sechseckgitter. Jeder Platz ist leer oder trägt genau einen Chip. */
-  gitter?: (Zelle | null)[]
-  /** Fertige Beschriftung, z. B. „Kammer 2“. */
-  name: string
+  seite: string
+  /** Lage im Raster der Teile, in Teilen gezählt. */
+  x: number
+  y: number
 }
 
-export type CardId =
-  | 'schwager'
-  | 'held'
-  | 'brigade'
-  | 'muell'
-  | 'pioniere'
-  | 'statistik'
-  | 'stromausfall'
-  | 'parteitag'
-  | 'ddr'
-  | 'sitzung'
-  | 'ueberstunden'
-  | 'trockeneis'
-  | 'moskau'
-  | 'bescheinigung'
-  | 'bauteil'
+export interface Brett {
+  breite: number
+  hoehe: number
+  /** Gehört der Platz zum Reaktorkern? */
+  kern: boolean[]
+  /** Unterste Reihe: Wasser kühlt dort ab. */
+  ufer: boolean[]
+  /** Kante „a-b“ mit a < b. */
+  balken: Record<string, Balken>
+  /** Turbinen sitzen auf einer Ecke zwischen drei Plätzen. */
+  turbinen: number[][]
+  teile: TeilLage[]
+}
+
+export type Phase = 'spiel' | 'platzieren' | 'uebergabe' | 'ende'
+
+export type OffenArt = 'waerme' | 'spaltprodukt' | 'kabelbrand' | 'kesselstein' | 'netzfehler'
+
+/** Ein Chip, der am Rundenende auf einen freien Platz neben seiner Quelle muss. */
+export interface Offen {
+  art: OffenArt
+  von: number
+}
 
 export interface Player {
   name: string
   rubel: number
-  hand: CardId[]
   strom: number
   runden: number
-  reparaturen: number
 }
-
-export type SlotKind = Exclude<TileKind, 'fluss' | 'lager' | 'netz'>
 
 export interface Balance {
   handgriffe: number
-  handgroesse: number
   frischeRunden: number
   minHandgriffe: number
   mindestRunden: number
-  /** Uran im Zwischenlager zu Beginn. Dort tut es nichts. */
+  /** Uran im Zwischenlager zu Beginn. Mehr gibt es nicht. */
   lagerUran: number
-  /** Absorptions-Chips auf jedem Kontrollstab zu Beginn. */
+  /** Absorptions-Chips auf dem Kontrollstab zu Beginn. */
   stabStart: number
-  plaetze: Record<SlotKind, number>
-  syncDrehzahl: number
-  sicherBisDrehzahl: number
-  maxDrehzahl: number
-  auslauf: number
-  spannungsgrenze: number
-  ueberspannungSchaden: number
-  blackoutStrafe: number
-  /** Beim so vielten Blackout legt Moskau das Werk still. */
-  maxBlackouts: number
-  punktlandung: number
+  /** Elektrizitätswürfel im Vorrat zu Beginn. */
+  vorratStart: number
+  /** Plätze im Endlager. */
+  endlager: number
+  /** Ab dieser Augenzahl kann ein Elektrizitätswürfel den Trafo versorgen, und nie unter der Netzlast. */
+  syncSchwelle: number
+  /** Zeigt ein Würfel am Trafo so viel mehr als die Netzlast, gibt es Überspannung. */
+  ueberspannungAb: number
+  verbraucher: number
+  startNetzlast: number
   anfahrPraemie: number
-  rubelProStrom: number
-  /** Anteil des Vermögens, den eine Kernschmelze kostet, in Prozent. */
-  kernschmelzProzent: number
-  /** Verschleißkarten je Runde, für jeden Durchlauf des Stapels ein Wert. Der letzte gilt weiter. */
-  verschleissJeStufe: number[]
-  abbrandKarten: number
-  ruheKarten: number
-  /** Karten, die zwei weitere Karten nach sich ziehen. */
-  zwischenfallKarten: number
-  bedarfKarten: number[]
-  bedarfProKammer: number
-  bedarfZuwachs: number
-  bedarfMaxZuwachs: number
+  /** So viele Spaltprodukte gibt der Brennstoff her. Ist das letzte gefallen, endet die Partie nach dieser Runde. */
+  brennstoff: number
+  /** Ein Spaltprodukt fällt an, wenn Uran von so viel oder mehr auf 1 zurückfällt. */
+  absturzAb: number
   flussStart: number
   flussStrafeJe: number
-  flussAbtrieb: number
-  trockenWaerme: number
-  nachwaerme: number
-  kartenStart: number
-  kartenMax: number
-  kartenProSchicht: number
   startkapital: number
-  zusatzfelder: number
-  vorrat: Partial<Record<TileKind, number>>
+  /** Anteil des Vermögens, den eine Kernschmelze kostet, in Prozent. */
+  kernschmelzProzent: number
 }
-
-export interface Mechanics {
-  alterung: boolean
-  bedarf: boolean
-  kontakte: boolean
-  /** Nach einem Blackout lädt das Ministerium die leerste Kammer voll. */
-  befehl: boolean
-  muedigkeit: boolean
-  strahlung: boolean
-  schmutz: boolean
-  abbrand: boolean
-  trockenlauf: boolean
-  nachwaerme: boolean
-  ueberdrehzahl: boolean
-  xenon: boolean
-  handgriffLimit: boolean
-}
-
-export type Phase = 'spiel' | 'uebergabe' | 'ende'
 
 export interface LogEntry {
   runde: number
@@ -171,26 +98,22 @@ export interface LogEntry {
 
 export interface Stats {
   strom: number
-  bedarf: number
-  schwarz: number
-  reparaturen: number
-  synchronisationen: number
-  fehlsyncs: number
+  lieferungen: number
   ueberspannung: number
   blackout: number
-  ueberdrehzahl: number
-  ueberdruck: number
+  spaltprodukte: number
+  kabelbrand: number
   flussStrafen: number
   anfahrRunde: number
   schichten: number
-  nutzung: Partial<Record<TileKind, number>>
-  karten: Partial<Record<CardId, number>>
+  verseucht: number
   schichtBuch: { spieler: string; runden: number; rubel: number }[]
 }
 
 export interface EndInfo {
-  art: 'schmelze' | 'blackout' | 'freiwillig'
-  kammerId: string
+  art: 'schmelze' | 'abgebrannt' | 'freiwillig'
+  /** Platz, an dem der Kern geschmolzen ist. */
+  ort: number
   spieler: string
   verloren: number
   strafe: number
@@ -202,10 +125,25 @@ export interface GameState {
   version: number
   seed: string
   rng: number
-  szenario: string
+  szenario: 'lehre' | 'zufall'
   solo: boolean
   phase: Phase
-  tiles: Tile[]
+  brett: Brett
+  plaetze: (Stueck | null)[]
+  lager: number
+  stab: number
+  vorrat: number
+  /** Spaltprodukte und Kesselstein im Endlager. */
+  endlager: number
+  fluss: { schwarz: number; gruen: number }
+  /** Die fünf Verbraucherwürfel dieser Runde. */
+  verbraucher: number[]
+  /** Der Netzlastwürfel. */
+  netzlast: number
+  /** Trafos, die schon einmal geliefert haben. Nur sie können einen Blackout haben. */
+  amNetz: number[]
+  /** Was am Rundenende noch auf einen Platz muss, das erste zuerst. */
+  offen: Offen[]
   players: Player[]
   aktiv: number
   runde: number
@@ -213,32 +151,12 @@ export interface GameState {
   rundenInSchicht: number
   mindestRunden: number
   handgriffe: number
-  /** true, sobald in dieser Runde etwas bewegt oder gespielt wurde. */
+  /** true, sobald in dieser Runde etwas bewegt wurde. */
   angefasst: boolean
-  karteGespielt: boolean
-  /** Die Werkstatt hat ihre Gratisreparatur dieser Runde verbraucht. */
-  werkstattBenutzt: boolean
   schichtkasse: number
-  spannung: number
-  warAmNetz: boolean
-  /** Die Turbine hat die Koppeldrehzahl schon einmal erreicht. */
-  achtErreicht: boolean
-  /** Der Schieberegler auf der Turbine ist an. Erst dann gibt es Elektrizitätschips. */
-  gekoppelt: boolean
-  bedarf: number[]
-  bedarfStapel: number[]
-  bedarfStufe: number
-  bedarfKorrektur: number
-  exportRunde: boolean
-  doppelt: boolean
-  ueberstunden: boolean
-  /** Karte „Unbedenklichkeitsbescheinigung“: diese Runde kein Verschleiß. */
-  verschleissFrei: boolean
-  verschleissStapel: string[]
-  verschleissStufe: number
-  kartenStapel: CardId[]
+  /** Die laufende Runde spielt Genosse Wassili. */
+  wassili: boolean
   balance: Balance
-  mechanics: Mechanics
   log: LogEntry[]
   kette: string[]
   stats: Stats
@@ -246,31 +164,19 @@ export interface GameState {
   begonnen: number
 }
 
-export interface Move {
-  fam: Fam
-  from: string
-  to: string
-  n: number
-  /** Platz im Kammergitter, von dem der erste Chip kommt. */
-  von?: number
-  /** Platz im Kammergitter, auf den der erste Chip soll. Weitere kommen auf die nächsten freien Plätze. */
-  nach?: number
-}
-
-export interface Flow {
-  from: string
-  to: string
-  chip: Chip | 'strom'
-  n: number
+export interface Zug {
+  von: Ort
+  nach: Ort
 }
 
 export interface Step {
   titel: string
   zeilen: { text: string; ton: LogEntry['ton'] }[]
-  flows: Flow[]
-  /** Felder, die in diesem Schritt etwas Schlechtes abbekommen. */
-  treffer: string[]
+  /** Plätze, an denen in diesem Schritt etwas passiert. */
+  orte: number[]
+  /** Plätze, an denen etwas Schlechtes passiert. */
+  treffer: number[]
   nachher: GameState
 }
 
-export type Result<T = GameState> = { ok: true; state: T } | { ok: false; grund: string }
+export type Result<T = GameState> = { ok: true; state: T; text?: string } | { ok: false; grund: string }

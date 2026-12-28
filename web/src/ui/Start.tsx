@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Szenario } from '../game/ablauf.ts'
+import type { Szenario } from '../game/partie.ts'
 import { ladeRekorde } from '../game/storage.ts'
 import type { GameState } from '../game/types.ts'
 import { OHNE_SPEICHERN } from './eingabe.ts'
@@ -94,12 +94,12 @@ export function StartBild({ offen, namen, erstes, onWeiter, onNeu, onRegeln, onB
           <label className={szenario === 'lehre' ? 'an' : ''}>
             <input type="radio" name="szenario" checked={szenario === 'lehre'} onChange={() => setSzenario('lehre')} />
             <b>Lehranlage</b>
-            <span>7 Felder, Wassili erklärt die ersten Runden</span>
+            <span>Vier Brettteile mit Lehrseite, Wassili erklärt die ersten Runden</span>
           </label>
           <label className={szenario === 'zufall' ? 'an' : ''}>
             <input type="radio" name="szenario" checked={szenario === 'zufall'} onChange={() => setSzenario('zufall')} />
             <b>Fünfjahresplan</b>
-            <span>16 Felder, gezogen aus dem, was gerade lieferbar war</span>
+            <span>Neun Brettteile, verdeckt gemischt, jede Anlage anders</span>
           </label>
         </fieldset>
         <fieldset className="namen">

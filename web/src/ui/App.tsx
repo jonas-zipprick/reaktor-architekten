@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { meldeLage, standText, zurueckAnDenTisch } from '../aktualitaet.ts'
-import type { Szenario } from '../game/ablauf.ts'
+import type { Szenario } from '../game/partie.ts'
 import { ladeEinstellungen, ladePartie, raeumeAltesAuf, sichereEinstellungen, type Einstellungen } from '../game/storage.ts'
-import { Blatt, Ende, FeldBlatt, Lieferschein, Regelheft, Schichtbuch, Uebergabe } from './Blaetter.tsx'
-import { Brett, famZwischen } from './Brett.tsx'
+import { Blatt, Ende, InfoBlatt, Lieferschein, Regelheft, Schichtbuch, Uebergabe } from './Blaetter.tsx'
+import { Spielflaeche, type InfoZiel } from './Brett.tsx'
 import { Buero } from './Buero.tsx'
 import { tipp as naechsterTipp } from './einfuehrung.ts'
 import { Fuss, Kopf } from './Leisten.tsx'
@@ -11,7 +11,7 @@ import { StartBild, zufallsSeed } from './Start.tsx'
 import { stelleTon } from './ton.ts'
 import { useSpiel } from './useSpiel.ts'
 
-type Offen = null | 'lieferung' | 'menue' | 'regeln' | 'buero' | 'log' | { feld: string }
+type Offen = null | 'lieferung' | 'menue' | 'regeln' | 'buero' | 'log' | { info: InfoZiel }
 
 const TEMPO: [Einstellungen['tempo'], string][] = [
   ['ruhig', 'Ruhig'],
@@ -35,30 +35,27 @@ export function App() {
   const spiel = useSpiel(anfang, einst, setEinst)
   const [amTisch, setAmTisch] = useState(zurueckAnDenTisch)
   const [offen, setOffen] = useState<Offen>(null)
-  const [vorschauAn, setVorschauAn] = useState(false)
-  const [zeigt, setZeigt] = useState(false)
-  const { s, zeige, film, gefahr } = spiel
+  const { s, zeige, film, blick } = spiel
   useEffect(() => meldeLage({ amTisch, beschaeftigt: Boolean(film) }), [amTisch, film])
 
   const beginne = (szenario: Szenario, spieler: string[], seed: string) => {
     setEinst({ ...einst, namen: spieler })
-    spiel.beginne({ szenario, spieler, seed, balance: einst.balance, mechanics: einst.mechanics })
+    spiel.beginne({ szenario, spieler, seed, balance: einst.balance })
     setAmTisch(true)
     setOffen(szenario === 'zufall' ? 'lieferung' : null)
-    setVorschauAn(false)
   }
 
-  const lehrt = Boolean(s && s.szenario === 'lehre' && !einst.einfuehrungFertig && s.phase === 'spiel')
-  const tipp = useMemo(() => (lehrt && s && !film ? naechsterTipp(s, gefahr) : null), [lehrt, s, film, gefahr])
+  const lehrt = Boolean(s && s.szenario === 'lehre' && !einst.einfuehrungFertig && (s.phase === 'spiel' || s.phase === 'platzieren'))
+  const tipp = useMemo(() => (lehrt && s && !film ? naechsterTipp(s, blick?.schmilzt ?? false) : null), [lehrt, s, film, blick])
 
-  const { hand, karte, weiter, legZurueck, zurueck, beendeRunde } = spiel
+  const { hand, weiter, legZurueck, zurueck, beendeRunde } = spiel
   useEffect(() => {
     if (!amTisch) return
     const taste = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return
       if (e.key === 'Escape') {
         if (offen) setOffen(null)
-        else if (hand || karte !== null) legZurueck()
+        else if (hand !== null) legZurueck()
         return
       }
       if (offen) return
@@ -72,7 +69,7 @@ export function App() {
     }
     window.addEventListener('keydown', taste)
     return () => window.removeEventListener('keydown', taste)
-  }, [amTisch, offen, hand, karte, film, weiter, legZurueck, zurueck, beendeRunde])
+  }, [amTisch, offen, hand, film, weiter, legZurueck, zurueck, beendeRunde])
 
   const zu = () => setOffen(null)
   const blaetter = (
@@ -89,7 +86,7 @@ export function App() {
           onSeed={(seed, szenario) => beginne(szenario, s?.players.map((p) => p.name) ?? einst.namen, seed)}
         />
       )}
-      {offen && typeof offen === 'object' && s && <FeldBlatt s={s} id={offen.feld} onZu={zu} />}
+      {offen && typeof offen === 'object' && zeige && <InfoBlatt s={zeige} ziel={offen.info} onZu={zu} />}
       {offen === 'menue' && (
         <Blatt titel="Menü" onZu={zu}>
           <div className="menue">
@@ -98,6 +95,9 @@ export function App() {
             </button>
             <button className="knopf" onClick={() => setOffen('log')}>
               Schichtbuch
+            </button>
+            <button className="knopf" onClick={() => setOffen('lieferung')}>
+              Lieferschein
             </button>
             <button
               className="knopf"
@@ -166,22 +166,19 @@ export function App() {
   if (s.phase === 'ende' && s.ende && !film) {
     return (
       <>
-        <Ende
-          spiel={spiel}
-          onStart={() => setAmTisch(false)}
-          onNochmal={(gleich) => beginne(s.szenario as Szenario, s.players.map((p) => p.name), gleich ? s.seed : zufallsSeed())}
-        />
+        <Ende spiel={spiel} onStart={() => setAmTisch(false)} onNochmal={(gleich) => beginne(s.szenario, s.players.map((p) => p.name), gleich ? s.seed : zufallsSeed())} />
         {blaetter}
       </>
     )
   }
 
   const kopfstand = film ? zeige : s
+  const alarm = Boolean(blick?.schmilzt) && !film
   return (
-    <div className={`tisch ${gefahr >= 0.34 && !film ? 'alarm' : ''} ${film?.steps[film.i]?.titel === 'Kernschmelze' ? 'schmilzt' : ''}`}>
+    <div className={`tisch ${alarm ? 'alarm' : ''} ${film?.steps[film.i]?.titel === 'Kernschmelze' ? 'schmilzt' : ''}`}>
       <Kopf s={kopfstand} onMenue={() => setOffen('menue')} />
-      <Brett spiel={spiel} zeige={zeige} onInfo={(id) => setOffen({ feld: id })} zeigt={{ von: tipp?.von, nach: tipp?.nach, n: tipp?.n, platz: tipp?.platz, fam: tipp?.von && tipp.nach && s ? famZwischen(s, tipp.von, tipp.nach) ?? undefined : undefined }} vorschauAn={vorschauAn || zeigt} />
-      <Fuss spiel={spiel} tipp={tipp} vorschauAn={vorschauAn} onVorschau={setVorschauAn} onZeig={setZeigt} onLog={() => setOffen('log')} />
+      <Spielflaeche spiel={spiel} zeige={zeige} zeigt={{ von: tipp?.von, nach: tipp?.nach }} onInfo={(o) => setOffen({ info: o })} />
+      <Fuss spiel={spiel} tipp={tipp} onLog={() => setOffen('log')} />
       {s.phase === 'uebergabe' && !film && <Uebergabe s={s} onAntritt={spiel.antritt} />}
       {blaetter}
     </div>

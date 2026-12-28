@@ -1,61 +1,59 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  antreten, darfUebergeben, karteSpielbar, kartenZiele, mussUebergeben, neuePartie, rundeBeenden, spieleKarte, stilllegen, uebergeben, type Start,
-} from '../game/ablauf.ts'
-import { feld, n } from '../game/anlage.ts'
-import { griffe, koppeln, kostet, pruefe, ziehe } from '../game/moves.ts'
-import { risiko } from '../game/risiko.ts'
+import { antreten, darfUebergeben, mussUebergeben, neuePartie, platziere as legeHin, rundeBeenden, stilllegen, uebergeben, type Start } from '../game/partie.ts'
+import { freieNachbarn } from '../game/runde.ts'
 import { sicherePartie, trageRekordEin, type Einstellungen } from '../game/storage.ts'
-import type { Fam, GameState, Step } from '../game/types.ts'
-import { vorschau } from '../game/vorschau.ts'
+import type { GameState, LogEntry, Ort, Step } from '../game/types.ts'
+import { quelleGrund, ziehe, ziele as zieleVon } from '../game/zuege.ts'
 import { istEingefuehrt } from './einfuehrung.ts'
 import { TON } from './ton.ts'
-
-export interface Hand {
-  from: string
-  fam: Fam
-  n: number
-  max: number
-  /** Kammer: der angetippte Platz. */
-  platz?: number
-}
 
 export interface Film {
   steps: Step[]
   i: number
-  /** Chips sind unterwegs, der neue Zustand ist noch nicht zu sehen. */
-  fliegt: boolean
   ziel: GameState
   wassili: boolean
 }
 
 export interface Meldung {
   text: string
-  tileId?: string
+  ort?: Ort
   schlecht: boolean
   nr: number
 }
 
+/** Was am Rundenende ohne weiteren Handgriff passieren würde. */
+export interface Blick {
+  zeilen: { text: string; ton: LogEntry['ton'] }[]
+  schmilzt: boolean
+  /** Plätze, an denen etwas Schlechtes passiert. */
+  treffer: number[]
+}
+
 const DAUER = {
-  ruhig: { flug: 720, halt: 850, zeile: 420, deckel: 2400 },
-  flott: { flug: 380, halt: 320, zeile: 170, deckel: 900 },
-  aus: { flug: 0, halt: 0, zeile: 0, deckel: 0 },
+  ruhig: { schritt: 1100, zeile: 450, deckel: 2600 },
+  flott: { schritt: 450, zeile: 160, deckel: 1000 },
+  aus: { schritt: 0, zeile: 0, deckel: 0 },
 } as const
+
+export const ortKey = (o: Ort): string => String(o)
+
+export function vorschau(s: GameState): Blick {
+  const a = rundeBeenden({ ...s, log: [], kette: [] }, false, true)
+  const zeilen = a.steps.flatMap((x) => x.zeilen)
+  return { zeilen, schmilzt: a.state.phase === 'ende' && a.state.ende?.art === 'schmelze', treffer: [...new Set(a.steps.flatMap((x) => x.treffer))] }
+}
 
 export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst: (e: Einstellungen) => void) {
   const [s, setS] = useState<GameState | null>(start)
   const [zeige, setZeige] = useState<GameState | null>(start)
   const [film, setFilm] = useState<Film | null>(null)
-  const [hand, setHand] = useState<Hand | null>(null)
-  const [karte, setKarte] = useState<number | null>(null)
+  const [hand, setHand] = useState<Ort | null>(null)
   const [meldung, setMeldung] = useState<Meldung | null>(null)
-  const [neu, setNeu] = useState<string[]>([])
   const [zuletzt, setZuletzt] = useState<Step[]>([])
   const [verlauf, setVerlauf] = useState<GameState[]>([])
   const [runden, setRunden] = useState<GameState[]>([])
   const [rekord, setRekord] = useState(false)
   const nr = useRef(0)
-  const gewarnt = useRef<GameState | null>(null)
 
   const setze = useCallback((next: GameState | null) => {
     setS(next)
@@ -63,31 +61,24 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     sicherePartie(next)
   }, [])
 
-  const melde = useCallback((text: string, schlecht: boolean, tileId?: string) => {
+  const melde = useCallback((text: string, schlecht: boolean, ort?: Ort) => {
     if (!text) return
-    setMeldung({ text, schlecht, tileId, nr: ++nr.current })
+    setMeldung({ text, schlecht, ort, nr: ++nr.current })
   }, [])
 
   useEffect(() => {
     if (!meldung) return
-    const t = setTimeout(() => setMeldung(null), 1800 + meldung.text.length * 35)
+    const t = setTimeout(() => setMeldung(null), 2200 + meldung.text.length * 35)
     return () => clearTimeout(t)
   }, [meldung])
-
-  const raeume = useCallback(() => {
-    setHand(null)
-    setKarte(null)
-    setMeldung(null)
-  }, [])
 
   const fertig = useCallback(
     (f: Film) => {
       setFilm(null)
       setze(f.ziel)
-      setNeu([...new Set(f.steps.flatMap((x) => x.treffer))])
       setZuletzt(f.steps)
       if (f.ziel.phase === 'ende') {
-        TON.schmelze()
+        if (f.ziel.ende?.art === 'schmelze') TON.schmelze()
         const p = f.ziel.players[0]
         if (f.ziel.solo) setRekord(trageRekordEin({ name: p.name, rubel: p.rubel, runden: f.ziel.runde, szenario: f.ziel.szenario }))
       }
@@ -97,25 +88,21 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
 
   const starteFilm = useCallback(
     (ziel: GameState, steps: Step[], wassili: boolean) => {
-      raeume()
+      setHand(null)
+      setMeldung(null)
       // Der neue Stand wird sofort gesichert. Wer mitten in der Animation neu lädt, verliert nichts.
       sicherePartie(ziel)
       if (steps.length === 0 || einst.tempo === 'aus') {
-        fertig({ steps, i: 0, fliegt: false, ziel, wassili })
+        fertig({ steps, i: 0, ziel, wassili })
         return
       }
-      setFilm({ steps, i: 0, fliegt: true, ziel, wassili })
+      setFilm({ steps, i: 0, ziel, wassili })
     },
-    [einst.tempo, fertig, raeume],
+    [einst.tempo, fertig],
   )
 
   const weiter = useCallback(() => {
-    setFilm((f) => {
-      if (!f) return f
-      if (f.fliegt) return { ...f, fliegt: false }
-      if (f.i + 1 < f.steps.length) return { ...f, i: f.i + 1, fliegt: true }
-      return { ...f, i: f.steps.length }
-    })
+    setFilm((f) => (f ? { ...f, i: Math.min(f.steps.length, f.i + 1) } : f))
   }, [])
 
   useEffect(() => {
@@ -125,16 +112,12 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       return
     }
     const schritt = film.steps[film.i]
-    const d = DAUER[einst.tempo]
-    if (film.fliegt) {
-      if (schritt.titel === 'Kernschmelze') TON.alarm()
-      const t = setTimeout(weiter, schritt.flows.length > 0 ? d.flug : 60)
-      return () => clearTimeout(t)
-    }
     setZeige(schritt.nachher)
-    if (schritt.treffer.length > 0) TON.rost()
-    else if (schritt.zeilen.some((z) => z.text.includes('Rubel'))) TON.geld()
-    const t = setTimeout(weiter, Math.min(d.deckel, d.halt + d.zeile * schritt.zeilen.length))
+    if (schritt.titel === 'Kernschmelze') TON.alarm()
+    else if (schritt.treffer.length > 0) TON.rost()
+    else if (schritt.zeilen.some((z) => z.text.includes('Rubel') && z.ton === 'gut')) TON.geld()
+    const d = DAUER[einst.tempo]
+    const t = setTimeout(weiter, Math.min(d.deckel, d.schritt + d.zeile * schritt.zeilen.length))
     return () => clearTimeout(t)
   }, [film, einst.tempo, fertig, weiter])
 
@@ -142,101 +125,91 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     if (film) fertig(film)
   }, [film, fertig])
 
+  const zuruecksetzen = useCallback(() => {
+    setHand(null)
+    setMeldung(null)
+    setVerlauf([])
+    setRunden([])
+    setZuletzt([])
+    setFilm(null)
+  }, [])
+
   const beginne = useCallback(
     (opt: Start) => {
-      raeume()
-      setVerlauf([])
-      setRunden([])
-      setNeu([])
-      setZuletzt([])
+      zuruecksetzen()
       setRekord(false)
-      setFilm(null)
       setze({ ...neuePartie(opt), begonnen: Date.now() })
     },
-    [raeume, setze],
+    [zuruecksetzen, setze],
   )
 
   const lade = useCallback(
     (next: GameState | null) => {
-      raeume()
-      setVerlauf([])
-      setRunden([])
-      setNeu([])
-      setZuletzt([])
-      setFilm(null)
+      zuruecksetzen()
       setze(next)
     },
-    [raeume, setze],
+    [zuruecksetzen, setze],
   )
 
+  /** Erster Tipp: aufnehmen. Gibt zurück, ob etwas in der Hand liegt. */
   const nimm = useCallback(
-    (from: string, fam: Fam, wunsch?: number, platz?: number) => {
-      if (!s || film) return
-      const t = feld(s, from)
-      const g = t && griffe(s, t).find((x) => x.fam === fam)
-      if (!t || !g) return
-      if (s.handgriffe <= 0 && kostet(s, fam, t)) {
+    (von: Ort): boolean => {
+      if (!s || film || s.phase !== 'spiel') return false
+      const grund = quelleGrund(s, von)
+      if (grund) {
+        melde(grund, true, von)
+        TON.nein()
+        return false
+      }
+      if (s.handgriffe <= 0) {
         melde('Keine Handgriffe mehr. Beende die Runde.', true)
         TON.nein()
-        return
+        return false
       }
-      setKarte(null)
       setMeldung(null)
       TON.nehmen()
-      setHand((h) => {
-        if (h && h.from === from && h.fam === fam && h.platz === platz) return { ...h, n: h.n > 1 ? h.n - 1 : g.max }
-        return { from, fam, n: wunsch ? Math.max(1, Math.min(g.max, wunsch)) : g.max, max: g.max, platz }
-      })
+      setHand(von)
+      return true
     },
     [s, film, melde],
   )
 
-  const menge = useCallback((d: number) => setHand((h) => (h ? { ...h, n: Math.max(1, Math.min(h.max, h.n + d)) } : h)), [])
+  const legZurueck = useCallback(() => setHand(null), [])
 
-  const legZurueck = useCallback(() => {
-    setHand(null)
-    setKarte(null)
-  }, [])
-
-  /** Legt die Chips aus der Hand auf ein Feld. Gibt zurück, ob es geklappt hat. */
+  /** Zweiter Tipp: ablegen. */
   const lege = useCallback(
-    (to: string, h: Hand | null = hand, nach?: number): boolean => {
-      if (!s || !h || film) return false
-      const r = ziehe(s, { fam: h.fam, from: h.from, to, n: h.n, von: h.platz, nach })
+    (nach: Ort, von: Ort | null = hand): boolean => {
+      if (!s || von === null || film) return false
+      const r = ziehe(s, { von, nach })
       if (!r.ok) {
-        melde(r.grund, true, to)
+        melde(r.grund, true, nach)
         TON.nein()
         return false
       }
       setVerlauf((v) => [...v, s])
       setze(r.state)
       setHand(null)
-      setNeu([])
-      if (h.fam === 'stecker' && to === 'netz-1') TON.geld()
-      else TON.legen()
-      const spaeter = feld(r.state, to)
-      const vorher = feld(s, to)
-      const rost = spaeter && vorher && h.fam !== 'schwarz' ? n(spaeter, 'schwarz') - n(vorher, 'schwarz') : 0
-      if (rost > 0 || h.fam === 'stecker') melde(r.text ?? '', rost > 0, to)
+      TON.legen()
+      if (r.text) melde(r.text, false, nach)
       return true
     },
     [s, hand, film, melde, setze],
   )
 
-  const schalteKopplung = useCallback(() => {
-    if (!s || film) return
-    const r = koppeln(s)
-    if (!r.ok) {
-      melde(r.grund, true, 'turbine-1')
-      TON.nein()
-      return
-    }
-    setVerlauf((v) => [...v, s])
-    setze(r.state)
-    setHand(null)
-    TON.legen()
-    melde(r.text ?? '', false, 'turbine-1')
-  }, [s, film, melde, setze])
+  const platziere = useCallback(
+    (platz: number) => {
+      if (!s || film || s.phase !== 'platzieren') return
+      const r = legeHin(s, platz)
+      if (!r.ok) {
+        melde(r.grund, true, platz)
+        TON.nein()
+        return
+      }
+      TON.legen()
+      starteFilm(r.state, r.steps ?? [], false)
+    },
+    [s, film, melde, starteFilm],
+  )
 
   const beendeRunde = useCallback(() => {
     if (!s || film || s.phase !== 'spiel') return
@@ -260,14 +233,6 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       TON.nein()
       return
     }
-    // Solo beendet eine Schmelze bei Wassili die Partie. Das soll niemandem aus Versehen passieren.
-    const gefahr = s.solo && !mussUebergeben(s) ? risiko(s) : 0
-    if (gefahr >= 0.15 && gewarnt.current !== s) {
-      gewarnt.current = s
-      melde(`Wassili fasst nichts an, und die Schmelzgefahr liegt bei ${Math.round(gefahr * 100)} %. Noch einmal drücken, dann ist es sein Problem.`, true)
-      TON.nein()
-      return
-    }
     const r = uebergeben(s)
     if (!r.ok) return
     TON.geld()
@@ -276,60 +241,26 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     starteFilm(r.state, r.steps ?? [], s.solo)
   }, [s, film, melde, starteFilm])
 
-  const waehleKarte = useCallback(
-    (i: number | null) => {
-      if (film) return
-      setHand(null)
-      setKarte((k) => (k === i ? null : i))
-      TON.nehmen()
-    },
-    [film],
-  )
-
-  const spiele = useCallback(
-    (i: number, zielId?: string) => {
-      if (!s || film) return
-      const r = spieleKarte(s, i, zielId)
-      if (!r.ok) {
-        melde(r.grund, true, zielId)
-        TON.nein()
-        return
-      }
-      setKarte(null)
-      TON.geld()
-      if (r.steps && r.steps.length > 0) {
-        setVerlauf([])
-        starteFilm(r.state, r.steps, true)
-        return
-      }
-      setVerlauf((v) => (r.state.aktiv === s.aktiv ? [...v, s] : []))
-      setze(r.state)
-      if (r.text) melde(r.text, false, zielId)
-    },
-    [s, film, melde, setze, starteFilm],
-  )
-
   const zurueck = useCallback(() => {
     if (film) return
     const alt = verlauf[verlauf.length - 1]
     if (!alt) return
-    raeume()
+    setHand(null)
     setVerlauf((v) => v.slice(0, -1))
     setze(alt)
     TON.nehmen()
-  }, [film, verlauf, raeume, setze])
+  }, [film, verlauf, setze])
 
   const rundeZurueck = useCallback(() => {
     const alt = runden[runden.length - 1]
     if (!alt) return
-    raeume()
+    setHand(null)
     setFilm(null)
     setVerlauf([])
     setRunden((r) => r.slice(0, -1))
     setZuletzt([])
-    setNeu([])
     setze(alt)
-  }, [runden, raeume, setze])
+  }, [runden, setze])
 
   const antritt = useCallback(() => {
     if (s) setze(antreten(s))
@@ -337,49 +268,37 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
 
   const beendePartie = useCallback(() => {
     if (!s) return
-    raeume()
+    setHand(null)
     setFilm(null)
     const ende = stilllegen(s)
     setRekord(ende.solo ? trageRekordEin({ name: ende.players[0].name, rubel: ende.players[0].rubel, runden: ende.runde, szenario: ende.szenario }) : false)
     setze(ende)
-  }, [s, raeume, setze])
+  }, [s, setze])
 
   /** Direkte Änderung aus dem Konstruktionsbüro. */
   const aendere = useCallback(
     (next: GameState) => {
-      raeume()
+      setHand(null)
       if (s) setVerlauf((v) => [...v, s])
       setze(next)
     },
-    [s, raeume, setze],
+    [s, setze],
   )
 
   const blick = useMemo(() => (s && s.phase === 'spiel' ? vorschau(s) : null), [s])
-  const gefahr = useMemo(() => (s && s.phase === 'spiel' ? risiko(s) : 0), [s])
 
   const ziele = useMemo(() => {
-    const out = new Map<string, number>()
+    const out = new Set<string>()
     if (!s || film) return out
-    if (hand) {
-      for (const t of s.tiles) {
-        if (t.id === hand.from) continue
-        const p = pruefe(s, hand.fam, hand.from, t.id)
-        if (p.max > 0) out.set(t.id, p.max)
-      }
-    } else if (karte !== null) {
-      const c = s.players[s.aktiv].hand[karte]
-      if (c && karteSpielbar(s, c).ok) {
-        const z = kartenZiele(s, c)
-        if (z !== 'tisch') for (const id of z) out.set(id, 1)
-      }
-    }
+    if (s.phase === 'platzieren' && s.offen[0]) for (const q of freieNachbarn(s, s.offen[0].von)) out.add(ortKey(q))
+    else if (hand !== null) for (const o of zieleVon(s, hand)) out.add(ortKey(o))
     return out
-  }, [s, film, hand, karte])
+  }, [s, film, hand])
 
   return {
-    s, zeige, film, hand, karte, meldung, neu, zuletzt, ziele, blick, gefahr, rekord,
+    s, zeige, film, hand, meldung, zuletzt, ziele, blick, rekord,
     kannZurueck: verlauf.length > 0 && !film, kannRundeZurueck: runden.length > 0,
-    beginne, lade, nimm, menge, legZurueck, lege, schalteKopplung, beendeRunde, uebergib, waehleKarte, spiele, zurueck, rundeZurueck, antritt, beendePartie, aendere,
+    beginne, lade, nimm, legZurueck, lege, platziere, beendeRunde, uebergib, zurueck, rundeZurueck, antritt, beendePartie, aendere,
     weiter, ueberspringen, melde,
   }
 }

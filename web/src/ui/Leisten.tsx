@@ -1,9 +1,7 @@
-import { darfUebergeben, mussUebergeben } from '../game/ablauf.ts'
-import { dampf, feld, n, wasser } from '../game/anlage.ts'
-import { gratisReparatur, pruefe } from '../game/moves.ts'
-import type { Fam, GameState } from '../game/types.ts'
-import { handWuerfe } from '../game/wasser.ts'
-import { handChips, Faecher } from './Brett.tsx'
+import { darfUebergeben, mussUebergeben } from '../game/partie.ts'
+import { ART_NAME, freieNachbarn } from '../game/runde.ts'
+import type { GameState } from '../game/types.ts'
+import { ABLAGE_TITEL, stueckName } from './erklaerung.ts'
 import type { Tipp } from './einfuehrung.ts'
 import type { Spiel } from './useSpiel.ts'
 
@@ -66,59 +64,31 @@ export function Handschuh({ voll }: { voll: boolean }) {
 
 function Handgriffe({ s }: { s: GameState }) {
   const max = Math.max(s.balance.handgriffe, s.handgriffe)
-  if (!s.mechanics.handgriffLimit) return null
   return (
-    <div className="handgriffe" role="img" aria-label={`${s.handgriffe} Handgriffe übrig`} title="Jede Chipbewegung kostet einen Handgriff.">
+    <div className="handgriffe" role="img" aria-label={`${s.handgriffe} Handgriffe übrig`} title="Jeder Handgriff trägt einen Chip an einen anderen Ort.">
       {Array.from({ length: max }, (_, i) => (
         <Handschuh key={i} voll={i < s.handgriffe} />
       ))}
-      {gratisReparatur(s) && <span className="gratis">+1 Reparatur</span>}
     </div>
   )
 }
 
-const WORT: Record<Fam, [string, string]> = {
-  wasser: ['Wasser', 'Wasser'],
-  dampf: ['Dampf', 'Dampf'],
-  uran: ['Uran', 'Uran'],
-  absorption: ['Absorption', 'Absorption'],
-  waerme: ['Wärme', 'Wärme'],
-  schwarz: ['schwarzer Chip', 'schwarze Chips'],
-  dreh: ['Drehzahl', 'Drehzahl'],
-  stecker: ['Netzstecker', 'Netzstecker'],
-  strom: ['Elektrizität', 'Elektrizität'],
-}
-
-export function Gefahr({ wert }: { wert: number }) {
-  const prozent = Math.round(wert * 100)
-  const stufe = wert >= 0.34 ? 'rot' : wert >= 0.08 ? 'gelb' : 'ruhig'
-  return (
-    <span className={`gefahrmesser ${stufe}`} title="Wie wahrscheinlich der Kern beim nächsten Rundenende schmilzt.">
-      <svg viewBox="0 0 44 26" aria-hidden="true">
-        <path d="M4 23A18 18 0 0 1 40 23" fill="none" stroke="#6e9a3a" strokeWidth="5" />
-        <path d="M22 5A18 18 0 0 1 34.7 10.3" fill="none" stroke="#e2a72e" strokeWidth="5" />
-        <path d="M34.7 10.300A18 18 0 0 1 40 23" fill="none" stroke="#c5402d" strokeWidth="5" />
-        <path d="M22 23L7 23" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" style={{ transform: `rotate(${Math.min(1, Math.sqrt(wert)) * 180}deg)`, transformOrigin: '22px 23px', transition: 'transform .4s' }} />
-        <circle cx="22" cy="23" r="3" fill="currentColor" />
-      </svg>
-      <span>
-        <small>Schmelzgefahr</small>
-        <b>{prozent} %</b>
-      </span>
-    </span>
-  )
+function ortName(s: GameState, o: number | string): string {
+  if (typeof o === 'string') return ABLAGE_TITEL[o as keyof typeof ABLAGE_TITEL]
+  const z = s.plaetze[o]
+  return z ? stueckName(z) : 'Platz'
 }
 
 /** Die eine Zeile über dem, was gleich passiert, gerade passiert oder in der Hand liegt. */
-export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: Spiel; tipp: Tipp | null; vorschauAn: boolean; onVorschau: (an: boolean) => void; onLog: () => void }) {
-  const { s, film, hand, blick, gefahr, meldung, zuletzt } = spiel
+export function Ansage({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; onLog: () => void }) {
+  const { s, film, hand, blick, meldung, zuletzt, ziele } = spiel
   if (!s) return null
   if (film) {
     const schritt = film.steps[Math.min(film.i, film.steps.length - 1)]
     return (
       <div className="ansage film" onClick={spiel.weiter} role="status">
         <div className="film-kopf">
-          <b>{film.wassili ? 'Genosse Wassili hat Dienst' : schritt.titel}</b>
+          <b>{film.wassili ? `Genosse Wassili hat Dienst: ${schritt.titel}` : schritt.titel}</b>
           <span className="punkte">
             {film.steps.map((_, i) => (
               <i key={i} className={i <= film.i ? 'an' : ''} />
@@ -135,7 +105,7 @@ export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: 
           </button>
         </div>
         <ul>
-          {(film.fliegt ? [] : schritt.zeilen).map((z, i) => (
+          {schritt.zeilen.map((z, i) => (
             <li key={i} className={z.ton}>
               {z.text}
             </li>
@@ -144,37 +114,32 @@ export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: 
       </div>
     )
   }
-  if (hand) {
-    const t = feld(s, hand.from)
-    if (!t) return null
+  if (s.phase === 'platzieren' && s.offen[0]) {
+    const o = s.offen[0]
+    const rest = s.offen.length - 1
+    return (
+      <div className="ansage legen" role="status">
+        <span className="kopfwort">Rundenende</span>
+        <span className="satz">
+          <b>{ART_NAME[o.art]}</b> fällt neben {ortName(s, o.von)}. Tipp einen der {freieNachbarn(s, o.von).length} leuchtenden Plätze.{rest > 0 ? ` Danach noch ${rest}.` : ''}
+        </span>
+      </div>
+    )
+  }
+  if (hand !== null) {
     return (
       <div className="ansage hand">
-        <Faecher chips={handChips(t, hand.fam, hand.n)} wuerfe={handWuerfe(t, handChips(t, hand.fam, hand.n))} groesse={30} />
         <span className="satz">
-          <b>
-            {`${hand.n} ${WORT[hand.fam][hand.n === 1 ? 0 : 1]}`}
-          </b>{' '}
-          {spiel.ziele.size === 0
-            ? `in der Hand. ${keinZiel(s, hand.fam, hand.from)}`
-            : `in der Hand. Geht auf ${listeNamen(s, spiel.ziele)}.`}
+          <b>{typeof hand === 'string' ? `Aus ${ABLAGE_TITEL[hand as keyof typeof ABLAGE_TITEL]}` : ortName(s, hand)}</b> in der Hand.{' '}
+          {ziele.size === 0 ? 'Dafür gibt es gerade keinen Platz.' : `Tipp einen leuchtenden Ort, oder noch einmal auf den Chip zum Zurücklegen.`}
         </span>
-        {hand.max > 1 && (
-          <span className="menge">
-            <button onClick={() => spiel.menge(-1)} disabled={hand.n <= 1} aria-label="Einen weniger">
-              −
-            </button>
-            <button onClick={() => spiel.menge(1)} disabled={hand.n >= hand.max} aria-label="Einen mehr">
-              +
-            </button>
-          </span>
-        )}
         <button className="textknopf" onClick={spiel.legZurueck}>
           Zurücklegen
         </button>
       </div>
     )
   }
-  if (meldung && !meldung.tileId) {
+  if (meldung) {
     return (
       <div key={meldung.nr} className={`ansage meldung ${meldung.schlecht ? 'schlecht' : ''}`} role="alert">
         <span className="satz">{meldung.text}</span>
@@ -186,83 +151,36 @@ export function Ansage({ spiel, tipp, vorschauAn, onVorschau, onLog }: { spiel: 
       <div className="ansage tipp" role="status">
         <span className="wer">Wassili:</span>
         <span className="satz">{tipp.text}</span>
-        {gefahr >= 0.08 && <Gefahr wert={gefahr} />}
       </div>
     )
   }
-  const wichtig = zuletzt.flatMap((x) => x.zeilen).filter((z) => z.ton === 'schlimm' || z.ton === 'warn').slice(-2)
+  const wichtig = (blick?.zeilen ?? []).filter((z) => z.ton !== 'info').slice(0, 3)
+  const vorher = zuletzt.flatMap((x) => x.zeilen).filter((z) => z.ton === 'schlimm' || z.ton === 'warn').slice(-2)
   return (
-    <div className="ansage gleich">
-      <button className={`gleich-knopf ${vorschauAn ? 'an' : ''}`} aria-pressed={vorschauAn} onClick={() => onVorschau(!vorschauAn)} title="Zeigt, was am Rundenende von selbst fließt.">
+    <div className={`ansage gleich ${blick?.schmilzt ? 'alarm' : ''}`}>
+      <span className="gleich-zeile">
         <span className="kopfwort">Gleich</span>
-        <span className="satz">{blick ? gleichText(s, blick) : ''}</span>
-      </button>
-      <Gefahr wert={gefahr} />
+        <span className="satz">{blick?.schmilzt ? 'Kernschmelze, wenn du nichts tust. ' : ''}{wichtig.length ? wichtig.map((z) => z.text).join(' ') : 'Nichts Besonderes.'}</span>
+      </span>
       {zuletzt.length > 0 && (
         <button className="zuletzt" onClick={onLog}>
-          <span className="kopfwort">Zuletzt</span> {wichtig.length > 0 ? wichtig.map((z) => z.text).join(' ') : 'Keine besonderen Vorkommnisse.'}
+          <span className="kopfwort">Zuletzt</span> {vorher.length > 0 ? vorher.map((z) => z.text).join(' ') : 'Keine besonderen Vorkommnisse.'}
         </button>
       )}
     </div>
   )
 }
 
-function listeNamen(s: GameState, ziele: Map<string, number>): string {
-  const namen = [...ziele.keys()].map((id) => feld(s, id)?.name).filter((n): n is string => Boolean(n))
-  if (namen.length <= 1) return namen[0] ?? 'kein Feld'
-  return `${namen.slice(0, -1).join(', ')} und ${namen.at(-1)}`
-}
-
-function keinZiel(s: GameState, fam: Fam, from: string): string {
-  const gruende = s.tiles.map((t) => pruefe(s, fam, from, t.id).grund).filter(Boolean)
-  const zaehler = new Map<string, number>()
-  for (const g of gruende) zaehler.set(g, (zaehler.get(g) ?? 0) + 1)
-  return [...zaehler].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Dafür gibt es gerade keinen Platz.'
-}
-
-function gleichText(s: GameState, b: NonNullable<Spiel['blick']>): string {
-  if (b.geschmolzen) return 'Kernschmelze, wenn du nichts tust.'
-  if (!s.warAmNetz) {
-    const jetzt = n(s.tiles.find((t) => t.kind === 'turbine')!, 'dreh')
-    if (s.achtErreicht || jetzt >= s.balance.syncDrehzahl) return `Drehzahl ${jetzt}. Kopplungsregler auf der Turbine schieben.`
-    if (b.drehzahl >= s.balance.syncDrehzahl) return `Drehzahl ${b.drehzahl}, bereit zum Koppeln`
-    if (b.drehzahl > 0) return `Drehzahl ${b.drehzahl}, zum Koppeln braucht es ${s.balance.syncDrehzahl}`
-    const kammern = s.tiles.filter((t) => t.kind === 'kammer')
-    if (kammern.every((t) => n(t, 'uran') === 0)) return 'Nichts. In der Kammer fehlt Uran.'
-    if (dampf(s.tiles.find((t) => t.kind === 'turbine')!) > 0) return b.drehzahl >= s.balance.syncDrehzahl ? `Drehzahl ${b.drehzahl}, bereit zum Koppeln` : `Drehzahl ${b.drehzahl}, zum Koppeln braucht es ${s.balance.syncDrehzahl}`
-    if (s.tiles.some((t) => t.kind === 'turbine' && wasser(t) > 0)) return 'Auf der Turbine liegt Wasser. Der Würfel zeigt 1. Trag es in die Kammer.'
-    if (s.tiles.some((t) => t.kind === 'turbine' && ((t.chips.abdampf ?? 0) + (t.chips.strahlabdampf ?? 0)) > 0)) return 'Auf der Turbine liegt Dampf, der noch mehr als 1 zeigt. Trag ihn zum Kondensator oder in den Fluss.'
-    if (s.tiles.some((t) => (t.kind === 'kammer' || t.kind === 'tauscher' || t.kind === 'trommel') && dampf(t) > 0)) return 'Dampf liegt noch nicht auf der Turbine. Trag ihn selbst hin.'
-    return 'Kein frischer Dampf auf der Turbine. In der Kammer fehlt Wasser, oder der Dampf liegt noch dort.'
-  }
-  const v = b.spannung
-  const teile = [`${b.strom} Strom`, `Bedarf ${b.bedarf}`]
-  if (b.nachher.stats.ueberspannung > s.stats.ueberspannung) teile.push('Überspannung')
-  else if (b.nachher.stats.blackout > s.stats.blackout) teile.push('Blackout')
-  else teile.push(`Spannung ${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`)
-  if (b.strom === 0 && b.drehzahl > 0 && !b.nachher.gekoppelt) teile.push(`Drehzahl ${b.drehzahl}`)
-  return teile.join(', ')
-}
-
-
-export function Fuss({ spiel, tipp, vorschauAn, onVorschau, onZeig, onLog }: {
-  spiel: Spiel
-  tipp: Tipp | null
-  vorschauAn: boolean
-  onVorschau: (an: boolean) => void
-  /** Vorschau nur, solange die Maus auf „Runde beenden“ liegt. */
-  onZeig: (an: boolean) => void
-  onLog: () => void
-}) {
+export function Fuss({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; onLog: () => void }) {
   const s = spiel.s as GameState
   const muss = mussUebergeben(s)
   const darf = darfUebergeben(s)
-  const film = Boolean(spiel.film)
-  const leer = s.mechanics.handgriffLimit && s.handgriffe <= 0 && !muss
+  const gesperrt = Boolean(spiel.film) || s.phase !== 'spiel'
+  const leer = s.handgriffe <= 0 && !muss
   return (
     <footer className="fuss">
       <div className="mitte">
-        <Ansage spiel={spiel} tipp={tipp} vorschauAn={vorschauAn} onVorschau={onVorschau} onLog={onLog} />
+        <Ansage spiel={spiel} tipp={tipp} onLog={onLog} />
         <div className="werkzeug">
           <Handgriffe s={s} />
           <button className="textknopf zurueck" onClick={spiel.zurueck} disabled={!spiel.kannZurueck}>
@@ -274,16 +192,10 @@ export function Fuss({ spiel, tipp, vorschauAn, onVorschau, onZeig, onLog }: {
         </div>
       </div>
       <div className="hebel">
-        <button className={`knopf uebergabe ${tipp?.knopf === 'uebergabe' ? 'zeigt' : ''} ${muss ? 'haupt' : ''} ${darf.ok ? '' : 'matt'}`} disabled={film} onClick={spiel.uebergib}>
+        <button className={`knopf uebergabe ${tipp?.knopf === 'uebergabe' ? 'zeigt' : ''} ${muss ? 'haupt' : ''} ${darf.ok ? '' : 'matt'}`} disabled={gesperrt} onClick={spiel.uebergib}>
           Schicht übergeben
         </button>
-        <button
-          className={`knopf rund ${muss ? 'matt' : ''} ${(tipp?.knopf === 'runde' || leer) && !film ? 'zeigt' : ''}`}
-          disabled={film}
-          onClick={spiel.beendeRunde}
-          onMouseEnter={() => onZeig(true)}
-          onMouseLeave={() => onZeig(false)}
-        >
+        <button className={`knopf rund ${muss ? 'matt' : ''} ${(tipp?.knopf === 'runde' || leer) && !gesperrt ? 'zeigt' : ''}`} disabled={gesperrt} onClick={spiel.beendeRunde}>
           Runde beenden
         </button>
       </div>
