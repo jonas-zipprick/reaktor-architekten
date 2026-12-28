@@ -240,34 +240,26 @@ function phaseUeberschuss(s: GameState, buch: Laufbuch, impulse: Map<number, num
   buch.schritt('Uran am Maximum', zeilen, treffer, treffer)
 }
 
-/** Uran zieht berührtes Wasser um 1 zu sich. Ein Würfel ändert sich dabei höchstens einmal. */
+/** Uran hebt berührtes Wasser um 1, auch wenn das Wasser wärmer ist. Es senkt Wasser nie. Ein Würfel ändert sich dabei höchstens einmal. */
 function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
   const vorher = s.plaetze.map((z) => (z ? { ...z } : null))
   const wirk: Wirkung[] = []
   const orte: number[] = []
   let rauf = 0
-  let runter = 0
   vorher.forEach((z, p) => {
     if (!istWasser(z)) return
     const uran = offeneNachbarn(s.brett, p).filter((q) => istUran(vorher[q]))
-    if (!uran.length) return
-    const zielU = uran.sort((a, c) => vorher[c]!.wert - vorher[a]!.wert || a - c)[0]
-    const ziel = vorher[zielU]!.wert
-    let d = 0
-    if (z.wert < ziel) d = Math.min(1, ziel - z.wert, s.balance.maxWert - z.wert)
-    else if (z.wert > ziel) d = -Math.min(1, z.wert - ziel, z.wert - s.balance.minWert)
-    if (!d) return
-    s.plaetze[p]!.wert = z.wert + d
+    if (!uran.length || z.wert >= s.balance.maxWert) return
+    const quelle = uran.sort((a, c) => a - c)[0]
+    s.plaetze[p]!.wert = z.wert + 1
     geaendert.add(p)
-    buch.aendere(p, d > 0 ? `+${d} durch Uran` : `${d} durch Uran`, d)
-    wirk.push({ von: zielU, nach: p, art: 'uran' })
-    orte.push(p, zielU)
-    if (d > 0) rauf++
-    else runter++
+    buch.aendere(p, '+1 durch Uran', 1)
+    wirk.push({ von: quelle, nach: p, art: 'uran' })
+    orte.push(p, quelle)
+    rauf++
   })
   const zeilen: Zeile[] = []
-  if (rauf) zeilen.push({ text: `${rauf} Wasser ${rauf === 1 ? 'wird' : 'werden'} vom Uran um 1 gezogen.`, ton: 'info' })
-  if (runter) zeilen.push({ text: `${runter} Wasser ${runter === 1 ? 'kühlt' : 'kühlen'} zum Uran hin ab.`, ton: 'info' })
+  if (rauf) zeilen.push({ text: `${rauf} Wasser ${rauf === 1 ? 'steigt' : 'steigen'} durch Uran um 1.`, ton: 'info' })
   buch.schritt('Wasser am Uran', zeilen, orte, [], wirk)
 }
 
@@ -374,7 +366,7 @@ function phaseTurbine(s: GameState, buch: Laufbuch): void {
   buch.schritt('Turbinen', n ? [{ text: `${n} Dampf ${n === 1 ? 'gibt' : 'geben'} Wärme an die Frequenz ab.`, ton: 'gut' }] : [], orte, [], wirk)
 }
 
-/** Verbraucher ziehen berührte Frequenz um 1 auf ihren Wurf zu. Ein Würfel ändert sich dabei höchstens einmal. */
+/** Verbraucher senken jeden berührten Frequenzwürfel um 1 und heben ihn nie. Ein Würfel ändert sich dabei höchstens einmal. */
 function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaendert: Set<number>): void {
   const b = s.balance
   const kunden = verbraucherOrte(s)
@@ -390,13 +382,10 @@ function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaend
     for (const q of offeneNachbarn(s.brett, kunde).filter((p) => istFreq(s.plaetze[p])).sort((a, c) => a - c)) {
       if (geaendert.has(q)) continue
       const wert = s.plaetze[q]!.wert
-      const d = wert < ziel ? 1 : wert > ziel ? -1 : 0
-      if (!d) continue
-      const neu = wert + d
-      if (neu < b.minWert || neu > b.maxWert) continue
-      s.plaetze[q]!.wert = neu
+      if (wert <= b.minWert) continue
+      s.plaetze[q]!.wert = wert - 1
       geaendert.add(q)
-      buch.aendere(q, d > 0 ? `+1 zum Verbraucher ${ziel}` : `−1 zum Verbraucher ${ziel}`, d)
+      buch.aendere(q, `−1 durch Verbraucher ${ziel}`, -1)
       wirk.push({ von: kunde, nach: q, art: 'verbrauch' })
       orte.push(kunde, q)
       gezogen = true
@@ -415,9 +404,9 @@ function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaend
     s.stats.anfahrRunde = s.runde
   }
   const zeilen: Zeile[] = []
-  if (versorgt && wurf) zeilen.push({ text: `${versorgt} Verbraucher ${versorgt === 1 ? 'zieht' : 'ziehen'} die Frequenz um 1 auf den eigenen Wurf zu: +${summe} Rubel.`, ton: 'gut' })
-  else if (versorgt) zeilen.push({ text: `${versorgt} Verbraucher ${versorgt === 1 ? 'zieht' : 'ziehen'} die Frequenz um 1 auf die sichtbare Augenzahl zu. Der neue Wurf ist noch unbekannt.`, ton: 'info' })
-  else if (kunden.length) zeilen.push({ text: 'Kein Verbraucher verschiebt die Frequenz.', ton: 'warn' })
+  if (versorgt && wurf) zeilen.push({ text: `${versorgt} Verbraucher ${versorgt === 1 ? 'senkt' : 'senken'} die Frequenz um 1: +${summe} Rubel.`, ton: 'gut' })
+  else if (versorgt) zeilen.push({ text: `${versorgt} Verbraucher ${versorgt === 1 ? 'senkt' : 'senken'} die Frequenz um 1. Der neue Wurf ist noch unbekannt.`, ton: 'info' })
+  else if (kunden.length) zeilen.push({ text: 'Kein Verbraucher senkt die Frequenz.', ton: 'warn' })
   buch.schritt('Verbraucher an der Frequenz', zeilen, orte, [], wirk)
 }
 

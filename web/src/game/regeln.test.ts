@@ -158,11 +158,11 @@ describe('Simulation', () => {
     expect([n.plaetze[0]!.wert, n.plaetze[1]!.wert, n.plaetze[2]!.wert]).toEqual([6, 3, 1])
   })
 
-  it('ein Verbraucher zieht die Frequenz um 1 auf seine Augenzahl zu, nach oben und nach unten', () => {
+  it('ein Verbraucher senkt die Frequenz um 1 und hebt sie nie', () => {
     const hoch = leer()
     hoch.plaetze[7] = st('netz', 6)
     hoch.plaetze[8] = st('elektrizitaet', 3)
-    expect(takt(hoch).plaetze[8]!.wert).toBe(4)
+    expect(takt(hoch).plaetze[8]!.wert).toBe(2)
     const runter = leer()
     runter.plaetze[7] = st('netz', 2)
     runter.plaetze[8] = st('elektrizitaet', 5)
@@ -170,7 +170,32 @@ describe('Simulation', () => {
     const gleich = leer()
     gleich.plaetze[7] = st('netz', 3)
     gleich.plaetze[8] = st('elektrizitaet', 3)
-    expect(takt(gleich).plaetze[8]!.wert).toBe(3)
+    expect(takt(gleich).plaetze[8]!.wert).toBe(2)
+    const boden = leer()
+    boden.plaetze[7] = st('netz', 4)
+    boden.plaetze[8] = st('elektrizitaet', 1)
+    expect(takt(boden).plaetze[8]!.wert).toBe(1)
+  })
+
+  it('nach dem Senken kann die Frequenzwelle einen niedrigeren Nachbarn wieder anheben', () => {
+    const s = leer()
+    s.plaetze[7] = st('netz', 5)
+    s.plaetze[8] = st('elektrizitaet', 4)
+    s.plaetze[9] = st('elektrizitaet', 2)
+    const n = takt(s)
+    expect(n.plaetze[8]!.wert).toBe(3)
+    expect(n.plaetze[9]!.wert).toBe(3)
+  })
+
+  it('Uran hebt berührtes Wasser um 1, auch wenn das Wasser wärmer ist', () => {
+    const s = leer()
+    s.plaetze[7] = st('uran', 2)
+    s.plaetze[8] = st('wasser', 5)
+    expect(takt(s).plaetze[8]!.wert).toBe(6)
+    const voll = leer()
+    voll.plaetze[7] = st('uran', 1)
+    voll.plaetze[8] = st('wasser', 6)
+    expect(takt(voll).plaetze[8]!.wert).toBe(6)
   })
 
   it('die Frequenzwelle dreht jeden erreichbaren Würfel einmal, auch bei Unterschied 1', () => {
@@ -180,9 +205,9 @@ describe('Simulation', () => {
     s.plaetze[9] = st('elektrizitaet', 4)
     s.plaetze[10] = st('elektrizitaet', 3)
     const n = takt(s)
-    expect(n.plaetze[8]!.wert).toBe(5)
-    expect(n.plaetze[9]!.wert).toBe(5)
-    expect(n.plaetze[10]!.wert).toBe(4)
+    expect(n.plaetze[8]!.wert).toBe(3)
+    expect(n.plaetze[9]!.wert).toBe(3)
+    expect(n.plaetze[10]!.wert).toBe(3)
   })
 
   it('ein Frequenzwürfel ändert sich in der Welle höchstens einmal', () => {
@@ -228,12 +253,12 @@ describe('Simulation', () => {
     expect(quelleGrund(s, 9)).toBeNull()
   })
 
-  it('ein Verbraucher kann die Frequenz zu seinem Wurf hin anheben', () => {
+  it('ein Verbraucher hebt die Frequenz nicht zu seinem Wurf hin an', () => {
     const s = leer()
     s.plaetze[7] = st('netz', 6)
     s.plaetze[8] = st('elektrizitaet', 3)
     const n = takt(s)
-    expect(n.plaetze[8]!.wert).toBe(4)
+    expect(n.plaetze[8]!.wert).toBe(2)
   })
 
   it('Verseuchung geht je Takt nur eine Kante', () => {
@@ -290,11 +315,11 @@ describe('Simulation', () => {
 
   it('zwei Verbraucher an einem Frequenzwürfel: der kleinere Platz zieht zuerst, der Würfel nur einmal', () => {
     const s = leer()
-    s.plaetze[8] = st('elektrizitaet', 2)
+    s.plaetze[8] = st('elektrizitaet', 3)
     s.plaetze[7] = st('netz', 4)
     s.plaetze[9] = st('netz', 5)
     const n = takt(s)
-    expect(n.plaetze[8]!.wert).toBe(3)
+    expect(n.plaetze[8]!.wert).toBe(2)
     expect(n.plaetze[7]?.teil).toBe('netz')
     expect(n.plaetze[9]?.teil).toBe('netz')
   })
@@ -429,18 +454,19 @@ describe('Konstruktionen', () => {
     expect(lauf.state.plaetze[1]!.wert).toBe(2)
   })
 
-  it('8 ein Netz ohne Kraftwerk zahlt nur, wenn der Verbraucher die Frequenz verschiebt', () => {
+  it('8 ein Netz ohne Kraftwerk zahlt nur, wenn der Verbraucher die Frequenz senkt', () => {
     const s = leer()
     s.plaetze[7] = st('netz', 5)
     s.plaetze[8] = st('elektrizitaet', 3)
-    const n = takt(s)
-    expect(n.plaetze[8]!.wert).toBe(4)
-    const gleich = leer()
-    gleich.plaetze[7] = st('netz', 3)
-    gleich.plaetze[8] = st('elektrizitaet', 3)
-    const g = takt(gleich)
+    const n = takt(s, true)
+    expect(n.plaetze[8]!.wert).toBe(2)
+    expect(n.schichtkasse).toBe(5)
+    const boden = leer()
+    boden.plaetze[7] = st('netz', 3)
+    boden.plaetze[8] = st('elektrizitaet', 1)
+    const g = takt(boden, true)
     expect(g.schichtkasse).toBe(0)
-    expect(g.plaetze[8]!.wert).toBe(3)
+    expect(g.plaetze[8]!.wert).toBe(1)
     const ohne = leer()
     ohne.plaetze[7] = st('netz', 3)
     const m = takt(ohne, true)
@@ -458,7 +484,7 @@ describe('Konstruktionen', () => {
     expect(n.plaetze[8]!.wert).toBeGreaterThanOrEqual(3)
   })
 
-  it('10 ein Verbraucher mit 1 zieht die Frequenz auf 1 und wird zerstört', () => {
+  it('10 ein Verbraucher senkt die Frequenz auf 1 und wird zerstört', () => {
     const s = leer()
     s.plaetze[8] = st('elektrizitaet', 2)
     s.plaetze[7] = st('netz', 1)

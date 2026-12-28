@@ -197,7 +197,7 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
     if (naechster !== undefined && s.vorrat.netz + s.lager.frequenz.length > 0 && geht(s, 'vorrat', naechster)) {
       return { text: 'Die Verbraucher sind weiter weg als ein Würfel. Leg einen neuen Frequenzwürfel an die Kette. Er übernimmt den höchsten Frequenzwert daneben, sonst beginnt er bei 3. Neben einen Verbraucher darf er, solange er dadurch nicht 1 oder 6 zeigt. Der leuchtende Platz ist ein möglicher Weg, andere freie Plätze gehen auch.', von: 'vorrat', nach: naechster }
     }
-    return { text: 'Beende die Runde. Die Verbraucher ziehen die Frequenz um 1 auf ihren Wurf zu, danach läuft die Änderung als Welle weiter. Neben einen Verbraucher darf nur ein Würfel von 2 bis 5.', knopf: 'runde' }
+    return { text: 'Beende die Runde. Die Verbraucher senken die Frequenz um 1 und heben sie nie. Danach läuft die Änderung als Welle weiter. Neben einen Verbraucher darf nur ein Würfel von 2 bis 5.', knopf: 'runde' }
   }
 
   if (verbunden(s) && turbineFreq < 0 && s.handgriffe > 0) {
@@ -212,8 +212,8 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
     return { text: 'Gute Schicht. Übergib jetzt, dann gehört dir die Schichtkasse. Genosse Wassili fährt eine Runde, ohne etwas anzufassen, und behält, was sie bringt.', knopf: 'uebergabe' }
   }
 
-  if (verbunden(s) && s.stats.lieferungen > 0) return { text: 'Angeschlossene Verbraucher würfeln und ziehen jeden berührten Frequenzwürfel um 1 auf ihren Wurf zu. Nur wer einen Würfel verschiebt, zahlt. Danach läuft die Änderung als Welle weiter. Steht danach ein berührter Würfel auf 1 oder 6, ist der Verbraucher zerstört. Halte die Frequenz dazwischen. Beende die Runde.', knopf: 'runde' }
+  if (verbunden(s) && s.stats.lieferungen > 0) return { text: 'Angeschlossene Verbraucher würfeln und senken jeden berührten Frequenzwürfel um 1. Sie heben ihn nie. Nur wer einen Würfel senkt, zahlt. Danach läuft die Änderung als Welle weiter. Steht danach ein berührter Würfel auf 1 oder 6, ist der Verbraucher zerstört. Halte die Frequenz dazwischen. Beende die Runde.', knopf: 'runde' }
   if (dampf.length > 0) return { text: 'Dampf an der Turbine gibt Wärme ab und hebt die Frequenz, wenn ein Frequenzwürfel auf einem der drei Turbinenplätze liegt und noch unter 6 steht. Ein Würfel daneben steigt dadurch nicht. Ohne Anschluss wird kein Dampf verbraucht. Beende die Runde.', knopf: 'runde' }
-  if (uran.length >= 2) return { text: 'Beende die Runde. Uran zieht berührtes Wasser um 1 zu sich, danach läuft die Änderung durch das Wasser weiter. Ab 2 ist es Dampf. „Gleich“ zeigt, welche Würfel steigen oder fallen.', knopf: 'runde' }
+  if (uran.length >= 2) return { text: 'Beende die Runde. Uran hebt berührtes Wasser um 1, auch wenn das Wasser schon wärmer ist. Danach läuft die Änderung durch das Wasser weiter. Ab 2 ist es Dampf. „Gleich“ zeigt, welche Würfel steigen oder fallen.', knopf: 'runde' }
   return { text: 'Beende die Runde.', knopf: 'runde' }
 }

@@ -5,7 +5,7 @@ import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB, verbraucherOrte } 
 import type { Balance, GameState, Player, Result, Step, Stueck, Szenario, TeilLage } from './types.ts'
 import { cloneState, handgriffeFuer } from './zuege.ts'
 
-export const VERSION = 26
+export const VERSION = 27
 
 export type { Szenario }
 
