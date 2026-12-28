@@ -23,6 +23,10 @@ interface Props {
 }
 
 const FLUSS_HOEHE = 1.2
+/** Ab dieser Fingerbewegung gilt die Geste als Ziehen, darunter als Tippen. */
+const ZUG_SCHWELLE = 28
+/** Ab hier bricht langes Drücken ab, noch bevor gezogen wird. */
+const LANG_SCHWELLE = 10
 
 function teilVon(b: BrettT, p: number): number {
   return Math.floor(Math.floor(p / b.breite) / 2) * 100 + Math.floor((p % b.breite) / 3)
@@ -31,7 +35,7 @@ function teilVon(b: BrettT, p: number): number {
 /** Fläche für Brett und Ablagen. Tippen, Ziehen, langes Drücken und Rechtsklick laufen hier zusammen. */
 export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & { children?: ReactNode }) {
   const { s, hand, film, ziele } = spiel
-  const druck = useRef<{ ort: Ort; x: number; y: number; aufgenommen: boolean; lang?: ReturnType<typeof setTimeout>; fertig?: boolean } | null>(null)
+  const druck = useRef<{ ort: Ort; x: number; y: number; gezogen: boolean; aufgenommen: boolean; lang?: ReturnType<typeof setTimeout>; fertig?: boolean } | null>(null)
 
   const ortBei = (x: number, y: number): Ort | null => {
     const el = document.elementFromPoint(x, y)?.closest('[data-ort]')
@@ -71,6 +75,16 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & 
     spiel.nimm(o)
   }
 
+  const darfZiehen = (o: Ort) =>
+    !!s && !film && (s.phase === 'spiel' || s.phase === 'aufbau') && hand === null && !quelleGrund(s, o) && !(typeof o === 'number' && !s.plaetze[o])
+
+  const beginneZug = (d: NonNullable<typeof druck.current>) => {
+    if (d.gezogen) return
+    d.gezogen = true
+    clearTimeout(d.lang)
+    if (darfZiehen(d.ort)) d.aufgenommen = spiel.nimm(d.ort)
+  }
+
   const runter = (e: RPointerEvent) => {
     if (e.button !== 0) return
     const o = ortBei(e.clientX, e.clientY)
@@ -78,13 +92,12 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & 
       if (hand !== null) spiel.legZurueck()
       return
     }
-    let aufgenommen = false
-    if (s && !film && (s.phase === 'spiel' || s.phase === 'aufbau') && hand === null && !quelleGrund(s, o) && !(typeof o === 'number' && !s.plaetze[o])) aufgenommen = spiel.nimm(o)
-    const d: NonNullable<typeof druck.current> = { ort: o, x: e.clientX, y: e.clientY, aufgenommen }
+    // Erst aufnehmen, wenn der Finger wirklich zieht. Sonst schiebt schon ein Tipp
+    // die Leiste auf, das Brett rutscht, und der Stab landet auf dem Nachbarn.
+    const d: NonNullable<typeof druck.current> = { ort: o, x: e.clientX, y: e.clientY, gezogen: false, aufgenommen: false }
     d.lang = setTimeout(() => {
-      if (druck.current !== d) return
+      if (druck.current !== d || d.gezogen) return
       d.fertig = true
-      if (d.aufgenommen) spiel.legZurueck()
       onInfo(o)
     }, 550)
     druck.current = d
@@ -92,7 +105,10 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & 
 
   const bewegt = (e: RPointerEvent) => {
     const d = druck.current
-    if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) clearTimeout(d.lang)
+    if (!d || d.fertig) return
+    const weg = Math.hypot(e.clientX - d.x, e.clientY - d.y)
+    if (weg > LANG_SCHWELLE) clearTimeout(d.lang)
+    if (weg >= ZUG_SCHWELLE) beginneZug(d)
   }
 
   const hoch = (e: RPointerEvent) => {
@@ -101,15 +117,17 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & 
     if (!d) return
     clearTimeout(d.lang)
     if (d.fertig) return
-    const o = ortBei(e.clientX, e.clientY)
-    if (o === null) return
-    if (o !== d.ort) {
-      if (d.aufgenommen) {
-        if (!spiel.lege(o, d.ort)) spiel.legZurueck()
-      }
+    const weg = Math.hypot(e.clientX - d.x, e.clientY - d.y)
+    // Unter der Schwelle bleibt es ein Tipp, auch wenn der Finger auf dem Nachbarfeld loslässt.
+    if (!d.gezogen && weg < ZUG_SCHWELLE) {
+      tippe(d.ort)
       return
     }
-    if (!d.aufgenommen) tippe(o)
+    if (!d.gezogen) beginneZug(d)
+    if (!d.aufgenommen) return
+    const o = ortBei(e.clientX, e.clientY)
+    if (o === null || o === d.ort) return
+    if (!spiel.lege(o, d.ort)) spiel.legZurueck()
   }
 
   useEffect(() => () => clearTimeout(druck.current?.lang), [])
@@ -120,6 +138,7 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & 
       className={`spielflaeche ${hand !== null ? 'traegt' : ''} ${s.phase === 'platzieren' && !film ? 'legt' : ''}`}
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest('button, .fuss, .werkzeug')) return
+        e.currentTarget.setPointerCapture(e.pointerId)
         runter(e)
       }}
       onPointerMove={bewegt}
