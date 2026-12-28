@@ -3,9 +3,9 @@ import { DEFAULT_BALANCE, LEHR_BALANCE, ZWEITE_BALANCE, mergeBalance } from './c
 import { hashSeed, nextInt } from './rng.ts'
 import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB, verbraucherOrte } from './runde.ts'
 import type { Balance, GameState, Player, Result, Step, Stueck, Szenario, TeilLage } from './types.ts'
-import { cloneState, handgriffeFuer, zerstoereVerbraucher } from './zuege.ts'
+import { cloneState, handgriffeFuer } from './zuege.ts'
 
-export const VERSION = 24
+export const VERSION = 25
 
 export type { Szenario }
 
@@ -25,23 +25,20 @@ export interface Start {
  */
 export const LEHR = {
   wasser: [13, 14, 15, 21],
+  /** Frequenz an der Turbine, noch nicht bei den Verbrauchern. */
   elektrizitaet: 16,
-  frequenzNetz: [3, 11],
-  verbraucher: [4, 5, 9, 10],
-  netzLuecke: 17,
-  /** Die zwei Uran berühren sich nicht, die Stäbe auf 1 dazwischen verbinden nichts. */
-  lagerUran: [7, 0],
-  lagerStaebe: [1, 6],
+  frequenzNetz: [16],
+  /** Verbraucher auf dem Netzteil, noch ohne Frequenz daneben. */
+  verbraucher: [3, 4, 5, 11],
   uran: [20, 18],
   luecke: 19,
 }
 
 /** Feste Startlage der Zweiten Anlage. */
 export const ZWEITE = {
-  frequenzNetz: [3, 14],
-  verbraucher: [4, 5, 12, 13],
+  frequenzNetz: [22],
+  verbraucher: [3, 4, 5, 14],
   elektrizitaet: 22,
-  netzLuecke: 23,
 }
 
 export const SZENARIO_NAME: Record<Szenario, string> = {
@@ -55,10 +52,10 @@ export function balanceFuer(szenario: Szenario, patch?: Partial<Balance>): Balan
   return mergeBalance(patch, basis)
 }
 
-const freq = (wert: number, werk = false): Stueck => ({ teil: 'elektrizitaet', wert, verseucht: false, ...(werk ? { werk: true } : {}) })
+const freq = (wert: number): Stueck => ({ teil: 'elektrizitaet', wert, verseucht: false })
 const verbraucher = (wert: number): Stueck => ({ teil: 'netz', wert, verseucht: false })
 
-/** Öffentliche Frequenz, Verbraucher, der Frequenzwürfel des Kraftwerks und eine freie Lücke dazwischen. */
+/** Verbraucher auf dem Netzteil, eine Frequenz an einer Turbine, noch nicht miteinander verbunden. */
 function legeStartnetz(
   plaetze: (Stueck | null)[],
   brett: GameState['brett'],
@@ -66,30 +63,20 @@ function legeStartnetz(
   szenario: Szenario,
   holder: { rng: number },
   startVerbraucher: number,
+  startWert: number,
 ): void {
-  const fest = szenario === 'lehre' ? { netz: LEHR.frequenzNetz, kunden: LEHR.verbraucher, werk: LEHR.elektrizitaet } : szenario === 'zweite' ? { netz: ZWEITE.frequenzNetz, kunden: ZWEITE.verbraucher, werk: ZWEITE.elektrizitaet } : null
+  const fest = szenario === 'lehre' ? { freq: LEHR.frequenzNetz, kunden: LEHR.verbraucher } : szenario === 'zweite' ? { freq: ZWEITE.frequenzNetz, kunden: ZWEITE.verbraucher } : null
   if (fest) {
-    for (const p of fest.netz) plaetze[p] = freq(3)
-    for (const p of fest.kunden) plaetze[p] = verbraucher(startVerbraucher)
-    plaetze[fest.werk] = freq(1, true)
+    for (const p of fest.freq) if (!plaetze[p]) plaetze[p] = freq(startWert)
+    for (const p of fest.kunden) if (!plaetze[p]) plaetze[p] = verbraucher(startVerbraucher)
     return
   }
   const netz = netzOrte(teile, brett.breite)
-  const oeffentlich = [netz[0], netz[5]].filter((p) => p !== undefined)
-  const kunden = netz.filter((p) => !oeffentlich.includes(p)).slice(0, 4)
-  for (const p of oeffentlich) plaetze[p] = freq(3)
-  for (const p of kunden) plaetze[p] = verbraucher(startVerbraucher)
-  const beruehrt = (p: number, ziele: number[]) => offeneNachbarn(brett, p).some((q) => ziele.includes(q))
-  const kandidaten: number[] = []
-  for (const ecke of brett.turbinen) {
-    for (const p of ecke) {
-      if (plaetze[p] || beruehrt(p, oeffentlich)) continue
-      const luecke = plaetze.some((_, q) => plaetze[q] === null && offeneNachbarn(brett, q).includes(p) && beruehrt(q, oeffentlich))
-      if (luecke) kandidaten.push(p)
-    }
-  }
+  const kunden = netz.slice(0, 4)
+  for (const p of kunden) if (!plaetze[p]) plaetze[p] = verbraucher(startVerbraucher)
+  const kandidaten = brett.turbinen.flat().filter((p) => !plaetze[p] && !kunden.some((k) => offeneNachbarn(brett, k).includes(p) || k === p))
   const wahl = kandidaten.length ? kandidaten[nextInt(holder, kandidaten.length)] : brett.turbinen.flat().find((p) => !plaetze[p])
-  if (wahl !== undefined) plaetze[wahl] = freq(1, true)
+  if (wahl !== undefined) plaetze[wahl] = freq(startWert)
 }
 
 export function neuePartie(start: Start): GameState {
@@ -101,13 +88,12 @@ export function neuePartie(start: Start): GameState {
   const reihen = Math.max(...teile.map((t) => t.y)) + 1
   const brett = baueBrett(spalten, reihen, teile)
   const plaetze: (Stueck | null)[] = Array(plaetzeZahl(brett)).fill(null)
-  const vorbereitet = lehre && !start.teile
-  legeStartnetz(plaetze, brett, teile, start.szenario, holder, balance.startVerbraucher)
-  if (vorbereitet) {
-    for (const p of LEHR.wasser) plaetze[p] = { teil: 'wasser', wert: 1, verseucht: false }
-    for (const p of LEHR.lagerUran.slice(0, balance.uran)) plaetze[p] = { teil: 'uran', wert: 1, verseucht: false }
-    for (const p of LEHR.lagerStaebe.slice(0, balance.staebe)) plaetze[p] = { teil: 'stab', wert: 1, verseucht: false }
+  legeStartnetz(plaetze, brett, teile, start.szenario, holder, balance.startVerbraucher, Math.min(balance.maxWert, Math.max(balance.minWert, 3)))
+  if (lehre && !start.teile) {
+    for (const p of LEHR.wasser) if (!plaetze[p]) plaetze[p] = { teil: 'wasser', wert: 1, verseucht: false }
   }
+  const frequenzGelegt = plaetze.filter((z) => z?.teil === 'elektrizitaet').length
+  const verbraucherGelegt = plaetze.filter((z) => z?.teil === 'netz').length
   const solo = start.spieler.length <= 1
   const players: Player[] = (start.spieler.length ? start.spieler : ['Genosse']).map((name) => ({ name, rubel: balance.startkapital, strom: 0, runden: 0 }))
   const s: GameState = {
@@ -116,13 +102,15 @@ export function neuePartie(start: Start): GameState {
     rng: holder.rng,
     szenario: start.szenario,
     solo,
-    phase: vorbereitet ? 'spiel' : 'aufbau',
+    phase: 'aufbau',
     brett,
     plaetze,
-    kiste: vorbereitet ? { uran: 0, stab: 0 } : { uran: balance.uran, stab: balance.staebe },
+    kiste: { uran: balance.uran, stab: balance.staebe },
     fluss: { schwarz: balance.flussStart, gruen: 0 },
     schaden: 0,
-    vorrat: { netz: balance.frequenzVorrat, werk: Math.max(0, brett.turbinen.length - 1), verbraucher: balance.verbraucherVorrat },
+    vorrat: { netz: Math.max(0, balance.frequenzVorrat + balance.frequenzNetz - frequenzGelegt), verbraucher: Math.max(0, balance.verbraucherVorrat + balance.verbraucherStart - verbraucherGelegt) },
+    lager: { frequenz: [], verbraucher: [] },
+    brennstoffRest: 0,
     offen: [],
     players,
     aktiv: 0,
@@ -141,9 +129,7 @@ export function neuePartie(start: Start): GameState {
     ende: null,
     begonnen: 0,
   }
-  const tot = zerstoereVerbraucher(s)
-  if (tot) s.log.push({ runde: 1, text: `${tot} Verbraucher ${tot === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf 1 oder 6.`, ton: 'schlimm' })
-  return beendeWennNetzlos(s)
+  return s
 }
 
 /** Sind alle Verbraucher zerstört, endet die Partie und wird ohne Strafe abgerechnet. */
@@ -220,6 +206,11 @@ function schmelzSchritt(s: GameState, ort: number): Step {
 function abschliessen(s: GameState, leise: boolean, steps: Step[], wurf: boolean): Ablauf {
   const b = rundenEndeB(s, leise, wurf)
   const next = b.state
+  if (b.geschmolzen !== null) {
+    schluss(next, b.geschmolzen, next.wassili)
+    if (!leise) b.steps.push(schmelzSchritt(next, b.geschmolzen))
+    return { state: next, steps: [...steps, ...b.steps] }
+  }
   if (b.verseucht) {
     schluss(next, -1, next.wassili, 'verseucht')
     return { state: next, steps: [...steps, ...b.steps] }
@@ -279,12 +270,7 @@ function weiterLegen(s: GameState, leise: boolean, auto: boolean, steps: Step[],
  * wurf = false: ohne den Münzwurf der Natur, für Vorschau und Bots.
  */
 export function rundeBeenden(s: GameState, leise = false, auto = false, wurf = true): Ablauf {
-  const a = rundenEndeA(s, leise)
-  if (a.geschmolzen !== null) {
-    schluss(a.state, a.geschmolzen, a.state.wassili)
-    if (!leise) a.steps.push(schmelzSchritt(a.state, a.geschmolzen))
-    return { state: a.state, steps: a.steps }
-  }
+  const a = rundenEndeA(s, leise, wurf)
   return weiterLegen(a.state, leise, auto || a.state.wassili, a.steps, wurf)
 }
 

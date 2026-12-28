@@ -196,6 +196,9 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
           <stop offset="0" stopColor="#ffe27a" stopOpacity=".95" />
           <stop offset="1" stopColor="#ffe27a" stopOpacity=".25" />
         </radialGradient>
+        <marker id="pfeil" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#3a312b" />
+        </marker>
       </defs>
       <rect x={-0.15} y={-0.15} width={w + 0.3} height={h + 0.3} rx={0.3} fill="#c9b48a" />
       {Array.from({ length: n }, (_, p) => {
@@ -284,6 +287,26 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
           </g>
         )
       })}
+      {!film && hand === null && blick && (s?.phase === 'spiel' || s?.phase === 'aufbau') && (
+        <g className="vorschau" pointerEvents="none">
+          {blick.wirkungen.map((w, i) => {
+            const a = mitte(b, w.von)
+            const c = mitte(b, w.nach)
+            const farbe = w.art === 'verseuchung' ? '#2f7a28' : w.art === 'turbine' || w.art === 'frequenz' || w.art === 'verbrauch' ? '#a87708' : w.art === 'wasser' ? '#1b4f80' : '#456f12'
+            return <line key={`w${i}`} x1={a.x} y1={a.y} x2={c.x} y2={c.y} stroke={farbe} strokeWidth={0.045} opacity={0.7} markerEnd="url(#pfeil)" />
+          })}
+          {Object.entries(blick.konten).map(([p, k]) => {
+            const d = k.ende - k.start
+            if (!d) return null
+            const m = mitte(b, Number(p))
+            return (
+              <text key={`d${p}`} x={m.x + 0.42} y={m.y - 0.38} className={`delta ${d > 0 ? 'rauf' : 'runter'}`}>
+                {d > 0 ? `+${d}` : `−${-d}`}
+              </text>
+            )
+          })}
+        </g>
+      )}
       {b.turbinen.map((t, i) => {
         const e = ecke(b, t)
         const laeuft = t.some((p) => zeige.plaetze[p]?.teil === 'wasser' && zeige.plaetze[p]!.wert >= 2) && zeige.plaetze.some((z, p) => z?.teil === 'elektrizitaet' && beruehrtTurbine(zeige, t, p))
@@ -414,19 +437,16 @@ function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: Ga
           </>
         ) : (
           <>
-            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} kurz="Öffentlich" zahl={`${zeige.vorrat.netz}`} voll={zeige.vorrat.netz === 0}>
-              <Stapel n={zeige.vorrat.netz} max={4} bild={<Wuerfel art="elektrizitaet" wert={3} s={0.62} />} />
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} kurz="Frequenz" zahl={`${zeige.vorrat.netz + zeige.lager.frequenz.length}`} voll={zeige.vorrat.netz + zeige.lager.frequenz.length === 0}>
+              <Stapel n={zeige.vorrat.netz + zeige.lager.frequenz.length} max={4} bild={<Wuerfel art="elektrizitaet" wert={zeige.lager.frequenz.at(-1)?.wert ?? zeige.balance.minWert} s={0.62} />} />
             </Ablagefeld>
-            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-werk" titel={ABLAGE_TITEL['vorrat-werk']} kurz="Werk" zahl={`${zeige.vorrat.werk}`} voll={zeige.vorrat.werk === 0}>
-              <Stapel n={zeige.vorrat.werk} max={4} bild={<Wuerfel art="elektrizitaet" wert={1} s={0.62} />} />
-            </Ablagefeld>
-            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-verbraucher" titel={ABLAGE_TITEL['vorrat-verbraucher']} kurz="Verbraucher" zahl={`${zeige.vorrat.verbraucher}`} voll={zeige.vorrat.verbraucher === 0}>
-              <Stapel n={zeige.vorrat.verbraucher} max={4} bild={<Wuerfel art="verbraucher" wert={3} s={0.62} />} />
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-verbraucher" titel={ABLAGE_TITEL['vorrat-verbraucher']} kurz="Verbraucher" zahl={`${zeige.vorrat.verbraucher + zeige.lager.verbraucher.length}`} voll={zeige.vorrat.verbraucher + zeige.lager.verbraucher.length === 0}>
+              <Stapel n={zeige.vorrat.verbraucher + zeige.lager.verbraucher.length} max={4} bild={<Wuerfel art="verbraucher" wert={zeige.lager.verbraucher.at(-1)?.wert ?? 3} s={0.62} />} />
             </Ablagefeld>
           </>
         )}
       </div>
-      <div className="brennstoff" title="Brennstoff verbraucht Uran, das von 2 oder mehr auf 1 fällt oder nach dem Rundenende auf 6 steht. Ist er leer, endet die Partie nach dieser Runde.">
+      <div className="brennstoff" title="Uran, das mindestens einen Impuls erhalten hat, verbraucht Brennstoff. Ist er leer, endet die Partie nach dieser Runde.">
         <b>Brennstoff</b>
         <span className="brennstoff-leiste" aria-label={`Noch ${rest} Brennstoff, dann endet die Partie`}>
           {Array.from({ length: b.brennstoff }, (_, i) => (
@@ -445,7 +465,7 @@ function Netz({ zeige, onInfo }: { zeige: GameState; onInfo: () => void }) {
     <button className="netz" onClick={onInfo} onPointerDown={(e) => e.stopPropagation()} aria-label="Netz erklären">
       <span className="netz-kopf">
         <b>Netz</b>
-        <span>{verbunden(zeige) ? 'verbunden' : 'Lücke'}</span>
+        <span>{verbunden(zeige) ? 'am Netz' : 'getrennt'}</span>
       </span>
       <span className={zeige.schaden > 0 ? 'schaden' : ''}>
         Schaden {zeige.schaden}/{grenze}

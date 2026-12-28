@@ -9,8 +9,6 @@ export interface Stueck {
   verseucht: boolean
   /** Wasser aus dem Fluss mit schwarzem Chip darunter. Wird beim ersten Kochen zu Kesselstein. */
   schmutzig?: boolean
-  /** Frequenzwürfel des Kraftwerks. Fehlt er, gehört der Würfel zum öffentlichen Netz. */
-  werk?: boolean
 }
 
 /**
@@ -18,7 +16,7 @@ export interface Stueck {
  * der Vorrat der Frequenzwürfel des Kraftwerks, der Vorrat weiterer Verbraucher
  * und beim Aufbau die Kisten mit Uran und Stäben.
  */
-export type Ablage = 'fluss' | 'vorrat' | 'vorrat-werk' | 'vorrat-verbraucher' | 'kiste-uran' | 'kiste-stab'
+export type Ablage = 'fluss' | 'vorrat' | 'vorrat-verbraucher' | 'kiste-uran' | 'kiste-stab'
 
 /** Ein Platz auf dem Brett ist eine Zahl, eine Ablage ihr Name. */
 export type Ort = number | Ablage
@@ -79,10 +77,31 @@ export interface Balance {
   uran: number
   /** Kontrollstäbe, die beim Aufbau aufs Brett kommen. */
   staebe: number
-  /** Öffentliche Frequenzwürfel, die zu Beginn auf dem Netzteil liegen. */
+  /** Frequenzwürfel, die zu Beginn auf dem Brett liegen. */
   frequenzNetz: number
-  /** Weitere öffentliche Frequenzwürfel im Vorrat. */
+  /** Weitere Frequenzwürfel im Vorrat. Neue beginnen bei minWert. */
   frequenzVorrat: number
+  minWert: number
+  maxWert: number
+  /** Ab dieser Differenz gleichen sich Wasser bzw. Frequenz an. */
+  angleichSchwelle: number
+  /** So viele Punkte wandern bei einer Angleichung. */
+  angleichMenge: number
+  /** So viel hebt ein erreichendes Uran das andere. */
+  uranSchub: number
+  /** So viel kühlt Uran ohne Impuls ab. */
+  uranKuehlung: number
+  /** So viele Uran-Impulse verbrauchen eine Einheit Brennstoff. */
+  brennstoffTeiler: number
+  /** Wärmepunkte, die ein Dampf an der Turbine abgibt, und Frequenzpunkte, die dabei entstehen. */
+  turbinenLeistung: number
+  /** Frequenzpunkte, die ein versorgter Verbraucher zieht. */
+  verbraucherKosten: number
+  zerstoerungUnten: number
+  zerstoerungOben: number
+  /** Mehr als so viele Kopf beim Naturwurf verlieren die Partie. */
+  umweltGrenze: number
+  maxVerbraucher: number
   /** Verbraucher, die zu Beginn auf dem Brett liegen. */
   verbraucherStart: number
   /** Weitere Verbraucher im Vorrat. */
@@ -91,8 +110,6 @@ export interface Balance {
   startVerbraucher: number
   /** So oft lässt sich der Brennstoff verbrauchen. Ist er leer, endet die Partie nach dieser Runde. */
   brennstoff: number
-  /** Brennstoff wird verbraucht, wenn Uran von so viel oder mehr auf 1 zurückfällt, und wenn es nach dem Rundenende auf 6 steht. */
-  absturzAb: number
   /** Beim so vielten Schadensmarker schmilzt der Kern. */
   schadenGrenze: number
   flussStart: number
@@ -115,7 +132,7 @@ export interface Stats {
   abbrand: number
   /** Verbraucher, die eine Frequenz von 1 oder 6 zerstört hat. */
   zerstoert: number
-  /** Runde, in der das Kraftwerk zum ersten Mal mit dem öffentlichen Netz verbunden war. */
+  /** Runde, in der zum ersten Mal ein Verbraucher versorgt wurde. */
   anfahrRunde: number
   schichten: number
   verseucht: number
@@ -151,7 +168,11 @@ export interface GameState {
   /** Schadensmarker: Wärme, die kein Wasser aufnehmen konnte. */
   schaden: number
   /** Was noch im Vorrat liegt und aufs Brett darf. */
-  vorrat: { netz: number; werk: number; verbraucher: number }
+  vorrat: { netz: number; verbraucher: number }
+  /** Zurückgelegte Frequenzwürfel und Verbraucher behalten Wert und Verseuchung. */
+  lager: { frequenz: Stueck[]; verbraucher: Stueck[] }
+  /** Angefangene Brennstoffeinheit: Impulse, die noch keine ganze Einheit ergeben. */
+  brennstoffRest: number
   /** Was am Rundenende noch auf einen Platz muss, das erste zuerst. */
   offen: Offen[]
   players: Player[]
@@ -181,6 +202,18 @@ export interface Zug {
   wert?: number
 }
 
+export interface Wirkung {
+  von: number
+  nach: number
+  art: 'uran' | 'wasser' | 'turbine' | 'frequenz' | 'verbrauch' | 'verseuchung' | 'stab'
+}
+
+export interface Konto {
+  start: number
+  ende: number
+  teile: { text: string; d: number }[]
+}
+
 export interface Step {
   titel: string
   zeilen: { text: string; ton: LogEntry['ton'] }[]
@@ -191,6 +224,8 @@ export interface Step {
   nachher: GameState
   /** Wurf der grünen Scheiben im Fluss, true heißt Kopf. */
   muenzen?: boolean[]
+  wirkungen?: Wirkung[]
+  konten?: Record<number, Konto>
 }
 
 export type Result<T = GameState> = { ok: true; state: T; text?: string } | { ok: false; grund: string }

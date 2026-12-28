@@ -69,7 +69,7 @@ const wuerfelArt = (z: Stueck): keyof typeof WUERFEL_FARBE | null => {
 }
 
 /** Dreht einen Würfel sichtbar von der alten auf die neue Augenzahl. weg: er dreht sich und verschwindet. */
-export function WuerfelDrehung({ art, von, nach, s = 1, werk = false, dauer, weg = false }: { art: keyof typeof WUERFEL_FARBE; von: number; nach: number; s?: number; werk?: boolean; dauer: number; weg?: boolean }) {
+export function WuerfelDrehung({ art, von, nach, s = 1, dauer, weg = false }: { art: keyof typeof WUERFEL_FARBE; von: number; nach: number; s?: number; dauer: number; weg?: boolean }) {
   const reduziert = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   const [wert, setWert] = useState(reduziert && !weg ? nach : von)
   useEffect(() => {
@@ -86,7 +86,6 @@ export function WuerfelDrehung({ art, von, nach, s = 1, werk = false, dauer, weg
   return (
     <g className={weg ? 'wuerfel-weg' : 'wuerfel-kippt'} style={{ ['--dreh' as string]: `${dauer}ms` }}>
       <Wuerfel art={gezeigt} wert={wert} s={s} />
-      {werk && <circle r={0.64 * s} fill="none" stroke="#6b3f08" strokeWidth={0.08 * s} />}
     </g>
   )
 }
@@ -109,12 +108,11 @@ export function StueckBild({ z, s = 1, vorher = null, dauer = 0 }: { z: Stueck; 
           <Scheibe farbe="gruen" s={0.7 * s} />
         </g>
       )}
-      {dreht && art && vorher ? <WuerfelDrehung art={art === 'dampf' || art === 'wasser' ? 'wasser' : art} von={vorher.wert} nach={z.wert} s={0.9 * s} werk={Boolean(z.werk)} dauer={dauer} /> : (
+      {dreht && art && vorher ? <WuerfelDrehung art={art === 'dampf' || art === 'wasser' ? 'wasser' : art} von={vorher.wert} nach={z.wert} s={0.9 * s} dauer={dauer} /> : (
         <>
           {z.teil === 'wasser' && <Wuerfel art={z.wert >= 2 ? 'dampf' : 'wasser'} wert={z.wert} s={0.9 * s} />}
           {z.teil === 'uran' && <Wuerfel art="uran" wert={z.wert} s={0.9 * s} />}
           {z.teil === 'elektrizitaet' && <Wuerfel art="elektrizitaet" wert={z.wert} s={0.9 * s} />}
-          {z.teil === 'elektrizitaet' && z.werk && <circle r={0.58 * s} fill="none" stroke="#6b3f08" strokeWidth={0.07 * s} />}
           {z.teil === 'stab' && <Wuerfel art="stab" wert={z.wert} s={0.9 * s} />}
         </>
       )}

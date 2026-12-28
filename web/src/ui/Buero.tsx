@@ -24,13 +24,25 @@ const WERTE: Record<keyof Balance, string> = {
   mindestRunden: 'Mindestrunden je Schicht',
   uran: 'Uran beim Aufbau',
   staebe: 'Kontrollstäbe beim Aufbau',
-  frequenzNetz: 'Öffentliche Frequenzwürfel zu Beginn',
-  frequenzVorrat: 'Öffentliche Frequenzwürfel im Vorrat',
+  frequenzNetz: 'Frequenzwürfel zu Beginn',
+  frequenzVorrat: 'Frequenzwürfel im Vorrat',
+  minWert: 'Kleinster Würfelwert',
+  maxWert: 'Größter Würfelwert',
+  angleichSchwelle: 'Angleichung ab Unterschied',
+  angleichMenge: 'Übertragene Punkte',
+  uranSchub: 'Uranverstärkung',
+  uranKuehlung: 'Uranabkühlung ohne Impuls',
+  brennstoffTeiler: 'Impulse je Brennstoff',
+  turbinenLeistung: 'Turbinenleistung',
+  verbraucherKosten: 'Frequenzpunkte je Verbraucher',
+  zerstoerungUnten: 'Verbraucher zerstört bei Frequenz bis',
+  zerstoerungOben: 'Verbraucher zerstört bei Frequenz ab',
+  umweltGrenze: 'Umweltgrenze',
+  maxVerbraucher: 'Höchstens Verbraucher auf dem Brett',
   verbraucherStart: 'Verbraucher zu Beginn',
   verbraucherVorrat: 'Verbraucher im Vorrat',
   startVerbraucher: 'Augenzahl der Verbraucher zu Beginn',
   brennstoff: 'Brennstoff',
-  absturzAb: 'Brennstoff beim Absturz ab',
   schadenGrenze: 'Kernschmelze beim Schadensmarker',
   flussStart: 'Schwarze Chips im Fluss zu Beginn',
   startkapital: 'Startkapital',
@@ -108,7 +120,7 @@ function Werte({ einst, setEinst, spiel, sag }: { einst: Einstellungen; setEinst
   const s = spiel.s
   return (
     <>
-      <p>Die Werte gelten für jede neue Partie. Lehranlage und Zweite Anlage haben weniger Stäbe und Brennstoff, solange hier nichts anderes steht.</p>
+      <p>Die Werte gelten für jede neue Partie. Lehranlage und Zweite Anlage haben weniger Uran, Stäbe und Brennstoff, solange hier nichts anderes steht.</p>
       <div className="wertetabelle">
         {(Object.keys(WERTE) as (keyof Balance)[]).map((k) => (
           <label key={k} className={b[k] !== DEFAULT_BALANCE[k] ? 'anders' : ''}>

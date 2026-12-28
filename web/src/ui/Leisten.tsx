@@ -184,7 +184,7 @@ export function Ansage({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null
         <span className="gleich-zeile">
           <span className="kopfwort">Aufbau</span>
           <span className="satz">
-            {fehlt ? `Leg das Lager an: Tipp eine Kiste und dann einen freien Platz. Noch ${fehlt}. Gelagertes Uran braucht einen Stab auf 1 daneben.` : 'Alles liegt. Fahr die Anlage an, oder tipp Uran und Stäbe an, um sie umzulegen.'}
+            {fehlt ? `Leg das Lager an: Tipp eine Kiste und dann einen freien Platz. Noch ${fehlt}. Uran darf auf jeden freien Platz.` : 'Alles liegt. Fahr die Anlage an, oder tipp Uran und Stäbe an, um sie umzulegen.'}
           </span>
         </span>
         {wichtig.length > 0 && (
@@ -197,13 +197,19 @@ export function Ansage({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null
     )
   }
   const vorher = zuletzt.flatMap((x) => x.zeilen).filter((z) => z.ton === 'schlimm' || z.ton === 'warn').slice(-2)
-  if (!blick?.schmilzt && wichtig.length === 0 && vorher.length === 0) return null
+  const zeigt = Boolean(blick && (blick.schritte.length > 0 || blick.wirkungen.length > 0))
+  if (!blick?.schmilzt && wichtig.length === 0 && vorher.length === 0 && !zeigt) return null
   return (
     <div className={`ansage gleich ${blick?.schmilzt ? 'alarm' : ''}`}>
-      {(blick?.schmilzt || wichtig.length > 0) && (
+      {(blick?.schmilzt || wichtig.length > 0 || zeigt) && (
         <span className="gleich-zeile">
           <span className="kopfwort">Gleich</span>
-          <span className="satz">{blick?.schmilzt ? 'Kernschmelze, wenn du nichts tust. ' : ''}{wichtig.map((z) => z.text).join(' ')}</span>
+          <span className="satz">{blick?.schmilzt ? 'Kernschmelze, wenn du nichts tust. ' : ''}{wichtig.length ? wichtig.map((z) => z.text).join(' ') : 'Pfeile und Zahlen zeigen, was gleich passiert. Würfe bleiben offen.'}</span>
+          {blick && blick.schritte.length > 0 && (
+            <button className="textknopf" onClick={spiel.zeigeTakt}>
+              Takt ansehen
+            </button>
+          )}
         </span>
       )}
       {vorher.length > 0 && (

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { antreten, aufbauFertig, beendeWennNetzlos, darfUebergeben, mussUebergeben, neuePartie, platziere as legeHin, rundeBeenden, stilllegen, uebergeben, type Start } from '../game/partie.ts'
-import { freieNachbarn, NATUR_GRENZE, naturRisiko } from '../game/runde.ts'
+import { freieNachbarn, naturRisiko } from '../game/runde.ts'
 import { sicherePartie, trageRekordEin, type Einstellungen } from '../game/storage.ts'
-import type { GameState, LogEntry, Ort, Step } from '../game/types.ts'
+import type { GameState, Konto, LogEntry, Ort, Step, Wirkung } from '../game/types.ts'
 import { quelleGrund, stelleStab, ziehe, ziele as zieleVon } from '../game/zuege.ts'
 import { istEingefuehrt } from './einfuehrung.ts'
 import { prozent } from './erklaerung.ts'
@@ -13,6 +13,8 @@ export interface Film {
   i: number
   ziel: GameState
   wassili: boolean
+  /** Vorschau: am Ende bleibt der jetzige Stand, die Partie läuft nicht weiter. */
+  vorschau?: boolean
 }
 
 export interface Meldung {
@@ -30,6 +32,9 @@ export interface Blick {
   treffer: number[]
   /** Grüne Scheiben im Fluss, wenn die Natur wirft, und die Wahrscheinlichkeit, dass die Partie dabei verloren geht. */
   natur: { scheiben: number; risiko: number }
+  schritte: Step[]
+  konten: Record<number, Konto>
+  wirkungen: Wirkung[]
 }
 
 const DAUER = {
@@ -40,15 +45,39 @@ const DAUER = {
 
 export const ortKey = (o: Ort): string => String(o)
 
+/** Der Takt setzt die Konten nach dem Legen neu. Die Vorschau braucht den Anfang der Runde und alle Teile. */
+export function kontenAusSchritten(steps: Step[]): Record<number, Konto> {
+  const out: Record<number, Konto> = {}
+  for (const st of steps) {
+    if (!st.konten) continue
+    for (const [key, k] of Object.entries(st.konten)) {
+      const p = Number(key)
+      const alt = out[p]
+      if (!alt) {
+        out[p] = { start: k.start, ende: k.ende, teile: k.teile.map((t) => ({ ...t })) }
+        continue
+      }
+      if (k.start === alt.start) {
+        alt.ende = k.ende
+        alt.teile = k.teile.map((t) => ({ ...t }))
+        continue
+      }
+      for (const t of k.teile) alt.teile.push({ ...t })
+      alt.ende = k.ende
+    }
+  }
+  return out
+}
+
 export function vorschau(s: GameState): Blick {
   const a = rundeBeenden({ ...s, log: [], kette: [] }, false, true, false)
   const zeilen = a.steps.flatMap((x) => x.zeilen)
   const schmilzt = a.state.phase === 'ende' && a.state.ende?.art === 'schmelze'
   // Gewürfelt wird nur, wenn die Runde nicht vorher endet. Ohne Wurf zeigt der Stand danach, wie viele Scheiben fliegen würden.
   const scheiben = schmilzt ? 0 : a.state.fluss.gruen
-  const risiko = naturRisiko(scheiben)
-  if (risiko > 0) zeilen.unshift({ text: `Die Natur wirft ${scheiben} grüne Scheiben: Zeigen mehr als ${NATUR_GRENZE} Kopf, ist die Partie verloren (${prozent(risiko)}).`, ton: risiko >= 0.2 ? 'schlimm' : 'warn' })
-  return { zeilen, schmilzt, treffer: [...new Set(a.steps.flatMap((x) => x.treffer))], natur: { scheiben, risiko } }
+  const risiko = naturRisiko(scheiben, s.balance.umweltGrenze)
+  if (risiko > 0) zeilen.unshift({ text: `Die Natur wirft ${scheiben} grüne Scheiben: Zeigen mehr als ${s.balance.umweltGrenze} Kopf, ist die Partie verloren (${prozent(risiko)}).`, ton: risiko >= 0.2 ? 'schlimm' : 'warn' })
+  return { zeilen, schmilzt, treffer: [...new Set(a.steps.flatMap((x) => x.treffer))], natur: { scheiben, risiko }, schritte: a.steps, konten: kontenAusSchritten(a.steps), wirkungen: a.steps.flatMap((x) => x.wirkungen ?? []) }
 }
 
 export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst: (e: Einstellungen) => void) {
@@ -85,6 +114,10 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   const fertig = useCallback(
     (f: Film) => {
       setFilm(null)
+      if (f.vorschau) {
+        setZeige(s)
+        return
+      }
       setze(f.ziel)
       setZuletzt(f.steps)
       if (f.ziel.phase === 'ende') {
@@ -93,7 +126,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
         if (f.ziel.solo) setRekord(trageRekordEin({ name: p.name, rubel: p.rubel, runden: f.ziel.runde, szenario: f.ziel.szenario }))
       }
     },
-    [setze],
+    [s, setze],
   )
 
   const starteFilm = useCallback(
@@ -332,6 +365,12 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
 
   const blick = useMemo(() => (s && (s.phase === 'spiel' || s.phase === 'aufbau') ? vorschau(s) : null), [s])
 
+  const zeigeTakt = useCallback(() => {
+    if (!s || film || !blick || blick.schritte.length === 0) return
+    setHand(null)
+    setFilm({ steps: blick.schritte, i: 0, ziel: s, wassili: false, vorschau: true })
+  }, [s, film, blick])
+
   const ziele = useMemo(() => {
     const out = new Set<string>()
     if (!s || film) return out
@@ -344,7 +383,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     s, zeige, film, hand, meldung, zuletzt, ziele, blick, rekord, stabWert, tempo: einst.tempo,
     kannZurueck: verlauf.length > 0 && !film, kannRundeZurueck: runden.length > 0,
     beginne, lade, nimm, legZurueck, lege, stelle, setStabWert, fertigAufbau, platziere, beendeRunde, uebergib, zurueck, rundeZurueck, antritt, beendePartie, aendere,
-    weiter, ueberspringen, melde,
+    weiter, ueberspringen, zeigeTakt, melde,
   }
 }
 

@@ -45,7 +45,7 @@ export function App() {
     setOffen(szenario !== 'lehre' ? 'lieferung' : null)
   }
 
-  const lehrt = Boolean(s && s.szenario === 'lehre' && !einst.einfuehrungFertig && (s.phase === 'spiel' || s.phase === 'platzieren'))
+  const lehrt = Boolean(s && s.szenario === 'lehre' && !einst.einfuehrungFertig && (s.phase === 'spiel' || s.phase === 'platzieren' || s.phase === 'aufbau'))
   const tipp = useMemo(() => (lehrt && s && !film ? naechsterTipp(s, blick?.schmilzt ?? false) : null), [lehrt, s, film, blick])
 
   const { hand, weiter, legZurueck, zurueck, beendeRunde } = spiel
@@ -86,7 +86,7 @@ export function App() {
           onSeed={(seed, szenario) => beginne(szenario, s?.players.map((p) => p.name) ?? einst.namen, seed)}
         />
       )}
-      {offen && typeof offen === 'object' && zeige && <InfoBlatt s={zeige} ziel={offen.info} onZu={zu} />}
+      {offen && typeof offen === 'object' && zeige && <InfoBlatt s={zeige} ziel={offen.info} onZu={zu} konto={typeof offen.info === 'number' ? blick?.konten[offen.info] : undefined} />}
       {offen === 'menue' && (
         <Blatt titel="Menü" onZu={zu}>
           <div className="menue">

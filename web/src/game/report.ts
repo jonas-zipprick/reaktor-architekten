@@ -1,6 +1,5 @@
 import { neuePartie, type Szenario } from './partie.ts'
 import { botZug, type BotArt } from './bots.ts'
-import { NATUR_GRENZE } from './runde.ts'
 import type { Balance, GameState, TeilLage } from './types.ts'
 
 export interface PartieErgebnis {
@@ -29,7 +28,7 @@ export function spielePartie(opt: { seed: string; szenario: Szenario; arten: Bot
     const runde = s.runde
     s = botZug(s, opt.arten[s.aktiv])
     if (s.log.length > 30) s.log = s.log.slice(-30)
-    if ((s.runde !== runde || s.ende?.art === 'verseucht') && s.fluss.gruen > NATUR_GRENZE) naturWuerfe++
+    if ((s.runde !== runde || s.ende?.art === 'verseucht') && s.fluss.gruen > s.balance.umweltGrenze) naturWuerfe++
     flussMax = Math.max(flussMax, s.fluss.gruen)
   }
   return {

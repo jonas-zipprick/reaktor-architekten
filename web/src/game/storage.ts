@@ -80,7 +80,8 @@ export function alsPartie(x: unknown): GameState | null {
   if (!s.kiste || typeof s.kiste.uran !== 'number' || typeof s.kiste.stab !== 'number') return null
   if (!s.stats || !Array.isArray(s.stats.schichtBuch) || typeof s.schaden !== 'number' || !Array.isArray(s.offen)) return null
   if (!s.fluss || typeof s.fluss.schwarz !== 'number') return null
-  if (!s.vorrat || typeof s.vorrat.netz !== 'number' || typeof s.vorrat.werk !== 'number' || typeof s.vorrat.verbraucher !== 'number') return null
+  if (!s.vorrat || typeof s.vorrat.netz !== 'number' || typeof s.vorrat.verbraucher !== 'number') return null
+  if (!s.lager || !Array.isArray(s.lager.frequenz) || !Array.isArray(s.lager.verbraucher) || typeof s.brennstoffRest !== 'number') return null
   if (s.phase === 'platzieren' && s.offen.length === 0) return null
   if (s.phase === 'ende' && !s.ende) return null
   return {

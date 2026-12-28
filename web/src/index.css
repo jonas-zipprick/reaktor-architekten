@@ -433,6 +433,16 @@ p {
   stroke-dasharray: 0.14 0.1;
 }
 
+.delta {
+  font: 700 0.32px var(--titel);
+  paint-order: stroke;
+  stroke: #f7f1e4;
+  stroke-width: 0.05;
+}
+
+.delta.rauf { fill: #2f6d12; }
+.delta.runter { fill: #a32616; }
+
 .platz.quelle .flaeche {
   stroke: #d4622e;
   stroke-width: 0.14;

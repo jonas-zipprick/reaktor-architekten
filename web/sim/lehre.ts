@@ -1,5 +1,5 @@
 // Folgt nur Wassilis Hinweisen und prüft, ob die Einführung ans Netz, durch einen Uranpuls und zur ersten Übergabe bringt.
-import { neuePartie, platziere, rundeBeenden, uebergeben } from '../src/game/partie.ts'
+import { aufbauFertig, neuePartie, platziere, rundeBeenden, uebergeben } from '../src/game/partie.ts'
 import { ziehe } from '../src/game/zuege.ts'
 import { istEingefuehrt, tipp } from '../src/ui/einfuehrung.ts'
 import { vorschau } from '../src/ui/useSpiel.ts'
@@ -25,6 +25,22 @@ for (let i = 0; i < partien; i++) {
       gemeldet = true
       fertig++
       fertigRunden.push(s.runde)
+    }
+    if (s.phase === 'aufbau') {
+      const t = tipp(s)
+      if (t?.von !== undefined && t.nach !== undefined) {
+        const r = ziehe(s, { von: t.von, nach: t.nach, wert: t.wert })
+        if (r.ok) s = r.state
+        else {
+          haengt++
+          console.log(`lehre-${i} Aufbau: „${t.text}“ geht nicht: ${r.grund}`)
+        }
+        continue
+      }
+      const r = aufbauFertig(s)
+      if (r.ok) s = r.state
+      else haengt++
+      continue
     }
     if (s.phase === 'platzieren') {
       const r = platziere(s, t?.nach as number, true)

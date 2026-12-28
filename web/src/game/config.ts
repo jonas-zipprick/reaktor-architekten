@@ -7,13 +7,25 @@ export const DEFAULT_BALANCE: Balance = {
   mindestRunden: 1,
   uran: 3,
   staebe: 3,
-  frequenzNetz: 2,
-  frequenzVorrat: 1,
+  frequenzNetz: 1,
+  frequenzVorrat: 3,
   verbraucherStart: 4,
   verbraucherVorrat: 4,
   startVerbraucher: 3,
-  brennstoff: 12,
-  absturzAb: 2,
+  brennstoff: 10,
+  minWert: 1,
+  maxWert: 6,
+  angleichSchwelle: 2,
+  angleichMenge: 1,
+  uranSchub: 1,
+  uranKuehlung: 1,
+  brennstoffTeiler: 4,
+  turbinenLeistung: 1,
+  verbraucherKosten: 1,
+  zerstoerungUnten: 1,
+  zerstoerungOben: 6,
+  umweltGrenze: 4,
+  maxVerbraucher: 8,
   schadenGrenze: 5,
   flussStart: 2,
   startkapital: 10,
@@ -29,7 +41,7 @@ export const LEHR_BALANCE: Partial<Balance> = {
 
 /** Was die Zweite Anlage anders hat als der Fünfjahresplan. */
 export const ZWEITE_BALANCE: Partial<Balance> = {
-  brennstoff: 10,
+  brennstoff: 8,
 }
 
 export function mergeBalance(patch: unknown, basis: Balance = DEFAULT_BALANCE): Balance {
