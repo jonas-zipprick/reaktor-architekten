@@ -28,8 +28,8 @@ export const LEHR = {
   /** Frequenz an der Turbine, noch nicht bei den Verbrauchern. */
   elektrizitaet: 16,
   frequenzNetz: [16],
-  /** Verbraucher auf dem Netzteil, noch ohne Frequenz daneben. */
-  verbraucher: [3, 4, 5, 11],
+  /** Verbraucher im Endlager, mindestens zwei freie Plätze von der Turbine entfernt. */
+  verbraucher: [0, 1, 2, 6],
   uran: [20, 18],
   luecke: 19,
 }
@@ -55,7 +55,7 @@ export function balanceFuer(szenario: Szenario, patch?: Partial<Balance>): Balan
 const freq = (wert: number): Stueck => ({ teil: 'elektrizitaet', wert, verseucht: false })
 const verbraucher = (wert: number): Stueck => ({ teil: 'netz', wert, verseucht: false })
 
-/** Verbraucher auf dem Netzteil, eine Frequenz an einer Turbine, noch nicht miteinander verbunden. */
+/** Verbraucher und eine Frequenz an einer Turbine, noch nicht miteinander verbunden. */
 function legeStartnetz(
   plaetze: (Stueck | null)[],
   brett: GameState['brett'],

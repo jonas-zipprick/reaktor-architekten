@@ -412,6 +412,20 @@ describe('Partie', () => {
     expect(s.stats.zerstoert).toBe(0)
     expect(s.kiste.uran).toBe(2)
     expect(s.phase).toBe('aufbau')
+    const turbine = new Set(s.brett.turbinen.flat())
+    const dist = Array(s.plaetze.length).fill(99)
+    const q = [...turbine]
+    for (const p of turbine) dist[p] = 0
+    while (q.length) {
+      const p = q.shift()!
+      for (const n of offeneNachbarn(s.brett, p)) if (dist[n] > dist[p] + 1) {
+        dist[n] = dist[p] + 1
+        q.push(n)
+      }
+    }
+    for (const p of LEHR.verbraucher) expect(dist[p]).toBeGreaterThanOrEqual(3)
+    const bruecke = s.plaetze.some((_, p) => s.plaetze[p] === null && offeneNachbarn(s.brett, p).some((q) => turbine.has(q)) && offeneNachbarn(s.brett, p).some((q) => LEHR.verbraucher.includes(q)))
+    expect(bruecke).toBe(false)
   })
 
   it('Verbraucher dürfen ohne Frequenz gelegt werden und werden beim Zug nicht zerstört', () => {

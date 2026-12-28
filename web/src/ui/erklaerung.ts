@@ -97,4 +97,4 @@ export function ortInfo(s: GameState, o: Ort): Info {
 }
 
 export const NETZ_TEXT =
-  'Das Netzteil hat keine Wand. Zu Beginn liegen Verbraucher auf dem Netzteil und ein Frequenzwürfel an einer Turbine. Sie sind noch nicht verbunden. Ein Verbraucher ohne Frequenz daneben würfelt nicht und zahlt nichts. Wer angeschlossen ist, würfelt, zieht einen Frequenzpunkt und zahlt nur, wenn er Leistung bekommt. Danach zerstört eine Frequenz von 1 oder 6 jeden Verbraucher, der sie berührt. Sind alle zerstört, endet die Partie und wird normal abgerechnet.'
+  'Das Netzteil hat keine Wand. Zu Beginn liegt ein Frequenzwürfel an einer Turbine, getrennt von den Verbrauchern. Auf der Lehranlage liegen die Verbraucher im Endlager, sonst auf dem Netzteil. Ein Verbraucher ohne Frequenz daneben würfelt nicht und zahlt nichts. Wer angeschlossen ist, würfelt, zieht einen Frequenzpunkt und zahlt nur, wenn er Leistung bekommt. Danach zerstört eine Frequenz von 1 oder 6 jeden Verbraucher, der sie berührt. Sind alle zerstört, endet die Partie und wird normal abgerechnet.'
