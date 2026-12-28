@@ -139,13 +139,52 @@ describe('Simulation', () => {
     expect(s.plaetze.every((z) => !z || (z.wert >= 1 && z.wert <= 6))).toBe(true)
   })
 
-  it('Frequenzangleichung erhält die Summe, 6-3-1 wird 5-3-2', () => {
+  it('ohne Verbraucheränderung bleiben Frequenzwürfel stehen', () => {
     const s = leer()
     s.plaetze[0] = st('elektrizitaet', 6)
     s.plaetze[1] = st('elektrizitaet', 3)
     s.plaetze[2] = st('elektrizitaet', 1)
-    angleiche(s, 'elektrizitaet')
-    expect([s.plaetze[0]!.wert, s.plaetze[1]!.wert, s.plaetze[2]!.wert]).toEqual([5, 3, 2])
+    const n = takt(s)
+    expect([n.plaetze[0]!.wert, n.plaetze[1]!.wert, n.plaetze[2]!.wert]).toEqual([6, 3, 1])
+  })
+
+  it('ein Verbraucher zieht die Frequenz um 1 auf seine Augenzahl zu, nach oben und nach unten', () => {
+    const hoch = leer()
+    hoch.plaetze[7] = st('netz', 6)
+    hoch.plaetze[8] = st('elektrizitaet', 3)
+    expect(takt(hoch).plaetze[8]!.wert).toBe(4)
+    const runter = leer()
+    runter.plaetze[7] = st('netz', 2)
+    runter.plaetze[8] = st('elektrizitaet', 5)
+    expect(takt(runter).plaetze[8]!.wert).toBe(4)
+    const gleich = leer()
+    gleich.plaetze[7] = st('netz', 3)
+    gleich.plaetze[8] = st('elektrizitaet', 3)
+    expect(takt(gleich).plaetze[8]!.wert).toBe(3)
+  })
+
+  it('die Frequenzwelle zieht unveränderte Nachbarn um 1, wenn der Unterschied mindestens 2 ist', () => {
+    const s = leer()
+    s.plaetze[7] = st('netz', 1)
+    s.plaetze[8] = st('elektrizitaet', 4)
+    s.plaetze[9] = st('elektrizitaet', 1)
+    s.plaetze[3] = st('elektrizitaet', 3)
+    const n = takt(s)
+    expect(n.plaetze[8]!.wert).toBe(3)
+    expect(n.plaetze[9]!.wert).toBe(2)
+    expect(n.plaetze[3]!.wert).toBe(3)
+  })
+
+  it('ein Frequenzwürfel ändert sich in der Welle höchstens einmal', () => {
+    const s = leer()
+    s.plaetze[7] = st('netz', 5)
+    s.plaetze[8] = st('elektrizitaet', 6)
+    s.plaetze[9] = st('elektrizitaet', 3)
+    s.plaetze[10] = st('elektrizitaet', 1)
+    const n = takt(s)
+    expect(n.plaetze[8]!.wert).toBe(5)
+    expect(n.plaetze[9]!.wert).toBe(4)
+    expect(n.plaetze[10]!.wert).toBe(2)
   })
 
   it('1-6-1 wird 2-4-2', () => {
@@ -176,13 +215,12 @@ describe('Simulation', () => {
     expect(quelleGrund(s, 9)).toBeNull()
   })
 
-  it('Verbraucher erzeugen keine Frequenz', () => {
+  it('ein Verbraucher kann die Frequenz zu seinem Wurf hin anheben', () => {
     const s = leer()
     s.plaetze[7] = st('netz', 6)
     s.plaetze[8] = st('elektrizitaet', 3)
-    const n = takt(s, true)
-    expect(n.plaetze[8]!.wert).toBe(2)
-    expect(wertSumme(n, 'elektrizitaet')).toBe(2)
+    const n = takt(s)
+    expect(n.plaetze[8]!.wert).toBe(4)
   })
 
   it('Verseuchung geht je Takt nur eine Kante', () => {
@@ -237,18 +275,15 @@ describe('Simulation', () => {
     expect(wertSumme(n, 'elektrizitaet')).toBe(5)
   })
 
-  it('zwei Verbraucher an einer Frequenz mit einem Punkt: der kleinere Platz wird versorgt', () => {
+  it('zwei Verbraucher an einem Frequenzwürfel: der kleinere Platz zieht zuerst, der Würfel nur einmal', () => {
     const s = leer()
     s.plaetze[8] = st('elektrizitaet', 2)
     s.plaetze[7] = st('netz', 4)
     s.plaetze[9] = st('netz', 5)
-    s.rng = 1
-    const n = takt(s, true)
-    expect(n.plaetze[8]!.wert).toBe(1)
-    expect(n.schichtkasse).toBeGreaterThan(0)
-    // Danach steht die Frequenz auf 1, beide Verbraucher sind zerstört.
-    expect(n.plaetze[7]).toBeNull()
-    expect(n.plaetze[9]).toBeNull()
+    const n = takt(s)
+    expect(n.plaetze[8]!.wert).toBe(3)
+    expect(n.plaetze[7]?.teil).toBe('netz')
+    expect(n.plaetze[9]?.teil).toBe('netz')
   })
 
   it('Vorschau und Takt rechnen gleich, ohne unbekannte Würfe', () => {
@@ -380,13 +415,18 @@ describe('Konstruktionen', () => {
     expect(lauf.state.plaetze[1]!.wert).toBe(2)
   })
 
-  it('8 ein Netz ohne Kraftwerk zahlt nichts und verliert Frequenz nur durch Verbraucher', () => {
+  it('8 ein Netz ohne Kraftwerk zahlt nur, wenn der Verbraucher die Frequenz verschiebt', () => {
     const s = leer()
-    s.plaetze[7] = st('netz', 3)
+    s.plaetze[7] = st('netz', 5)
     s.plaetze[8] = st('elektrizitaet', 3)
-    const n = takt(s, true)
-    expect(n.schichtkasse).toBeGreaterThan(0)
-    expect(n.plaetze[8]!.wert).toBe(2)
+    const n = takt(s)
+    expect(n.plaetze[8]!.wert).toBe(4)
+    const gleich = leer()
+    gleich.plaetze[7] = st('netz', 3)
+    gleich.plaetze[8] = st('elektrizitaet', 3)
+    const g = takt(gleich)
+    expect(g.schichtkasse).toBe(0)
+    expect(g.plaetze[8]!.wert).toBe(3)
     const ohne = leer()
     ohne.plaetze[7] = st('netz', 3)
     const m = takt(ohne, true)
@@ -404,14 +444,13 @@ describe('Konstruktionen', () => {
     expect(n.plaetze[8]!.wert).toBeGreaterThanOrEqual(3)
   })
 
-  it('10 Unterproduktion senkt die Frequenz und kann Verbraucher zerstören', () => {
+  it('10 ein Verbraucher mit 1 zieht die Frequenz auf 1 und wird zerstört', () => {
     const s = leer()
     s.plaetze[8] = st('elektrizitaet', 2)
-    s.plaetze[7] = st('netz', 3)
-    s.plaetze[9] = st('netz', 3)
-    const n = takt(s, true)
+    s.plaetze[7] = st('netz', 1)
+    const n = takt(s)
     expect(n.plaetze[8]!.wert).toBe(1)
-    expect([n.plaetze[7], n.plaetze[9]].filter(Boolean).length).toBeLessThan(2)
+    expect(n.plaetze[7]).toBeNull()
   })
 
   it('11 ein Wärmetauscher gibt Wärme weiter und hält Verseuchung auf', () => {

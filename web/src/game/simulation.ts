@@ -317,42 +317,36 @@ function phaseTurbine(s: GameState, buch: Laufbuch): void {
   buch.schritt('Turbinen', n ? [{ text: `${n} Dampf ${n === 1 ? 'gibt' : 'geben'} Wärme an die Frequenz ab.`, ton: 'gut' }] : [], orte, [], wirk)
 }
 
-function phaseFrequenz(s: GameState, buch: Laufbuch): void {
-  const wirk = angleiche(s, 'elektrizitaet', buch)
-  buch.schritt('Frequenz untereinander', wirk.length ? [{ text: 'Frequenzwürfel gleichen sich an, wenn der Unterschied groß genug ist.', ton: 'info' }] : [], wirk.flatMap((w) => [w.von, w.nach]), [], wirk)
-}
-
-function phaseVersorgung(s: GameState, buch: Laufbuch, wurf: boolean): void {
+/** Verbraucher ziehen berührte Frequenz um 1 auf ihren Wurf zu. Ein Würfel ändert sich dabei höchstens einmal. */
+function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaendert: Set<number>): void {
   const b = s.balance
-  const freqVor = s.plaetze.map((z) => (istFreq(z) ? z.wert : null))
-  const raum = new Map<number, number>()
-  freqVor.forEach((w, p) => {
-    if (w !== null) raum.set(p, w - b.minWert)
-  })
   const kunden = verbraucherOrte(s)
     .filter((p) => offeneNachbarn(s.brett, p).some((q) => istFreq(s.plaetze[q])))
     .sort((a, c) => a - c)
-  const zuteilung: { kunde: number; freq: number }[] = []
-  for (const p of kunden) {
-    const quellen = offeneNachbarn(s.brett, p)
-      .filter((q) => freqVor[q] !== null && (raum.get(q) ?? 0) >= b.verbraucherKosten)
-      .sort((a, c) => freqVor[c]! - freqVor[a]! || a - c)
-    const q = quellen[0]
-    if (q === undefined) continue
-    raum.set(q, (raum.get(q) ?? 0) - b.verbraucherKosten)
-    zuteilung.push({ kunde: p, freq: q })
-  }
   const wirk: Wirkung[] = []
   const orte: number[] = []
   let summe = 0
   let versorgt = 0
-  for (const z of zuteilung) {
-    s.plaetze[z.freq]!.wert -= b.verbraucherKosten
-    buch.aendere(z.freq, `−${b.verbraucherKosten} an Verbraucher`, -b.verbraucherKosten)
-    wirk.push({ von: z.freq, nach: z.kunde, art: 'verbrauch' })
-    orte.push(z.kunde, z.freq)
+  for (const kunde of kunden) {
+    const ziel = s.plaetze[kunde]!.wert
+    let gezogen = false
+    for (const q of offeneNachbarn(s.brett, kunde).filter((p) => istFreq(s.plaetze[p])).sort((a, c) => a - c)) {
+      if (geaendert.has(q)) continue
+      const wert = s.plaetze[q]!.wert
+      const d = wert < ziel ? 1 : wert > ziel ? -1 : 0
+      if (!d) continue
+      const neu = wert + d
+      if (neu < b.minWert || neu > b.maxWert) continue
+      s.plaetze[q]!.wert = neu
+      geaendert.add(q)
+      buch.aendere(q, d > 0 ? `+1 zum Verbraucher ${ziel}` : `−1 zum Verbraucher ${ziel}`, d)
+      wirk.push({ von: kunde, nach: q, art: 'verbrauch' })
+      orte.push(kunde, q)
+      gezogen = true
+    }
+    if (!gezogen) continue
     versorgt++
-    if (wurf) summe += s.plaetze[z.kunde]!.wert
+    if (wurf) summe += ziel
   }
   if (wurf && summe) {
     s.schichtkasse += summe
@@ -364,10 +358,49 @@ function phaseVersorgung(s: GameState, buch: Laufbuch, wurf: boolean): void {
     s.stats.anfahrRunde = s.runde
   }
   const zeilen: Zeile[] = []
-  if (versorgt && wurf) zeilen.push({ text: `${versorgt} Verbraucher ${versorgt === 1 ? 'ist' : 'sind'} versorgt: +${summe} Rubel.`, ton: 'gut' })
-  else if (versorgt) zeilen.push({ text: `${versorgt} Verbraucher ${versorgt === 1 ? 'kann' : 'können'} versorgt werden. Die Rubel hängen vom Wurf ab.`, ton: 'info' })
-  else if (kunden.length) zeilen.push({ text: 'Kein Verbraucher bekommt Leistung.', ton: 'warn' })
-  buch.schritt('Versorgung', zeilen, orte, [], wirk)
+  if (versorgt && wurf) zeilen.push({ text: `${versorgt} Verbraucher ${versorgt === 1 ? 'zieht' : 'ziehen'} die Frequenz um 1 auf den eigenen Wurf zu: +${summe} Rubel.`, ton: 'gut' })
+  else if (versorgt) zeilen.push({ text: `${versorgt} Verbraucher ${versorgt === 1 ? 'zieht' : 'ziehen'} die Frequenz um 1 auf die sichtbare Augenzahl zu. Der neue Wurf ist noch unbekannt.`, ton: 'info' })
+  else if (kunden.length) zeilen.push({ text: 'Kein Verbraucher verschiebt die Frequenz.', ton: 'warn' })
+  buch.schritt('Verbraucher an der Frequenz', zeilen, orte, [], wirk)
+}
+
+/** Geänderte Frequenzwürfel ziehen unveränderte Nachbarn um 1, wenn der Unterschied mindestens die Schwelle hat. */
+function phaseFrequenzWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
+  const b = s.balance
+  const wirk: Wirkung[] = []
+  const orte: number[] = []
+  let rand = [...geaendert].sort((a, c) => a - c)
+  while (rand.length) {
+    const kandidaten = new Map<number, { von: number; diff: number }>()
+    for (const von of rand) {
+      const quelle = s.plaetze[von]
+      if (!istFreq(quelle)) continue
+      for (const nach of offeneNachbarn(s.brett, von)) {
+        if (!istFreq(s.plaetze[nach]) || geaendert.has(nach)) continue
+        const diff = Math.abs(quelle.wert - s.plaetze[nach]!.wert)
+        if (diff < b.angleichSchwelle) continue
+        const alt = kandidaten.get(nach)
+        if (!alt || diff > alt.diff || (diff === alt.diff && von < alt.von)) kandidaten.set(nach, { von, diff })
+      }
+    }
+    const naechste: number[] = []
+    for (const nach of [...kandidaten.keys()].sort((a, c) => a - c)) {
+      const zug = kandidaten.get(nach)!
+      const quelle = s.plaetze[zug.von]!.wert
+      const wert = s.plaetze[nach]!.wert
+      const d = wert < quelle ? 1 : -1
+      const neu = wert + d
+      if (neu < b.minWert || neu > b.maxWert) continue
+      s.plaetze[nach]!.wert = neu
+      geaendert.add(nach)
+      buch.aendere(nach, d > 0 ? `+1 von Frequenz ${zug.von}` : `−1 zu Frequenz ${zug.von}`, d)
+      wirk.push({ von: zug.von, nach, art: 'frequenz' })
+      orte.push(zug.von, nach)
+      naechste.push(nach)
+    }
+    rand = naechste
+  }
+  buch.schritt('Frequenzwelle', wirk.length ? [{ text: 'Die Änderung läuft weiter, solange ein unveränderter Nachbar um mindestens 2 abweicht.', ton: 'info' }] : [], orte, [], wirk)
 }
 
 function phaseZerstoerung(s: GameState, buch: Laufbuch): void {
@@ -501,8 +534,9 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
     phaseWasserUran(s, buch)
     phaseWasser(s, buch)
     phaseTurbine(s, buch)
-    phaseFrequenz(s, buch)
-    phaseVersorgung(s, buch, wurf)
+    const geaendert = new Set<number>()
+    phaseVerbraucherZug(s, buch, wurf, geaendert)
+    phaseFrequenzWelle(s, buch, geaendert)
     phaseZerstoerung(s, buch)
     phaseUfer(s, buch)
     phaseKesselstein(s, buch)

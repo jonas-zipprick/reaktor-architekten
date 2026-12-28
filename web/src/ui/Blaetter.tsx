@@ -78,8 +78,8 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
         <li><b>Wasser am Uran.</b> Wasser geht um 1 auf das höchste Uran daneben zu. Uran verliert dabei nichts.</li>
         <li><b>Wasser untereinander.</b> Wasser gleicht sich um {b.angleichMenge} an, wenn der Unterschied mindestens {b.angleichSchwelle} beträgt, auch durch einen Wärmetauscher.</li>
         <li><b>Turbinen.</b> Dampf ab 2 gibt {b.turbinenLeistung} ab und hebt den niedrigsten Frequenzwürfel auf einem der drei Plätze dieser Turbine. Ein Würfel daneben steigt dadurch nicht. Ohne Platz an der Frequenz wird kein Dampf verbraucht. Verseuchter Dampf verseucht den Würfel, den er hebt.</li>
-        <li><b>Frequenz untereinander.</b> Frequenzwürfel gleichen sich nach derselben Regel an, nur über offene Kanten.</li>
-        <li><b>Versorgung.</b> Jeder angeschlossene Verbraucher zieht {b.verbraucherKosten} vom höchsten Frequenzwürfel daneben, der danach noch mindestens {b.minWert} zeigt. Nur dann zahlt er seinen Wurf.</li>
+        <li><b>Verbraucher an der Frequenz.</b> Jeder angeschlossene Verbraucher zieht jeden Frequenzwürfel, den er berührt, um 1 auf seinen Wurf zu. Wer mindestens einen Würfel verschiebt, zahlt seinen Wurf. Ein Würfel ändert sich dabei höchstens einmal.</li>
+        <li><b>Frequenzwelle.</b> Ein geänderter Frequenzwürfel zieht jeden noch unveränderten Nachbarn um 1 zu sich, wenn der Unterschied mindestens {b.angleichSchwelle} beträgt. Das läuft weiter, bis nichts mehr weitergeht. Ein Würfel ändert sich dabei höchstens einmal.</li>
         <li><b>Verbraucherschäden.</b> Wer danach eine Frequenz von {b.zerstoerungUnten} oder {b.zerstoerungOben} berührt, ist zerstört. Zwischenwerte während der Runde zerstören nicht.</li>
         <li><b>Ufer.</b> Wasser in der untersten Reihe kühlt um 1. Verseuchtes Wasser bringt eine grüne Scheibe in den Fluss.</li>
         <li><b>Kesselstein.</b> Schmutziges Wasser, das kocht, lässt seinen Chip daneben fallen.</li>
