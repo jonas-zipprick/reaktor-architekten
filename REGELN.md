@@ -8,8 +8,8 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel in die Schicht
 
 ## Drei Grundsätze
 
-1. **Was neben was liegt, entscheidet alles.** Das ganze Kraftwerk ist ein Sechseckgitter. Auf jedem Platz liegt höchstens ein Teil. Uran heizt das Wasser daneben, Dampf an einer Turbine hebt Elektrizität, ein Trafo nimmt Strom vom Würfel daneben.
-2. **Ein Handgriff trägt ein Teil:** erst antippen, dann den Zielort antippen. Auf dem Brett bleibt es in seiner Zone, beliebig weit. In eine andere Zone kommt es nur über eine Ablage.
+1. **Was neben was liegt, entscheidet alles.** Das ganze Kraftwerk ist ein Sechseckgitter, auch das Lager, das Endlager und das Netz. Auf jedem Platz liegt höchstens ein Teil. Uran heizt das Wasser daneben, Dampf an einer Turbine hebt Elektrizität, ein Trafo nimmt Strom vom Würfel daneben. Sicher liegt etwas nur, weil Wände und Stäbe es abschirmen.
+2. **Ein Handgriff trägt ein Teil:** erst antippen, dann den Zielort antippen. Es bleibt in seiner Zone, beliebig weit. Nur der Fluss am Ufer und der Strom am Trafo kommen von außen.
 3. **Der Kern schmilzt,** wenn etwas, das neben Uran herabfällt, keinen freien Platz findet. **Die Natur gibt auf,** wenn zu viele grüne Scheiben im Fluss liegen und der Wurf schlecht ausgeht.
 
 ## Material
@@ -17,88 +17,102 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel in die Schicht
 | Teil | Bedeutung |
 |---|---|
 | Blauer Würfel | Wasser. Es kommt mit 1 aus dem Fluss. Ab 2 ist es Dampf, der Würfel bleibt liegen. |
-| Grüner Würfel | Uran. Es kommt immer mit 1 aus dem Zwischenlager. Bewegen darf man es nur, solange es 1 zeigt. |
-| Gelber Würfel | Elektrizität. Seine Zahl ist seine Spannung. Aus dem Vorrat kommt er mit 1. |
-| Grauer Chip | Absorption. Sie liegt auf dem Kontrollstab, bis man sie neben Uran legt. |
+| Grüner Würfel | Uran. Es liegt ab dem Aufbau auf dem Brett. Bewegen darf man es nur, solange es 1 zeigt. |
+| Grauer Würfel | Kontrollstab. Seine Zahl ist seine Schwelle. Er heizt nichts und wird nie verseucht. |
+| Gelber Würfel | Elektrizität. Seine Zahl ist seine Spannung. Neu kommt er mit 1 neben einen Trafo. |
 | Roter Chip | Wärme. Sie fällt, wenn Uran über 6 steigen müsste. |
-| Schwarzer Chip | Kesselstein, Kabelbrand oder Netzfehler. Er belegt einen Platz, bis man ihn in den Fluss oder ins Endlager trägt. |
-| Schwarzer Chip auf grüner Scheibe | Spaltprodukt. Es darf nur ins Endlager und nicht, solange Uran daneben mehr als 1 zeigt. |
+| Schwarzer Chip | Kesselstein, Kabelbrand oder Netzfehler. Er belegt einen Platz, bis man ihn wegträgt. |
+| Schwarzer Chip auf grüner Scheibe | Spaltprodukt. Es darf nicht in den Fluss und nicht weg, solange Uran daneben mehr als 1 zeigt. |
 | Grüne Scheibe unter einem Teil | Verseucht. Wer sie hat, behält sie. Es gibt nur sauber oder verseucht. |
 | Schwarzer Chip unter blauem Würfel | Schmutziges Wasser aus dem Fluss. |
-| Fünf weiße Würfel | Die Verbraucher. |
-| Roter Würfel | Die Netzlast. |
+| Fünf weiße Würfel | Die Verbraucher, auf dem Netzteil. |
+| Roter Würfel | Die Netzlast, auf dem Netzteil. |
 
 ## Das Brett
 
-Das Brett besteht aus **Brettteilen** mit je 6 Plätzen in 2 Reihen zu 3, jede zweite Reihe um einen halben Platz versetzt. Auf den Teilen sind gedruckt:
+Das Brett besteht aus **Brettteilen** mit je 6 Plätzen in 2 Reihen zu 3, jede zweite Reihe um einen halben Platz versetzt. Teile werden nie gedreht, nur umgedreht. Auf den Teilen sind gedruckt:
 
 - **Reaktorkern** (gelb). Im Kern wirkt Uran entlang der sechs Linien über leere Plätze hinweg, und sein Rand lässt Verseuchung nicht nach außen.
-- **Dichte Balken** (braun) auf Kanten. Durch sie wirkt nichts, und sie trennen Zonen.
-- **Wärmebalken** (orange gestrichelt) auf Kanten. Sie lassen nur Wärme durch: Uran heizt Wasser hindurch, Wasser gleicht sich hindurch an. Für alles andere, auch für Handgriffe, sind sie wie ein dichter Balken.
+- **Dichte Wand** (braun) auf Kanten. Durch sie wirkt nichts, und Handgriffe gehen nicht hindurch.
+- **Loch** (eine Lücke in einer Wand, mit Pfeil gedruckt). Die Kante ist offen: Handgriffe tragen hindurch, Uran wirkt hindurch, und auch die Verseuchung geht hindurch.
+- **Wärmetauscher** (orange gestrichelt) auf Kanten. Nur Wasser heizt Wasser hindurch, ohne es zu verseuchen. Uran heizt nicht hindurch. Für alles andere, auch für Handgriffe, ist er dicht.
 - **Turbinen** auf Ecken zwischen drei Plätzen.
 - **Trafos** auf Plätzen. Sie sind fest.
 
 Die unterste Reihe ist das **Ufer**, darunter fließt der **Fluss**.
 
-Eine **Zone** sind alle Plätze, die man über Kanten ohne Balken erreicht. Eine Balkenreihe mit Lücke trennt keine Zonen, sie schirmt nur ab.
+Eine **Zone** sind alle Plätze, die man über offene Kanten erreicht. Jedes normale Brettteil hat am Rand vier **Durchgänge**, die nie eine Wand haben: oben rechts nach oben, oben rechts nach rechts, oben links nach links und unten rechts nach unten. Deshalb hängt jedes Brett zusammen. Wände schirmen ab, aber sie sperren nichts ein.
 
-**Ablagen** neben dem Brett erreichen jede Zone:
-
-| Ablage | Gibt | Nimmt |
-|---|---|---|
-| Fluss (die Natur) | Wasser mit 1. Liegen dort schwarze Chips, bringt es erst einen davon als schmutziges Wasser mit, sonst eine grüne Scheibe, falls dort eine liegt. Mehr als 4 grüne Scheiben werden am Rundenende geworfen. | Wasser und Dampf (mit ihren Scheiben und Chips), Wärme, saubere schwarze Chips |
-| Zwischenlager | Uran mit 1 | Uran mit 1 |
-| Kontrollstab | Absorption | Absorption |
-| Vorrat | Elektrizität mit 1 | saubere Elektrizität |
-| Endlager | nichts | schwarze Chips und Spaltprodukte, bis es voll ist |
-
-## Aufbau
-
-**Fünfjahresplan:** Die 9 Brettteile werden verdeckt gemischt und in 3 mal 3 Feldern ausgelegt, jedes mit einer zufälligen Seite nach oben. Die vier Teile mit Lehrseite liegen mit der anderen Seite oben. Das sind 54 Plätze in 6 Reihen zu 9. Dann legt man die Trafos auf ihre Plätze. Zwischenlager 4 Uran, Kontrollstab 3 Absorber, Vorrat 4 Elektrizitätswürfel, Endlager mit 8 Plätzen leer, Fluss 2 schwarze Chips. Netzlast 3, die Verbraucher werfen einmal. Jeder bekommt 10 Rubel. Der Brennstoff reicht für 12 Spaltprodukte.
-
-**Lehranlage:** 4 Brettteile mit ihrer Lehrseite in 2 mal 2 Feldern, 24 Plätze: oben links Reaktorkern ohne Balken, oben rechts Trafo mit Turbine, unten links eine halbe Wand mit Lücke, unten rechts offen. Drei Wasser liegen am Kern und an der Turbine, ein viertes unter der Turbine, ein Elektrizitätswürfel mit 1 zwischen Turbine und Trafo. Zwischenlager 3 Uran, Kontrollstab 2 Absorber, Vorrat 1 Würfel, Endlager mit 4 Plätzen, Brennstoff für 8 Spaltprodukte. Genosse Wassili erklärt die ersten Runden.
-
-## Die neun Brettteile
+### Die zwölf Brettteile
 
 | Teil | Seite A | Seite B oder Lehrseite |
 |---|---|---|
-| Kernteil 1 | Kern, Wärmebalken nach rechts, dichte Wand unten links | Lehrseite: Kern ohne Balken |
-| Kernteil 2 | Kern, dichter Balken in der Mitte, Wärmebalken links | Kern, dichte Wand nach unten |
+| Kernteil 1 | Kern, dichte Wand unten links, Wärmetauscher rechts | Lehrseite: Kern ohne Wand |
+| Kernteil 2 | Kern, Wand mit Loch in der Mitte, Wärmetauscher links | Kern, dichte Wand nach unten mit Loch |
 | Trafoteil 1 | Trafo mit Turbine, dichte Wand unten links | Lehrseite: Trafo mit Turbine |
-| Trafoteil 2 | Trafo unten links, Turbine rechts, dichte Wand oben, Wärmebalken rechts | Trafo oben links, Turbine daneben, dichte Wand rechts |
-| Turbinenteil | Turbine unten, dichte Wand links | Turbine rechts, Wärmebalken links |
-| Rohrteil 1 | Dichte Wand oben, Wärmebalken innen | Lehrseite: halbe Wand nach rechts |
-| Rohrteil 2 | Dichte Wand rechts | Lehrseite: offen |
-| Rohrteil 3 | Schräge dichte Wand innen, Wärmebalken rechts | Dichte Wand unten |
-| Rohrteil 4 | Dichte Wand links, Wärmebalken unten | Dichter Winkel innen, Wärmebalken oben |
+| Trafoteil 2 | Trafo unten links, Turbine rechts, dichte Wand oben, Wärmetauscher rechts | Trafo oben links, Turbine daneben, dichte Wand rechts mit Loch |
+| Turbinenteil | Turbine unten, dichte Wand links mit Loch | Turbine rechts, Wärmetauscher links |
+| Rohrteil 1 | Dichte Wand oben mit Loch, Wärmetauscher innen | Lehrseite: halbe Wand rechts mit Loch |
+| Rohrteil 2 | Dichte Wand rechts mit Loch | Lehrseite: offen |
+| Rohrteil 3 | Schräge dichte Wand innen, Wärmetauscher rechts | Dichte Wand unten mit Loch |
+| Rohrteil 4 | Dichte Wand links mit Loch, Wärmetauscher unten | Dichter Winkel innen, Wärmetauscher oben |
+| Netzteil | 5 Verbraucher und die Netzlast, ummauert, Löcher an den vier Durchgängen | gleich |
+| Endlagerteil | 6 leere Plätze, ummauert, ein Loch oben und eins unten | gleich |
+| Lagerhof | 4 Plätze hinter dichter Wand mit einem Loch, davor ein offener Gang | Loch an anderer Stelle |
 
-Jede Anlage hat also 2 Reaktorkerne, 2 Trafos und 3 Turbinen.
+Jede große Anlage hat 2 Reaktorkerne, 2 Trafos und 3 Turbinen. Das Netzteil ist fest belegt, seine Würfel werden nie verseucht und nie bewegt. Für Endlager und Lagerhof gelten die normalen Regeln; sie sind nur gut ummauert.
+
+## Aufbau
+
+Es gibt drei Level.
+
+**Lehranlage:** 6 Teile in 2 mal 3 Feldern, 36 Plätze. Oben das Endlagerteil und das Netzteil, in der Mitte Kernteil 1 und Trafoteil 1, unten Rohrteil 1 und 2, alle mit Lehrseite. Drei Wasser liegen am Kern und an der Turbine, ein viertes unter der Turbine, ein Elektrizitätswürfel mit 1 zwischen Turbine und Trafo. Genosse Wassili hat das Lager im Endlager angelegt: 3 Uran mit 1 und 2 Stäbe auf 1. Höchstens 2 Elektrizitätswürfel, Brennstoff für 8 Spaltprodukte. Wassili erklärt die ersten Runden.
+
+**Zweite Anlage:** 9 Teile in 3 mal 3 Feldern, 54 Plätze, immer gleich ausgelegt. Oben Lagerhof, Netzteil und Endlager, in der Mitte Kernteil 1, Trafoteil 1 und das Turbinenteil, unten Rohrteil 3, 2 und 4. Der Wärmetauscher am Kern bringt die Wärme sauber an die Turbine. 3 Uran, 3 Stäbe, höchstens 3 Elektrizitätswürfel, Brennstoff für 10 Spaltprodukte.
+
+**Fünfjahresplan:** Alle 12 Brettteile werden verdeckt gemischt und in 3 mal 4 Feldern ausgelegt, jedes mit einer zufälligen Seite nach oben. Die vier Teile mit Lehrseite liegen mit der anderen Seite oben. Das sind 72 Plätze in 8 Reihen zu 9. 3 Uran, 3 Stäbe, höchstens 4 Elektrizitätswürfel, Brennstoff für 12 Spaltprodukte.
+
+In jedem Level: Trafos auf ihre Plätze, Fluss 2 schwarze Chips, Netzlast 3, die Verbraucher werfen einmal, jeder bekommt 10 Rubel. In der Zweiten Anlage und im Fünfjahresplan legt der erste Schichtleiter dann **das Lager an**: die 3 Uran mit 1 und die 3 Stäbe mit einem Wert seiner Wahl auf freie Plätze. Das kostet keine Handgriffe. Wo das Lager liegt, ist auch, wo es gebraucht wird.
+
+## Kontrollstäbe
+
+- **Im Kern, entlang der Linie:** Die Linie eines Urans geht an einem Stab vorbei, wenn das Uran weniger zeigt als der Stab. Zeigt es gleich viel oder mehr, endet die Linie am Stab.
+- **Direkt daneben:** Uran, das gleich viel oder mehr zeigt als ein Stab direkt daneben, wird nicht gehoben.
+- **Stab auf 1** hält jedes Uran auf. **Stab auf 4** lässt einen Reaktor bis 4 laufen, dann schaltet er sich ab: Das Uran fällt auf 1, und es fallen Spaltprodukte.
+- **Verstellen:** Den Wert eines liegenden Stabs zu ändern kostet einen Handgriff. Trägt man ihn weg, behält er seinen Wert.
 
 ## Eine Runde
 
 1. **Übergeben oder anfangen.** Nach mindestens einer Runde darfst du übergeben, solange du in dieser Runde noch nichts angefasst hast.
-2. **Handgriffe.** Du hast 6 Handgriffe, ab der vierten Runde deiner Schicht 5. Ein Handgriff trägt ein Teil an einen anderen Ort. Was nicht geht: einen Trafo bewegen, Uran über 1 bewegen, ein Spaltprodukt neben Uran über 1 bewegen, über einen Balken in eine andere Zone tragen.
+2. **Handgriffe.** Du hast 6 Handgriffe, ab der vierten Runde deiner Schicht 5. Ein Handgriff ist:
+   - ein Teil in seiner Zone an einen freien Platz tragen,
+   - Wasser aus dem Fluss auf einen freien Uferplatz holen. Liegen im Fluss schwarze Chips, bringt es erst einen davon als schmutziges Wasser mit, sonst eine grüne Scheibe, falls dort eine liegt,
+   - Wasser, Dampf, Wärme oder einen sauberen schwarzen Chip vom Ufer in den Fluss kippen,
+   - einen neuen Elektrizitätswürfel mit 1 auf einen freien Platz direkt neben einem Trafo legen, solange weniger als die Höchstzahl im Spiel ist,
+   - einen Stab verstellen.
+
+   Was nicht geht: einen Trafo oder das Netz bewegen, Uran über 1 bewegen, ein Spaltprodukt neben Uran über 1 bewegen oder in den Fluss kippen, durch eine Wand tragen.
 3. **Runde beenden.** Das Rundenende läuft in fester Reihenfolge. Jeder Schritt geht vom Stand vor diesem Schritt aus.
 
 ### Das Rundenende
 
 1. **Turbinen.** Liegt an einer Turbine Dampf und Elektrizität, sinkt jeder Dampf um 1, und der niedrigste Elektrizitätswürfel an dieser Turbine steigt um 1 je Dampf. Über 6 fällt für jede Stufe ein schwarzer Chip als Kabelbrand daneben. War ein Dampf verseucht, wird die Elektrizität verseucht.
-2. **Netz.** Jeder Trafo schaut auf die Elektrizität direkt neben sich, ohne Balken dazwischen.
+2. **Netz.** Jeder Trafo schaut auf die Elektrizität direkt neben sich, ohne Wand dazwischen.
    - Zeigt ein Würfel die Netzlast plus 3 oder mehr, ist **Überspannung**: Er fällt auf 1, und ein Netzfehler fällt als schwarzer Chip neben den Trafo.
    - Sonst nimmt der Trafo den höchsten Würfel, der mindestens 4 und mindestens die Netzlast zeigt. Der Würfel sinkt um 1, die Schichtkasse bekommt so viele Rubel, wie die Netzlast zeigt. Die allererste Lieferung bringt 5 Rubel **Anfahrprämie**. Liefert ein verseuchter Würfel, wird der Trafo verseucht.
    - Hat ein Trafo schon einmal geliefert und findet jetzt keinen Würfel, ist **Blackout**: Die Schichtkasse zahlt die Netzlast.
 3. **Ufer.** Wasser in der untersten Reihe kühlt um 1, nicht unter 1. Ist es verseucht, kommt dabei eine grüne Scheibe in den Fluss.
 4. **Wasser und Uran.**
-   - Wasser mit Uran daneben geht um 1 auf das höchste Uran daneben zu, wärmer oder kälter.
-   - Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht.
+   - Wasser mit Uran daneben geht um 1 auf das höchste Uran daneben zu, wärmer oder kälter. Daneben heißt hier: über eine offene Kante, nicht durch einen Wärmetauscher.
+   - Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht, auch durch einen Wärmetauscher.
    - Wärme hebt das kälteste Wasser daneben um 1 und ist dann verbraucht.
    - Schmutziges Wasser, das 2 erreicht, wird sauber, und sein schwarzer Chip fällt als Kesselstein daneben.
-   - Jedes Uran, das ein anderes Uran erreicht, hebt es um 1. Erreichen heißt: direkt daneben, ohne Balken dazwischen. Im Reaktorkern auch entlang der Linie über leere Plätze und andere Teile hinweg, bis ein Balken, der Rand des Kerns oder ein Absorber die Linie unterbricht.
-   - Liegt ein Absorber direkt neben einem Uran, wird es nicht gehoben.
+   - Jedes Uran, das ein anderes Uran erreicht, hebt es um 1. Erreichen heißt: direkt daneben, über eine offene Kante. Im Reaktorkern auch entlang der Linie über leere Plätze und andere Teile hinweg, bis eine Wand, der Rand des Kerns oder ein Stab die Linie unterbricht (siehe Kontrollstäbe).
+   - Uran, das gleich viel oder mehr zeigt als ein Stab direkt daneben, wird nicht gehoben.
    - Steigt Uran auf 6, fällt ein Spaltprodukt daneben. Müsste es über 6 steigen, fällt für jede Stufe darüber eine Wärme daneben.
    - Uran, das nicht gehoben wird, fällt auf 1. Fällt es von 2 oder mehr, fällt dabei ein Spaltprodukt daneben.
-5. **Legen.** Was herabfällt, kommt auf einen freien Platz direkt daneben, ohne Balken dazwischen. Gibt es mehrere, wählst du. Findet Wärme oder ein Spaltprodukt keinen Platz, **schmilzt der Kern**. Findet Kabelbrand keinen Platz, verschmort der Elektrizitätswürfel zu einem schwarzen Chip. Kesselstein und Netzfehler ohne Platz verschwinden.
-6. **Verseuchung.** Jedes verseuchte Teil und jedes Uran verseucht alles direkt daneben, außer Uran und Absorbern. Nicht durch Balken und nicht aus dem Reaktorkern hinaus. So breitet sie sich jede Runde um einen Platz aus, bis eine Wand sie aufhält.
+5. **Legen.** Was herabfällt, kommt auf einen freien Platz direkt daneben, über eine offene Kante. Gibt es mehrere, wählst du. Findet Wärme oder ein Spaltprodukt keinen Platz, **schmilzt der Kern**. Findet Kabelbrand keinen Platz, verschmort der Elektrizitätswürfel zu einem schwarzen Chip. Kesselstein und Netzfehler ohne Platz verschwinden.
+6. **Verseuchung.** Jedes verseuchte Teil und jedes Uran verseucht alles direkt daneben, außer Uran, Stäben und dem Netz. Nur über offene Kanten, also auch durch Löcher, und nicht aus dem Reaktorkern hinaus. So breitet sie sich jede Runde um einen Platz aus, bis eine Wand sie aufhält.
 7. **Fluss.** Je 3 Chips und Scheiben im Fluss kosten 1 Rubel.
 8. **Natur.** Liegen mehr als 4 grüne Scheiben im Fluss, werden alle wie Münzen geworfen. Zeigen mehr als 4 Kopf, ist die Gegend **verseucht** und die Partie verloren. Mit 4 Scheiben oder weniger passiert nichts. Bei 5 Scheiben ist das Risiko 1 zu 32, bei 7 knapp ein Viertel, bei 10 fast zwei Drittel. Der Ausblick „Gleich“ zeigt das Risiko vor dem Rundenende an.
 9. **Verbraucher.** Die fünf Verbraucher werfen. Ihr Durchschnitt, gerundet, ist die Sofortlast. Die Netzlast geht um 1 auf die Sofortlast zu.
@@ -113,16 +127,17 @@ Wer übergibt, nimmt die Schichtkasse nach Hause. Mit mehreren übernimmt der N�
 
 - **Kernschmelze:** Wer am Schalter sitzt, verliert die Schichtkasse und die Hälfte seines Vermögens.
 - **Natur verseucht:** Zeigen beim Wurf mehr als 4 grüne Scheiben Kopf, endet die Partie wie bei einer Kernschmelze.
-- **Brennstoff abgebrannt:** Nach dem 12. Spaltprodukt (Lehranlage: 8) wird die Runde zu Ende gespielt, die Schichtkasse geht an den, der am Schalter sitzt.
-- **Stilllegen:** Im Menü kann man das Werk jederzeit stilllegen. Dann wird ebenso abgerechnet. Ist kein Uran mehr da, endet die Partie nicht von selbst; dann legt man das Werk über das Menü still.
+- **Brennstoff abgebrannt:** Nach dem letzten Spaltprodukt (Lehranlage 8, Zweite Anlage 10, Fünfjahresplan 12) wird die Runde zu Ende gespielt, die Schichtkasse geht an den, der am Schalter sitzt.
+- **Stilllegen:** Im Menü kann man das Werk jederzeit stilllegen. Dann wird ebenso abgerechnet.
 
 Wer am meisten Rubel hat, gewinnt. Allein zählt die Bestleistung.
 
 ## Wie man spielt
 
-- Zwei Uran im Kern, zwei Plätze auseinander, heben sich jede Runde gegenseitig. Ein Absorber in der Lücke bremst beide.
-- Das Wasser am Uran wird zu Dampf. Dampf muss an eine Turbine, deren Elektrizität am Trafo liegt.
+- Zwei Uran im Kern, zwei Plätze auseinander, heben sich jede Runde gegenseitig. Ein Stab auf 1 in der Lücke hält beide auf, ein Stab auf 4 lässt sie bis 4 laufen.
+- Gelagertes Uran braucht einen Stab auf 1 direkt daneben, sonst hebt es anderes Uran, das es erreicht. Der Lagerhof hat dafür genau Platz: 3 Uran und 3 Stäbe.
+- Das Wasser am Uran wird zu Dampf. Dampf muss an eine Turbine, deren Elektrizität am Trafo liegt. Wasser holt man erst ans Ufer und trägt es dann weiter.
 - Die Netzlast bestimmt, wie viel ein Würfel zeigen muss und wie viel er bringt. Zu viel Dampf an der Turbine führt zur Überspannung.
-- Spaltprodukte nehmen dem Uran die freien Plätze. Ins Endlager dürfen sie, wenn das Uran daneben auf 1 gefallen ist.
-- Verseuchung wandert über das Wasser zur Turbine, in die Elektrizität und den Trafo, und von dort weiter. Halte Uran fern vom Trafo, oder hinter einem Wärmebalken.
+- Spaltprodukte nehmen dem Uran die freien Plätze. Trag sie weg, sobald das Uran daneben auf 1 gefallen ist, am besten ins Endlager.
+- Verseuchung wandert über das Wasser zur Turbine, in die Elektrizität und den Trafo, und von dort weiter. Ein Wärmetauscher gibt die Wärme weiter, aber nicht die Verseuchung. Ein Loch lässt beides durch.
 - Verseuchtes Wasser am Ufer und verseuchte Teile, die man in den Fluss trägt, bringen grüne Scheiben in die Natur. Frisches Wasser holt eine davon zurück, sobald keine schwarzen Chips mehr im Fluss liegen. Bleib bei 4 oder weniger.

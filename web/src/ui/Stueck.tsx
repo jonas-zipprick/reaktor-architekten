@@ -14,6 +14,9 @@ export const WUERFEL_FARBE = {
   dampf: { flach: '#e3eef6', rand: '#6d8798', auge: '#1b4f80' },
   uran: { flach: '#79b52f', rand: '#456f12', auge: '#1f2f08' },
   elektrizitaet: { flach: '#f2bd2c', rand: '#a87708', auge: '#3d2c04' },
+  stab: { flach: '#b4b6b0', rand: '#5d605b', auge: '#1d1f1b' },
+  verbraucher: { flach: '#fbf8f0', rand: '#8a7c66', auge: '#2b2420' },
+  netzlast: { flach: '#c5402d', rand: '#7d2216', auge: '#fff6ec' },
 }
 
 export function Wuerfel({ art, wert, s = 1 }: { art: keyof typeof WUERFEL_FARBE; wert: number; s?: number }) {
@@ -72,6 +75,7 @@ export function Trafo({ s = 1 }: { s?: number }) {
 /** Ein Stück, wie es auf einem Platz liegt. Darunter liegt, was es mitträgt: grüne Scheibe, schwarzer Chip. */
 export function StueckBild({ z, s = 1 }: { z: Stueck; s?: number }) {
   const unter = z.verseucht && z.teil !== 'schwarz' && z.teil !== 'trafo'
+  if (z.teil === 'netz') return null
   return (
     <g>
       {z.schmutzig && (
@@ -87,7 +91,7 @@ export function StueckBild({ z, s = 1 }: { z: Stueck; s?: number }) {
       {z.teil === 'wasser' && <Wuerfel art={z.wert >= 2 ? 'dampf' : 'wasser'} wert={z.wert} s={0.9 * s} />}
       {z.teil === 'uran' && <Wuerfel art="uran" wert={z.wert} s={0.9 * s} />}
       {z.teil === 'elektrizitaet' && <Wuerfel art="elektrizitaet" wert={z.wert} s={0.9 * s} />}
-      {z.teil === 'absorption' && <Scheibe farbe="grau" s={1.4 * s} />}
+      {z.teil === 'stab' && <Wuerfel art="stab" wert={z.wert} s={0.9 * s} />}
       {z.teil === 'waerme' && <Scheibe farbe="rot" s={1.4 * s} />}
       {z.teil === 'schwarz' && (
         <>

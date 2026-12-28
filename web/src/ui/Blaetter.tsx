@@ -40,10 +40,10 @@ const LEGENDE: { z: Stueck; name: string; text: string }[] = [
   { z: { teil: 'wasser', wert: 1, verseucht: false }, name: 'Wasser und Dampf', text: TEIL_TEXT.wasser },
   { z: { teil: 'uran', wert: 3, verseucht: false }, name: 'Uran', text: TEIL_TEXT.uran },
   { z: { teil: 'elektrizitaet', wert: 4, verseucht: false }, name: 'Elektrizität', text: TEIL_TEXT.elektrizitaet },
-  { z: { teil: 'absorption', wert: 0, verseucht: false }, name: 'Absorption', text: TEIL_TEXT.absorption },
+  { z: { teil: 'stab', wert: 4, verseucht: false }, name: 'Kontrollstab', text: TEIL_TEXT.stab },
   { z: { teil: 'waerme', wert: 0, verseucht: false }, name: 'Wärme', text: TEIL_TEXT.waerme },
   { z: { teil: 'schwarz', wert: 0, verseucht: true }, name: 'Schwarze Chips und Spaltprodukte', text: TEIL_TEXT.schwarz },
-  { z: { teil: 'wasser', wert: 2, verseucht: true }, name: 'Grüne Scheibe', text: 'Liegt unter einem Teil und heißt: verseucht. Am Rundenende verseucht es alles direkt daneben, außer Uran und Absorbern. Uran verseucht immer. Balken halten die Verseuchung auf, und der Rand des Reaktorkerns lässt sie nicht nach außen.' },
+  { z: { teil: 'wasser', wert: 2, verseucht: true }, name: 'Grüne Scheibe', text: 'Liegt unter einem Teil und heißt: verseucht. Am Rundenende verseucht es alles direkt daneben, außer Uran, Stäben und dem Netz. Uran verseucht immer. Wände halten die Verseuchung auf, Löcher nicht, und der Rand des Reaktorkerns lässt sie nicht nach außen.' },
   { z: { teil: 'trafo', wert: 0, verseucht: false }, name: 'Trafo', text: TEIL_TEXT.trafo },
 ]
 
@@ -56,13 +56,19 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Ziel.</b> Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel in die Schichtkasse, und erst die Übergabe macht sie zu deinem Geld. Wer am Schalter sitzt, wenn der Kern schmilzt, verliert die Schichtkasse und die Hälfte seines Vermögens. Am Ende gewinnt, wer am meisten hat.
         </p>
         <p>
-          <b>Das Brett.</b> Ein großes Sechseckgitter aus Brettteilen. Auf jedem Platz liegt höchstens ein Teil. Dichte Balken trennen das Brett in Zonen, Wärmebalken lassen nur Wärme durch. Der Reaktorkern ist gelb, die unterste Reihe ist das Ufer, darunter fließt der Fluss. Turbinen sitzen auf Ecken zwischen drei Plätzen, Trafos sind aufgedruckt.
+          <b>Das Brett.</b> Ein großes Sechseckgitter aus Brettteilen, auch Lager, Endlager und Netz liegen darauf. Auf jedem Platz liegt höchstens ein Teil. Dichte Wände schirmen ab, ein Loch in der Wand lässt alles durch, ein Wärmetauscher nur die Wärme von Wasser zu Wasser. Der Reaktorkern ist gelb, die unterste Reihe ist das Ufer, darunter fließt der Fluss. Turbinen sitzen auf Ecken zwischen drei Plätzen, Trafos sind aufgedruckt. Gewöhnliche Teile lassen vier Durchgänge am Rand offen, Netz, Endlager und Lagerhof haben Löcher. Deshalb hängt jedes Brett zusammen.
         </p>
         <p>
-          <b>Handgriffe.</b> Ein Handgriff trägt einen Chip: erst antippen, dann den Zielort antippen. Auf dem Brett bleibt er in seiner Zone. Fluss, Zwischenlager, Kontrollstab, Vorrat und Endlager nehmen aus jeder Zone an und geben in jede Zone ab. Du hast 6 Handgriffe je Runde, ab der vierten Runde einer Schicht einen weniger, nie unter 5.
+          <b>Aufbau.</b> Außer in der Lehranlage legst du zuerst das Lager an: {b.uran} Uran mit 1 und {b.staebe} Kontrollstäbe mit einem Wert deiner Wahl, auf freie Plätze. Das kostet nichts. Gelagertes Uran braucht einen Stab auf 1 daneben.
         </p>
         <p>
-          <b>Ende.</b> Der Brennstoff reicht für {b.brennstoff} Spaltprodukte, das Endlager hat {b.endlager} Plätze. Ist das letzte gefallen, fährt das Werk nach dieser Runde herunter und es wird abgerechnet. Vorher endet die Partie, wenn der Kern schmilzt, weil etwas, das neben Uran fallen muss, keinen freien Platz findet, oder wenn die Natur verseucht ist: Von den grünen Scheiben im Fluss zeigen beim Wurf mehr als 4 Kopf. Wer am Schalter sitzt, verliert dann.
+          <b>Handgriffe.</b> Ein Handgriff trägt ein Teil: erst antippen, dann den Zielort antippen. Es bleibt in seiner Zone, beliebig weit. Wasser kommt aus dem Fluss nur ans Ufer, und nur vom Ufer kippt man in den Fluss. Neue Elektrizität kommt neben einen Trafo, höchstens {b.elektrizitaet} sind im Spiel. Einen Stab verstellen kostet auch einen Handgriff. Du hast 6 Handgriffe je Runde, ab der vierten Runde einer Schicht einen weniger, nie unter 5.
+        </p>
+        <p>
+          <b>Kontrollstäbe.</b> Ein Stab hält Uran auf, das so viel oder mehr zeigt wie er: direkt daneben, und im Kern auf der Linie. Auf 1 hält er alles auf, auf 4 lässt er den Reaktor bis 4 laufen, dann fällt das Uran auf 1.
+        </p>
+        <p>
+          <b>Ende.</b> Der Brennstoff reicht für {b.brennstoff} Spaltprodukte. Ist das letzte gefallen, fährt das Werk nach dieser Runde herunter und es wird abgerechnet. Vorher endet die Partie, wenn der Kern schmilzt, weil etwas, das neben Uran fallen muss, keinen freien Platz findet, oder wenn die Natur verseucht ist: Von den grünen Scheiben im Fluss zeigen beim Wurf mehr als 4 Kopf. Wer am Schalter sitzt, verliert dann.
         </p>
       </section>
       <h3>Das passiert am Rundenende</h3>
@@ -77,13 +83,13 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Ufer.</b> Wasser in der untersten Reihe kühlt um 1.
         </li>
         <li>
-          <b>Wasser und Uran.</b> Alles geht vom Stand davor aus. Wasser am Uran geht um 1 auf das höchste Uran daneben zu. Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht. Wärme hebt das kälteste Wasser daneben um 1. Uran wird von jedem Uran, das es erreicht, um 1 gehoben, im Kern auch über leere Plätze hinweg. Absorption daneben verhindert das. Nicht gehobenes Uran fällt auf 1.
+          <b>Wasser und Uran.</b> Alles geht vom Stand davor aus. Wasser am Uran geht um 1 auf das höchste Uran daneben zu. Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht. Wärme hebt das kälteste Wasser daneben um 1. Uran heizt nur über offene Kanten, Wasser auch durch Wärmetauscher. Uran wird von jedem Uran, das es erreicht, um 1 gehoben, im Kern auch über leere Plätze hinweg. Ein Stab daneben verhindert das, wenn das Uran so viel oder mehr zeigt wie er. Nicht gehobenes Uran fällt auf 1.
         </li>
         <li>
-          <b>Legen.</b> Was herabfällt, legst du auf einen freien Platz direkt daneben, ohne Balken dazwischen: Wärme, Spaltprodukte, Kabelbrand, Kesselstein, Netzfehler. Gibt es nur einen Platz, liegt es von selbst.
+          <b>Legen.</b> Was herabfällt, legst du auf einen freien Platz direkt daneben, ohne Wand dazwischen: Wärme, Spaltprodukte, Kabelbrand, Kesselstein, Netzfehler. Gibt es nur einen Platz, liegt es von selbst.
         </li>
         <li>
-          <b>Verseuchung.</b> Jedes verseuchte Teil und jedes Uran verseucht alles direkt daneben, außer Uran und Absorbern. Nicht durch Balken, nicht aus dem Kern hinaus.
+          <b>Verseuchung.</b> Jedes verseuchte Teil und jedes Uran verseucht alles direkt daneben, außer Uran, Stäben und dem Netz. Nicht durch Wände, aber durch Löcher, und nicht aus dem Kern hinaus.
         </li>
         <li>
           <b>Fluss.</b> Je 3 Chips im Fluss kosten 1 Rubel.
@@ -112,7 +118,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           </li>
         ))}
       </ul>
-      <h3>Ablagen</h3>
+      <h3>Fluss, Strom und Aufbau</h3>
       <ul className="legende">
         {(Object.keys(ABLAGE_TEXT) as (keyof typeof ABLAGE_TEXT)[]).map((a) => (
           <li key={a}>
@@ -159,7 +165,12 @@ export function InfoBlatt({ s, ziel, onZu }: { s: GameState; ziel: InfoZiel; onZ
 export function Lieferschein({ s, onZu }: { s: GameState; onZu: () => void }) {
   return (
     <Blatt titel="Lieferschein" onZu={onZu}>
-      <p>Neun Brettteile, verdeckt gemischt und mit einer zufälligen Seite nach oben gelegt. Was wo liegt, entscheidet, wo Dampf und Strom hinkommen.</p>
+      <p>
+        {s.szenario === 'zufall'
+          ? 'Zwölf Brettteile, verdeckt gemischt und mit einer zufälligen Seite nach oben gelegt. Was wo liegt, entscheidet, wo Dampf und Strom hinkommen und wo das Lager sicher ist.'
+          : 'Neun Brettteile, immer gleich gelegt. Der Wärmetauscher rechts am Kern gibt die Wärme an die Turbine weiter, ohne sie zu verseuchen.'}
+        {s.phase === 'aufbau' ? ' Leg jetzt das Lager an: Tipp eine Kiste und dann einen freien Platz.' : ''}
+      </p>
       <ul className="lieferliste">
         {s.brett.teile.map((t) => {
           const seite = seiteVon(t)

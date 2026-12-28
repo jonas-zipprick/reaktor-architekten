@@ -1,8 +1,8 @@
 import { useEffect, useRef, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
-import { balkenZwischen, nachbarn, ortVon } from '../game/brett.ts'
+import { balkenZwischen, nachbarn, ortVon, SONDERTEILE, teilPlan } from '../game/brett.ts'
 import { sofortlast } from '../game/runde.ts'
 import type { Ablage, Brett as BrettT, GameState, Ort } from '../game/types.ts'
-import { quelleGrund } from '../game/zuege.ts'
+import { elektrizitaetImSpiel, quelleGrund } from '../game/zuege.ts'
 import { ABLAGE_TITEL, prozent, stueckName } from './erklaerung.ts'
 import { brettMass, ecke, mitte, sechseck, seite } from './geometrie.ts'
 import { Scheibe, StueckBild, TurbineBild, Wuerfel } from './Stueck.tsx'
@@ -51,7 +51,11 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo }: Props) {
       else spiel.melde('Tipp einen leuchtenden Platz neben dem, was gerade herabfällt.', true, o)
       return
     }
-    if (s.phase !== 'spiel') return
+    if (s.phase !== 'spiel' && s.phase !== 'aufbau') return
+    if (typeof o === 'number' && s.plaetze[o]?.teil === 'netz' && hand === null) {
+      onInfo('netz')
+      return
+    }
     if (hand !== null) {
       if (o === hand) spiel.legZurueck()
       else if (ziele.has(ortKey(o))) spiel.lege(o)
@@ -75,7 +79,7 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo }: Props) {
       return
     }
     let aufgenommen = false
-    if (s && !film && s.phase === 'spiel' && hand === null && !quelleGrund(s, o) && !(typeof o === 'number' && !s.plaetze[o])) aufgenommen = spiel.nimm(o)
+    if (s && !film && (s.phase === 'spiel' || s.phase === 'aufbau') && hand === null && !quelleGrund(s, o) && !(typeof o === 'number' && !s.plaetze[o])) aufgenommen = spiel.nimm(o)
     const d: NonNullable<typeof druck.current> = { ort: o, x: e.clientX, y: e.clientY, aufgenommen }
     d.lang = setTimeout(() => {
       if (druck.current !== d) return
@@ -151,7 +155,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
   const schritt = film ? film.steps[Math.min(film.i, film.steps.length - 1)] : undefined
   const orte = new Set(schritt?.orte ?? [])
   const treffer = new Set(schritt?.treffer ?? [])
-  const warn = new Set(!film && hand === null && s?.phase === 'spiel' ? (blick?.treffer ?? []) : [])
+  const warn = new Set(!film && hand === null && (s?.phase === 'spiel' || s?.phase === 'aufbau') ? (blick?.treffer ?? []) : [])
   const offen = !film && zeige.phase === 'platzieren' ? zeige.offen[0] : undefined
 
   const kanten: { p: number; q: number }[] = []
@@ -171,11 +175,9 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
       <rect x={-0.15} y={-0.15} width={w + 0.3} height={h + 0.3} rx={0.3} fill="#c9b48a" />
       {Array.from({ length: n }, (_, p) => {
         const m = mitte(b, p)
-        const kern = b.kern[p]
-        const ufer = b.ufer[p]
-        return (
-          <polygon key={`f${p}`} points={sechseck(m.x, m.y, 0.97)} fill={kern ? '#e3d9a6' : ufer ? '#cfe2ea' : '#f1e7cf'} stroke="#b19d74" strokeWidth={0.03} />
-        )
+        const netz = zeige.plaetze[p]?.teil === 'netz'
+        const fuell = netz ? '#3a312b' : b.kern[p] ? '#e3d9a6' : b.endlager[p] ? '#d3cdbf' : b.lagerhof[p] ? '#e6dcc0' : b.ufer[p] ? '#cfe2ea' : '#f1e7cf'
+        return <polygon key={`f${p}`} points={sechseck(m.x, m.y, 0.97)} fill={fuell} stroke={netz ? '#1d1a17' : '#b19d74'} strokeWidth={0.03} />
       })}
       {Array.from({ length: n }, (_, p) => (b.ufer[p] ? <polygon key={`u${p}`} points={sechseck(mitte(b, p).x, mitte(b, p).y, 0.9)} fill="url(#wellen)" pointerEvents="none" /> : null))}
       {/* Kernsymbole: kleine Striche zwischen verbundenen Kernplätzen. */}
@@ -197,7 +199,29 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
         return (
           <g key={`b${k}`} pointerEvents="none">
             <line {...l} stroke="#1d1a17" strokeWidth={art === 'dicht' ? 0.24 : 0.2} strokeLinecap="round" />
-            <line {...l} stroke={art === 'dicht' ? '#6b4423' : '#d4622e'} strokeWidth={art === 'dicht' ? 0.15 : 0.11} strokeLinecap="round" strokeDasharray={art === 'waerme' ? '.14 .09' : undefined} />
+            <line {...l} stroke={art === 'dicht' ? '#6b4423' : '#d4622e'} strokeWidth={art === 'dicht' ? 0.15 : 0.11} strokeLinecap="round" strokeDasharray={art === 'tauscher' ? '.14 .09' : undefined} />
+          </g>
+        )
+      })}
+      {/* Löcher: eine Wand, die an dieser Kante offen ist. Zwei Mauerstümpfe und ein Pfeil hindurch. */}
+      {b.loecher.map((k) => {
+        const [p, q] = k.split('-').map(Number)
+        const l = seite(b, p, q)
+        const a = mitte(b, p)
+        const c = mitte(b, q)
+        const dx = (l.x2 - l.x1) * 0.22
+        const dy = (l.y2 - l.y1) * 0.22
+        const mx = (a.x + c.x) / 2
+        const my = (a.y + c.y) / 2
+        const ux = (c.x - a.x) * 0.16
+        const uy = (c.y - a.y) * 0.16
+        return (
+          <g key={`l${k}`} pointerEvents="none" className="loch">
+            <line x1={l.x1} y1={l.y1} x2={l.x1 + dx} y2={l.y1 + dy} stroke="#1d1a17" strokeWidth={0.24} strokeLinecap="round" />
+            <line x1={l.x2} y1={l.y2} x2={l.x2 - dx} y2={l.y2 - dy} stroke="#1d1a17" strokeWidth={0.24} strokeLinecap="round" />
+            <line x1={l.x1} y1={l.y1} x2={l.x1 + dx} y2={l.y1 + dy} stroke="#6b4423" strokeWidth={0.15} strokeLinecap="round" />
+            <line x1={l.x2} y1={l.y2} x2={l.x2 - dx} y2={l.y2 - dy} stroke="#6b4423" strokeWidth={0.15} strokeLinecap="round" />
+            <path d={`M${mx - ux} ${my - uy}L${mx + ux} ${my + uy}M${mx - ux * 0.2 - uy * 0.6} ${my - uy * 0.2 + ux * 0.6}L${mx + ux} ${my + uy}L${mx - ux * 0.2 + uy * 0.6} ${my - uy * 0.2 - ux * 0.6}`} fill="none" stroke="#6b4423" strokeWidth={0.06} strokeLinecap="round" strokeLinejoin="round" opacity=".75" />
           </g>
         )
       })}
@@ -213,7 +237,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
           gehoben ? 'gehoben' : '',
           hand !== null && !istZiel && !gehoben ? 'matt' : '',
           zeigt.von === p && hand === null ? 'zeigt' : '',
-          zeigt.nach === p && (hand === zeigt.von || zeigt.von === undefined) ? 'zeigt' : '',
+          zeigt.nach === p && zeigt.nach !== zeigt.von && (hand === zeigt.von || zeigt.von === undefined) ? 'zeigt' : '',
           orte.has(p) ? 'tut' : '',
           treffer.has(p) ? 'trifft' : '',
           warn.has(p) ? 'warnt' : '',
@@ -223,7 +247,12 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
         return (
           <g key={`p${p}`} data-ort={p} className={klasse} role="button" tabIndex={film ? -1 : 0} aria-label={`${z ? stueckName(z) : 'Freier Platz'}${b.kern[p] ? ', Kern' : ''}${b.ufer[p] ? ', Ufer' : ''}`}>
             <polygon points={sechseck(m.x, m.y, 0.97)} className="flaeche" />
-            {z && (
+            {z?.teil === 'netz' && (
+              <g transform={`translate(${m.x} ${m.y})`} className="stueck">
+                <Wuerfel art={z.wert === 5 ? 'netzlast' : 'verbraucher'} wert={z.wert === 5 ? zeige.netzlast : (zeige.verbraucher[z.wert] ?? 0)} s={0.72} />
+              </g>
+            )}
+            {z && z.teil !== 'netz' && (
               <g transform={`translate(${m.x} ${m.y - (gehoben ? 0.12 : 0)})`} className="stueck">
                 <StueckBild z={z} s={0.78} />
               </g>
@@ -258,9 +287,10 @@ function TeilNamen({ b }: { b: BrettT }) {
     <g pointerEvents="none">
       {b.teile.map((t) => {
         const m = mitte(b, ortVon(b.breite, t, 0))
+        const sonder = SONDERTEILE.includes(t.id)
         return (
-          <text key={t.id} x={m.x - 0.72} y={m.y - 0.62} className="teilname">
-            {t.id}
+          <text key={t.id} x={m.x - 0.72} y={m.y - 0.62} className={`teilname ${sonder ? 'sonder' : ''} ${t.id === 'N' ? 'hell' : ''}`}>
+            {sonder ? teilPlan(t.id)?.name.replace('teil', '') : t.id}
           </text>
         )
       })}
@@ -344,27 +374,26 @@ function Stapel({ n, max, bild }: { n: number; max: number; bild: ReactNode }) {
 function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: GameState; zeigt: Zeigt; onInfo: (o: InfoZiel) => void }) {
   const b = zeige.balance
   const rest = Math.max(0, b.brennstoff - zeige.stats.spaltprodukte)
-  const last = sofortlast(zeige)
+  const im = elektrizitaetImSpiel(zeige)
+  const frei = Math.max(0, b.elektrizitaet - im)
   return (
     <aside className="seitenleiste">
-      <Netz zeige={zeige} last={last} onInfo={() => onInfo('netz')} />
+      <Netz zeige={zeige} last={sofortlast(zeige)} onInfo={() => onInfo('netz')} />
       <div className="ablagen">
-        <Ablagefeld spiel={spiel} zeigt={zeigt} ort="lager" titel={ABLAGE_TITEL.lager} zahl={`${zeige.lager} Uran`}>
-          <Stapel n={zeige.lager} max={6} bild={<Wuerfel art="uran" wert={1} s={0.7} />} />
-        </Ablagefeld>
-        <Ablagefeld spiel={spiel} zeigt={zeigt} ort="stab" titel={ABLAGE_TITEL.stab} zahl={`${zeige.stab} Absorber`}>
-          <Stapel n={zeige.stab} max={6} bild={<Scheibe farbe="grau" s={1.3} />} />
-        </Ablagefeld>
-        <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} zahl={`${zeige.vorrat} Würfel`}>
-          <Stapel n={zeige.vorrat} max={6} bild={<Wuerfel art="elektrizitaet" wert={1} s={0.7} />} />
-        </Ablagefeld>
-        <Ablagefeld spiel={spiel} zeigt={zeigt} ort="endlager" titel={ABLAGE_TITEL.endlager} zahl={`${zeige.endlager} von ${b.endlager}`} voll={zeige.endlager >= b.endlager}>
-          <span className="endlager-plaetze">
-            {Array.from({ length: b.endlager }, (_, i) => (
-              <i key={i} className={i < zeige.endlager ? 'belegt' : ''} />
-            ))}
-          </span>
-        </Ablagefeld>
+        {zeige.phase === 'aufbau' ? (
+          <>
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="kiste-uran" titel={ABLAGE_TITEL['kiste-uran']} zahl={`${zeige.kiste.uran} Uran`}>
+              <Stapel n={zeige.kiste.uran} max={6} bild={<Wuerfel art="uran" wert={1} s={0.7} />} />
+            </Ablagefeld>
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="kiste-stab" titel={ABLAGE_TITEL['kiste-stab']} zahl={`${zeige.kiste.stab} Stäbe`}>
+              <Stapel n={zeige.kiste.stab} max={6} bild={<Wuerfel art="stab" wert={spiel.stabWert} s={0.7} />} />
+            </Ablagefeld>
+          </>
+        ) : (
+          <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} zahl={`${im} von ${b.elektrizitaet} im Spiel`} voll={frei === 0}>
+            <Stapel n={frei} max={6} bild={<Wuerfel art="elektrizitaet" wert={1} s={0.7} />} />
+          </Ablagefeld>
+        )}
       </div>
       <div className="brennstoff" title="Ist das letzte Spaltprodukt gefallen, endet die Partie nach dieser Runde.">
         <b>Brennstoff</b>
@@ -386,32 +415,13 @@ function Netz({ zeige, last, onInfo }: { zeige: GameState; last: number; onInfo:
     <button className="netz" onClick={onInfo} onPointerDown={(e) => e.stopPropagation()} aria-label="Netz erklären">
       <span className="netz-kopf">
         <b>Netz</b>
-        <span>Trafo braucht {ziel}, bringt {N} ₽</span>
+        <span>
+          Last {N}, Sofortlast {last}
+        </span>
       </span>
-      <span className="netz-reihe">
-        <span className="verbraucher" aria-label={`Verbraucher: ${zeige.verbraucher.join(', ')}`}>
-          {zeige.verbraucher.map((v, i) => (
-            <svg key={i} viewBox="-0.6 -0.6 1.2 1.3" aria-hidden="true">
-              <Wuerfel art="dampf" wert={v} s={0.95} />
-            </svg>
-          ))}
-        </span>
-        <span className="pfeil" aria-hidden="true">
-          → {last} →
-        </span>
-        <span className="netzlast" aria-label={`Netzlast ${N}`}>
-          <svg viewBox="-0.6 -0.6 1.2 1.3" aria-hidden="true">
-            <g>
-              <rect x={-0.55} y={-0.55} width={1.1} height={1.1} rx={0.2} fill="#c5402d" />
-              <text y={0.22} textAnchor="middle" className="netzzahl">
-                {N}
-              </text>
-            </g>
-          </svg>
-          <small>Netzlast</small>
-        </span>
+      <span className="netz-satz">
+        Trafo braucht <b>{ziel}</b>, bringt <b>{N} ₽</b>
       </span>
     </button>
   )
 }
-

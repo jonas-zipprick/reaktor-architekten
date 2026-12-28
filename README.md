@@ -25,17 +25,18 @@ npm run build
 ```
 
 - `web/src/game`: Regeln ohne Oberfläche, Zufall über Seeds
-- `web/src/game/brett.ts`: Sechseckgitter, Balken, Zonen und die neun Brettteile
+- `web/src/game/brett.ts`: Sechseckgitter, Wände, Zonen, die zwölf Brettteile und die Spielbarkeitsprüfung
 - `web/src/ui`: Brett, Leisten, Regelheft, Konstruktionsbüro
 - `web/sim`: automatische Partien ohne Oberfläche
 
 Die App hat bewusst keinen Service Worker und läuft nur online, damit immer der neueste Stand startet. `web/public/sw.js` räumt den früheren ab und muss liegen bleiben. Offene Tabs prüfen selbst auf einen neuen Stand (`web/src/aktualitaet.ts`).
 
 ```bash
-npm run playtest -- 50                 # vier Spielweisen auf beiden Anlagen
+npm run playtest -- 50                 # vier Spielweisen auf allen drei Anlagen
 npm run playtest -- 40 --hotseat       # drei Spielweisen gegeneinander
-npm run playtest -- 40 --nur zufall --b brennstoff=10,endlager=6
+npm run playtest -- 40 --nur zufall --b brennstoff=10,elektrizitaet=3
 node sim/lehre.ts 200                  # folgt nur den Hinweisen der Einführung
+node sim/bretter.ts 100000             # prüft, dass kein Brett unspielbar ist
 node sim/trace.ts s3 zufall gierig 12  # eine Partie Runde für Runde als Textbrett
 node sim/zustand.ts bild zufall 12 gierig > stand.json   # Spielstand zum Importieren
 ```

@@ -2,17 +2,18 @@ import { abweichung, DEFAULT_BALANCE, mergeBalance } from './config.ts'
 import { balanceFuer, VERSION } from './partie.ts'
 import type { Balance, GameState } from './types.ts'
 
-const PARTIE = 'reaktor-v6-partie'
-const EINSTELLUNGEN = 'reaktor-v6-einstellungen'
-const STAENDE = 'reaktor-v6-spielstaende'
-const REKORDE = 'reaktor-v6-rekorde'
-/** Die Einstellungen des Spiels mit Feldern und Karten. Ton, Tempo und Namen werden übernommen. */
-const VORHER = 'reaktor-v5-einstellungen'
+const PARTIE = 'reaktor-v7-partie'
+const EINSTELLUNGEN = 'reaktor-v7-einstellungen'
+const STAENDE = 'reaktor-v7-spielstaende'
+const REKORDE = 'reaktor-v7-rekorde'
+/** Die Einstellungen der dritten Fassung mit Ablagen. Ton, Tempo und Namen werden übernommen. */
+const VORHER = 'reaktor-v6-einstellungen'
 const ALT = [
   'reaktor-architekten-partie', 'reaktor-architekten-einstellungen', 'reaktor-architekten-spielstaende',
   'reaktor-v3-partie', 'reaktor-v3-einstellungen', 'reaktor-v3-spielstaende',
   'reaktor-v4-partie', 'reaktor-v4-einstellungen', 'reaktor-v4-spielstaende',
-  'reaktor-v5-partie', 'reaktor-v5-spielstaende', 'reaktor-v5-rekorde',
+  'reaktor-v5-partie', 'reaktor-v5-spielstaende', 'reaktor-v5-rekorde', 'reaktor-v5-einstellungen',
+  'reaktor-v6-partie', 'reaktor-v6-spielstaende', 'reaktor-v6-rekorde',
 ]
 
 export interface Einstellungen {
@@ -65,16 +66,18 @@ export function alsPartie(x: unknown): GameState | null {
   if (!x || typeof x !== 'object') return null
   const s = x as GameState
   if (s.version !== VERSION) return null
-  if (s.szenario !== 'lehre' && s.szenario !== 'zufall') return null
+  if (s.szenario !== 'lehre' && s.szenario !== 'zweite' && s.szenario !== 'zufall') return null
   const b = s.brett
   if (!b || typeof b.breite !== 'number' || typeof b.hoehe !== 'number' || b.breite < 3 || b.hoehe < 2) return null
   const n = b.breite * b.hoehe
   if (!Array.isArray(b.kern) || b.kern.length !== n || !Array.isArray(b.ufer) || b.ufer.length !== n) return null
+  if (!Array.isArray(b.loecher) || !Array.isArray(b.endlager) || b.endlager.length !== n || !Array.isArray(b.lagerhof) || b.lagerhof.length !== n) return null
   if (!b.balken || typeof b.balken !== 'object' || !Array.isArray(b.turbinen) || !b.turbinen.every((t) => zahlen(t, 3)) || !Array.isArray(b.teile)) return null
   if (!Array.isArray(s.plaetze) || s.plaetze.length !== n) return null
   if (!s.plaetze.every((z) => z === null || (z && typeof z.teil === 'string' && typeof z.wert === 'number'))) return null
   if (!Array.isArray(s.players) || s.players.length === 0 || !s.players.every((p) => p && typeof p.name === 'string' && typeof p.rubel === 'number')) return null
-  if (!s.players[s.aktiv] || !['spiel', 'platzieren', 'uebergabe', 'ende'].includes(s.phase)) return null
+  if (!s.players[s.aktiv] || !['aufbau', 'spiel', 'platzieren', 'uebergabe', 'ende'].includes(s.phase)) return null
+  if (!s.kiste || typeof s.kiste.uran !== 'number' || typeof s.kiste.stab !== 'number') return null
   if (!s.stats || !Array.isArray(s.stats.schichtBuch) || !zahlen(s.verbraucher) || !zahlen(s.amNetz) || !Array.isArray(s.offen)) return null
   if (!s.fluss || typeof s.fluss.schwarz !== 'number') return null
   if (s.phase === 'platzieren' && s.offen.length === 0) return null
@@ -106,7 +109,7 @@ export function ladeEinstellungen(): Einstellungen {
     tempo: x?.tempo === 'flott' || x?.tempo === 'aus' ? x.tempo : 'ruhig',
     ton: x?.ton !== false,
     namen: Array.isArray(x?.namen) ? x.namen.filter((n): n is string => typeof n === 'string').slice(0, 4) : [],
-    // Das Spiel mit dem großen Gitter ist neu. Wassili erklärt es auch denen, die das alte kannten.
+    // Die vierte Fassung hat eine neue Lehranlage. Wassili erklärt sie auch denen, die die alte kannten.
     einfuehrungFertig: neu?.einfuehrungFertig === true,
   }
 }

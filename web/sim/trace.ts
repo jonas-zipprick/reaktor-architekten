@@ -1,16 +1,16 @@
-// node sim/trace.ts seed lehre|zufall art maxRunden
+// node sim/trace.ts seed lehre|zweite|zufall art maxRunden
 import { neuePartie } from '../src/game/partie.ts'
 import { botZug, type BotArt } from '../src/game/bots.ts'
-import type { GameState } from '../src/game/types.ts'
+import type { GameState, Szenario } from '../src/game/types.ts'
 
 const [seed = 'x', sz = 'zufall', art = 'vorsichtig', max = '60'] = process.argv.slice(2)
-let s = neuePartie({ seed, szenario: sz as 'lehre', spieler: ['A'] })
+let s = neuePartie({ seed, szenario: sz as Szenario, spieler: ['A'] })
 const zeichen = (s: GameState, p: number): string => {
   const z = s.plaetze[p]
-  const k = s.brett.kern[p] ? '*' : ' '
+  const k = s.brett.kern[p] ? '*' : s.brett.endlager[p] ? 'e' : s.brett.lagerhof[p] ? 'l' : ' '
   if (!z) return ` ${k}. `
   const v = z.verseucht ? 'g' : ' '
-  const c = { wasser: 'w', uran: 'U', elektrizitaet: 'e', absorption: 'A', waerme: 'h', schwarz: 'x', trafo: 'T' }[z.teil]
+  const c = { wasser: 'w', uran: 'U', elektrizitaet: 'e', stab: 'S', waerme: 'h', schwarz: 'x', trafo: 'T', netz: 'N' }[z.teil]
   return `${k}${c}${z.wert || ' '}${v}`
 }
 const bild = (s: GameState) => {
@@ -22,7 +22,7 @@ const bild = (s: GameState) => {
   }
 }
 while (s.phase !== 'ende' && s.runde <= Number(max)) {
-  console.log(`R${s.runde} S${s.schicht}.${s.rundenInSchicht} HG${s.handgriffe} Kasse ${s.schichtkasse}/${s.players[0].rubel} N${s.netzlast} [${s.verbraucher.join('')}] Lager ${s.lager} Stab ${s.stab} Vorrat ${s.vorrat} End ${s.endlager} Fluss ${s.fluss.schwarz}/${s.fluss.gruen}`)
+  console.log(`R${s.runde} S${s.schicht}.${s.rundenInSchicht} HG${s.handgriffe} Kasse ${s.schichtkasse}/${s.players[0].rubel} N${s.netzlast} [${s.verbraucher.join('')}] Kiste ${s.kiste.uran}/${s.kiste.stab} Fluss ${s.fluss.schwarz}/${s.fluss.gruen}`)
   bild(s)
   const vor = s.log.length
   s = botZug(s, art as BotArt)

@@ -1,4 +1,4 @@
-import { nachbarn, offeneNachbarn, uranWirkt, warmeNachbarn } from './brett.ts'
+import { nachbarn, offeneNachbarn, stabHaelt, uranWirkt, warmeNachbarn } from './brett.ts'
 import { nextInt } from './rng.ts'
 import type { GameState, LogEntry, Offen, OffenArt, Step, Stueck } from './types.ts'
 import { cloneState } from './zuege.ts'
@@ -53,7 +53,7 @@ export const ART_NAME: Record<OffenArt, string> = {
   netzfehler: 'Netzfehler',
 }
 
-/** Freie Plätze, auf die ein Chip von p aus fallen darf: direkt daneben, ohne Balken dazwischen. */
+/** Freie Plätze, auf die ein Chip von p aus fallen darf: direkt daneben, über eine offene Kante. */
 export const freieNachbarn = (s: GameState, p: number): number[] => offeneNachbarn(s.brett, p).filter((q) => s.plaetze[q] === null)
 
 /** Der Elektrizitätswürfel an einer Turbine, der steigt: der niedrigste, bei Gleichstand der am Trafo, sonst der weiter oben links. */
@@ -165,9 +165,10 @@ function ufer(s: GameState, pr: Protokoll): void {
 
 /**
  * 4. Wasser und Uran. Alles geht vom Stand davor aus.
- * Wasser am Uran gleicht sich um 1 an das höchste Uran daneben an. Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht.
+ * Wasser am Uran gleicht sich um 1 an das höchste Uran daneben an, nur über offene Kanten.
+ * Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht, auch durch einen Wärmetauscher.
  * Liegende Wärme hebt das kälteste Wasser daneben um 1 und ist verbraucht.
- * Uran hebt Uran: direkt daneben und im Kern über Lücken entlang der Linien. Absorption daneben verhindert das Heben.
+ * Uran hebt Uran: direkt daneben und im Kern über Lücken entlang der Linien. Ein Stab daneben hält Uran auf, das so viel oder mehr zeigt wie er.
  */
 function kern(s: GameState, pr: Protokoll): void {
   const b = s.brett
@@ -180,12 +181,11 @@ function kern(s: GameState, pr: Protokoll): void {
   let runter = 0
   vorher.forEach((z, p) => {
     if (!istWasser(z)) return
-    const nb = warmeNachbarn(b, p)
-    const uran = nb.filter((q) => istUran(vorher[q])).map((q) => vorher[q]!.wert)
+    const uran = offeneNachbarn(b, p).filter((q) => istUran(vorher[q])).map((q) => vorher[q]!.wert)
     let d = 0
     if (uran.length) d = Math.sign(Math.max(...uran) - z.wert)
     else {
-      const w = nb.filter((q) => istWasser(vorher[q])).map((q) => vorher[q]!.wert)
+      const w = warmeNachbarn(b, p).filter((q) => istWasser(vorher[q])).map((q) => vorher[q]!.wert)
       d = (w.some((x) => x >= z.wert + 2) ? 1 : 0) - (w.some((x) => x <= z.wert - 2) ? 1 : 0)
     }
     if (d === 0) return
@@ -200,7 +200,7 @@ function kern(s: GameState, pr: Protokoll): void {
   let waerme = 0
   vorher.forEach((z, p) => {
     if (z?.teil !== 'waerme') return
-    const ziel = warmeNachbarn(b, p)
+    const ziel = offeneNachbarn(b, p)
       .filter((q) => istWasser(s.plaetze[q]) && s.plaetze[q]!.wert < 6)
       .sort((x, y) => s.plaetze[x]!.wert - s.plaetze[y]!.wert || x - y)[0]
     if (ziel === undefined) return
@@ -223,7 +223,7 @@ function kern(s: GameState, pr: Protokoll): void {
   vorher.forEach((z, p) => {
     if (!istUran(z)) return
     const heber = uranWirkt(b, vorher, p).length
-    const gebremst = offeneNachbarn(b, p).some((q) => vorher[q]?.teil === 'absorption')
+    const gebremst = stabHaelt(b, vorher, p)
     const u = s.plaetze[p] as Stueck
     if (heber > 0 && !gebremst) {
       const neu = z.wert + heber
@@ -265,9 +265,9 @@ export function besterPlatz(s: GameState, o: Offen, kandidaten: number[]): numbe
   const t = new Set(trafos(s).flatMap((p) => nachbarn(s.brett, p)))
   const wert = (q: number) => {
     let w = freieNachbarn(s, q).length * 2
-    if (o.art === 'waerme') w += warmeNachbarn(s.brett, q).filter((x) => istWasser(s.plaetze[x])).length * 3
+    if (o.art === 'waerme') w += offeneNachbarn(s.brett, q).filter((x) => istWasser(s.plaetze[x])).length * 3
     if (t.has(q)) w -= 3
-    if (nachbarn(s.brett, q).some((x) => istUran(s.plaetze[x]))) w -= o.art === 'spaltprodukt' ? 0 : 2
+    if (offeneNachbarn(s.brett, q).some((x) => istUran(s.plaetze[x]))) w -= o.art === 'spaltprodukt' ? 0 : 2
     // Spaltprodukte bleiben lieber im Kern, dort hält der Rand die Verseuchung.
     if (o.art === 'spaltprodukt' && s.brett.kern[o.von]) w += s.brett.kern[q] ? 4 : 0
     if (s.brett.ufer[q]) w -= 1
@@ -281,7 +281,7 @@ export function legeOffen(s: GameState, wahl?: number): { ok: boolean; geschmolz
   const o = s.offen[0]
   if (!o) return { ok: false, geschmolzen: null, grund: 'Nichts zu legen.' }
   const kand = freieNachbarn(s, o.von)
-  if (wahl !== undefined && !kand.includes(wahl)) return { ok: false, geschmolzen: null, grund: 'Dahin fällt es nicht. Es muss direkt daneben liegen, ohne Balken dazwischen.' }
+  if (wahl !== undefined && !kand.includes(wahl)) return { ok: false, geschmolzen: null, grund: 'Dahin fällt es nicht. Es muss direkt daneben liegen, ohne Wand dazwischen.' }
   s.offen.shift()
   const quelle = s.plaetze[o.von]
   if (kand.length === 0) {
@@ -355,7 +355,7 @@ export function rundenEndeB(s0: GameState, leise: boolean, wurf = true): { state
     if (!z || !(z.verseucht || z.teil === 'uran')) return
     for (const q of offeneNachbarn(b, p)) {
       const y = s.plaetze[q]
-      if (!y || y.verseucht || y.teil === 'uran' || y.teil === 'absorption') continue
+      if (!y || y.verseucht || y.teil === 'uran' || y.teil === 'stab' || y.teil === 'netz') continue
       // Der Rand des Reaktorkerns lässt Verseuchung nicht nach außen.
       if (b.kern[p] && !b.kern[q]) continue
       neu.add(q)

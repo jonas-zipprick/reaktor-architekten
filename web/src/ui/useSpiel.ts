@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { antreten, darfUebergeben, mussUebergeben, neuePartie, platziere as legeHin, rundeBeenden, stilllegen, uebergeben, type Start } from '../game/partie.ts'
+import { antreten, aufbauFertig, darfUebergeben, mussUebergeben, neuePartie, platziere as legeHin, rundeBeenden, stilllegen, uebergeben, type Start } from '../game/partie.ts'
 import { freieNachbarn, NATUR_GRENZE, naturRisiko } from '../game/runde.ts'
 import { sicherePartie, trageRekordEin, type Einstellungen } from '../game/storage.ts'
 import type { GameState, LogEntry, Ort, Step } from '../game/types.ts'
-import { quelleGrund, ziehe, ziele as zieleVon } from '../game/zuege.ts'
+import { quelleGrund, stelleStab, ziehe, ziele as zieleVon } from '../game/zuege.ts'
 import { istEingefuehrt } from './einfuehrung.ts'
 import { prozent } from './erklaerung.ts'
 import { TON } from './ton.ts'
@@ -61,6 +61,8 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   const [verlauf, setVerlauf] = useState<GameState[]>([])
   const [runden, setRunden] = useState<GameState[]>([])
   const [rekord, setRekord] = useState(false)
+  /** Wert, mit dem ein Stab aus der Kiste gelegt wird. */
+  const [stabWert, setStabWert] = useState(1)
   const nr = useRef(0)
 
   const setze = useCallback((next: GameState | null) => {
@@ -162,14 +164,14 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   /** Erster Tipp: aufnehmen. Gibt zurück, ob etwas in der Hand liegt. */
   const nimm = useCallback(
     (von: Ort): boolean => {
-      if (!s || film || s.phase !== 'spiel') return false
+      if (!s || film || (s.phase !== 'spiel' && s.phase !== 'aufbau')) return false
       const grund = quelleGrund(s, von)
       if (grund) {
         melde(grund, true, von)
         TON.nein()
         return false
       }
-      if (s.handgriffe <= 0) {
+      if (s.phase === 'spiel' && s.handgriffe <= 0) {
         melde('Keine Handgriffe mehr. Beende die Runde.', true)
         TON.nein()
         return false
@@ -188,7 +190,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   const lege = useCallback(
     (nach: Ort, von: Ort | null = hand): boolean => {
       if (!s || von === null || film) return false
-      const r = ziehe(s, { von, nach })
+      const r = ziehe(s, { von, nach, ...(von === 'kiste-stab' ? { wert: stabWert } : {}) })
       if (!r.ok) {
         melde(r.grund, true, nach)
         TON.nein()
@@ -201,8 +203,40 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       if (r.text) melde(r.text, false, nach)
       return true
     },
-    [s, hand, film, melde, setze],
+    [s, hand, film, melde, setze, stabWert],
   )
+
+  /** Einen liegenden Stab auf einen anderen Wert drehen. */
+  const stelle = useCallback(
+    (p: number, wert: number) => {
+      if (!s || film) return
+      const r = stelleStab(s, p, wert)
+      if (!r.ok) {
+        melde(r.grund, true, p)
+        TON.nein()
+        return
+      }
+      setVerlauf((v) => [...v, s])
+      setze(r.state)
+      setHand(null)
+      TON.legen()
+    },
+    [s, film, melde, setze],
+  )
+
+  const fertigAufbau = useCallback(() => {
+    if (!s || film) return
+    const r = aufbauFertig(s)
+    if (!r.ok) {
+      melde(r.grund, true)
+      TON.nein()
+      return
+    }
+    TON.hebel()
+    setHand(null)
+    setVerlauf([])
+    setze(r.state)
+  }, [s, film, melde, setze])
 
   const platziere = useCallback(
     (platz: number) => {
@@ -293,7 +327,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     [s, setze],
   )
 
-  const blick = useMemo(() => (s && s.phase === 'spiel' ? vorschau(s) : null), [s])
+  const blick = useMemo(() => (s && (s.phase === 'spiel' || s.phase === 'aufbau') ? vorschau(s) : null), [s])
 
   const ziele = useMemo(() => {
     const out = new Set<string>()
@@ -304,9 +338,9 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   }, [s, film, hand])
 
   return {
-    s, zeige, film, hand, meldung, zuletzt, ziele, blick, rekord,
+    s, zeige, film, hand, meldung, zuletzt, ziele, blick, rekord, stabWert,
     kannZurueck: verlauf.length > 0 && !film, kannRundeZurueck: runden.length > 0,
-    beginne, lade, nimm, legZurueck, lege, platziere, beendeRunde, uebergib, zurueck, rundeZurueck, antritt, beendePartie, aendere,
+    beginne, lade, nimm, legZurueck, lege, stelle, setStabWert, fertigAufbau, platziere, beendeRunde, uebergib, zurueck, rundeZurueck, antritt, beendePartie, aendere,
     weiter, ueberspringen, melde,
   }
 }

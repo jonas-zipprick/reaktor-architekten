@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
 import { BOT_ARTEN, type BotArt } from '../game/bots.ts'
 import { DEFAULT_BALANCE, abweichung, mergeBalance } from '../game/config.ts'
-import { balanceFuer } from '../game/partie.ts'
+import { balanceFuer, SZENARIO_NAME } from '../game/partie.ts'
 import { fasseZusammen, spielePartie, type PartieErgebnis } from '../game/report.ts'
 import { alsPartie, ladeStaende, sichereStaende, werkseinstellung, type Einstellungen, type Spielstand } from '../game/storage.ts'
-import type { Balance, GameState } from '../game/types.ts'
+import type { Balance, GameState, Szenario } from '../game/types.ts'
 import { Blatt } from './Blaetter.tsx'
 import { OHNE_SPEICHERN } from './eingabe.ts'
 import type { Spiel } from './useSpiel.ts'
@@ -22,10 +22,9 @@ const WERTE: Record<keyof Balance, string> = {
   frischeRunden: 'Runden ohne Müdigkeit',
   minHandgriffe: 'Mindestens so viele Handgriffe',
   mindestRunden: 'Mindestrunden je Schicht',
-  lagerUran: 'Uran im Zwischenlager',
-  stabStart: 'Absorber auf dem Kontrollstab',
-  vorratStart: 'Elektrizitätswürfel im Vorrat',
-  endlager: 'Plätze im Endlager',
+  uran: 'Uran beim Aufbau',
+  staebe: 'Kontrollstäbe beim Aufbau',
+  elektrizitaet: 'Höchstens Elektrizitätswürfel im Spiel',
   brennstoff: 'Brennstoff in Spaltprodukten',
   absturzAb: 'Spaltprodukt beim Absturz ab',
   syncSchwelle: 'Trafo braucht mindestens',
@@ -70,7 +69,7 @@ export function Buero({ spiel, einst, setEinst, onZu, onSeed }: {
   einst: Einstellungen
   setEinst: (e: Einstellungen) => void
   onZu: () => void
-  onSeed: (seed: string, szenario: 'lehre' | 'zufall') => void
+  onSeed: (seed: string, szenario: Szenario) => void
 }) {
   const [reiter, setReiter] = useState<Reiter>('werte')
   const [notiz, setNotiz] = useState('')
@@ -110,7 +109,7 @@ function Werte({ einst, setEinst, spiel, sag }: { einst: Einstellungen; setEinst
   const s = spiel.s
   return (
     <>
-      <p>Die Werte gelten für jede neue Partie. Die Lehranlage hat weniger Uran, Absorber, Würfel, Endlager und Brennstoff, solange hier nichts anderes steht.</p>
+      <p>Die Werte gelten für jede neue Partie. Lehranlage und Zweite Anlage haben weniger Stäbe, Elektrizität und Brennstoff, solange hier nichts anderes steht.</p>
       <div className="wertetabelle">
         {(Object.keys(WERTE) as (keyof Balance)[]).map((k) => (
           <label key={k} className={b[k] !== DEFAULT_BALANCE[k] ? 'anders' : ''}>
@@ -154,7 +153,7 @@ function herunterladen(name: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-function Staende({ spiel, onSeed, sag }: { spiel: Spiel; onSeed: (seed: string, szenario: 'lehre' | 'zufall') => void; sag: (t: string) => void }) {
+function Staende({ spiel, onSeed, sag }: { spiel: Spiel; onSeed: (seed: string, szenario: Szenario) => void; sag: (t: string) => void }) {
   const [liste, setListe] = useState<Spielstand[]>(ladeStaende)
   const [seed, setSeed] = useState(spiel.s?.seed ?? '')
   const datei = useRef<HTMLInputElement>(null)
@@ -183,6 +182,9 @@ function Staende({ spiel, onSeed, sag }: { spiel: Spiel; onSeed: (seed: string, 
         <input {...OHNE_SPEICHERN} type="text" value={seed} onChange={(e) => setSeed(e.target.value)} aria-label="Seed" className="listenfeld" />
         <button className="knopf" disabled={!seed.trim()} onClick={() => onSeed(seed.trim(), 'zufall')}>
           Fünfjahresplan bauen
+        </button>
+        <button className="knopf leise" disabled={!seed.trim()} onClick={() => onSeed(seed.trim(), 'zweite')}>
+          Zweite Anlage
         </button>
         <button className="knopf leise" disabled={!seed.trim()} onClick={() => onSeed(seed.trim(), 'lehre')}>
           Lehranlage bauen
@@ -245,13 +247,14 @@ function berichtText(s: GameState): string {
   const zeichen = (p: number) => {
     const z = s.plaetze[p]
     if (!z) return s.brett.kern[p] ? '*' : '.'
-    return { wasser: 'w', uran: 'U', elektrizitaet: 'e', absorption: 'A', waerme: 'h', schwarz: 'x', trafo: 'T' }[z.teil] + (z.wert || '') + (z.verseucht ? 'g' : '')
+    if (z.teil === 'netz') return 'N'
+    return { wasser: 'w', uran: 'U', elektrizitaet: 'e', stab: 'S', waerme: 'h', schwarz: 'x', trafo: 'T' }[z.teil] + (z.wert || '') + (z.verseucht ? 'g' : '')
   }
   const brett = Array.from({ length: s.brett.hoehe }, (_, r) => (r % 2 ? '  ' : '') + Array.from({ length: s.brett.breite }, (_, c) => zeichen(r * s.brett.breite + c).padEnd(4)).join(''))
   const abw = abweichung(s.balance)
   const zeilen = [
     'Playtest-Bericht Reaktor-Architekten',
-    `Seed ${s.seed}, ${s.szenario === 'lehre' ? 'Lehranlage' : 'Fünfjahresplan'}, Runde ${s.runde}, Schicht ${s.schicht}`,
+    `Seed ${s.seed}, ${SZENARIO_NAME[s.szenario]}, Runde ${s.runde}, Schicht ${s.schicht}`,
     `Spieler: ${s.players.map((p) => `${p.name} ${p.rubel} Rubel (${p.runden} Runden, ${p.strom} Strom)`).join('; ')}`,
     `Schichtkasse ${s.schichtkasse}, Netzlast ${s.netzlast}, Verbraucher ${s.verbraucher.join(' ')}`,
     s.ende ? `Ende: ${s.ende.art}, am Schalter ${s.ende.spieler}, verloren ${s.ende.verloren}, Strafe ${s.ende.strafe}` : 'Partie läuft',
@@ -261,7 +264,7 @@ function berichtText(s: GameState): string {
     `Schichten: ${st.schichtBuch.map((b) => `${b.spieler} ${b.runden}R ${b.rubel} Rubel`).join(', ') || 'noch keine'}`,
     `Teile: ${s.brett.teile.map((t) => `${t.id}/${t.seite}`).join(' ')}`,
     ...brett,
-    `Lager ${s.lager}, Stab ${s.stab}, Vorrat ${s.vorrat}, Endlager ${s.endlager}, Fluss ${s.fluss.schwarz} schwarz ${s.fluss.gruen} grün`,
+    `Kiste ${s.kiste.uran} Uran ${s.kiste.stab} Stäbe, Fluss ${s.fluss.schwarz} schwarz ${s.fluss.gruen} grün`,
     `Abweichungen: ${Object.entries(abw).map(([k, v]) => `${k} ${v}`).join(', ') || 'keine'}`,
     '',
     'Schichtbuch, letzte Einträge:',
@@ -275,7 +278,7 @@ const BOT_NAME: Record<BotArt, string> = { vorsichtig: 'Vorsichtig', gierig: 'Gi
 function Bericht({ spiel, einst, sag }: { spiel: Spiel; einst: Einstellungen; sag: (t: string) => void }) {
   const s = spiel.s
   const text = useMemo(() => (s ? berichtText(s) : 'Noch keine Partie.'), [s])
-  const [szenario, setSzenario] = useState<'lehre' | 'zufall'>('zufall')
+  const [szenario, setSzenario] = useState<Szenario>('zufall')
   const [lauf, setLauf] = useState<{ fertig: number; soll: number; ergebnisse: PartieErgebnis[] } | null>(null)
   const stopp = useRef(false)
   const starte = (jeArt: number) => {
@@ -316,8 +319,9 @@ function Bericht({ spiel, einst, sag }: { spiel: Spiel; einst: Einstellungen; sa
       <h3>Automatische Partien</h3>
       <p>Vier Spielweisen spielen mit den eingestellten Werten allein gegen die Anlage. Das dauert eine Weile.</p>
       <div className="reihe">
-        <select value={szenario} onChange={(e) => setSzenario(e.target.value as 'lehre' | 'zufall')} aria-label="Anlage">
+        <select value={szenario} onChange={(e) => setSzenario(e.target.value as Szenario)} aria-label="Anlage">
           <option value="zufall">Fünfjahresplan</option>
+          <option value="zweite">Zweite Anlage</option>
           <option value="lehre">Lehranlage</option>
         </select>
         <button className="knopf" onClick={() => starte(5)}>

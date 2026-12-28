@@ -1,13 +1,13 @@
-import { LEHR_TEILE, baueBrett, plaetzeZahl, trafoOrte, zufallsTeile } from './brett.ts'
-import { DEFAULT_BALANCE, LEHR_BALANCE, mergeBalance } from './config.ts'
+import { LEHR_TEILE, ZWEITE_TEILE, baueBrett, netzOrte, plaetzeZahl, trafoOrte, zufallsTeile } from './brett.ts'
+import { DEFAULT_BALANCE, LEHR_BALANCE, ZWEITE_BALANCE, mergeBalance } from './config.ts'
 import { hashSeed } from './rng.ts'
 import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB, verbraucherWuerfeln } from './runde.ts'
-import type { Balance, GameState, Player, Result, Step, Stueck, TeilLage } from './types.ts'
+import type { Balance, GameState, Player, Result, Step, Stueck, Szenario, TeilLage } from './types.ts'
 import { cloneState, handgriffeFuer } from './zuege.ts'
 
-export const VERSION = 20
+export const VERSION = 21
 
-export type Szenario = 'lehre' | 'zufall'
+export type { Szenario }
 
 export interface Start {
   szenario: Szenario
@@ -19,16 +19,28 @@ export interface Start {
   teile?: TeilLage[]
 }
 
-/** Lehranlage: Plätze der Startwürfel und die zwei Plätze, auf die Wassili das Uran legen lässt. */
+/**
+ * Lehranlage: Plätze der Startwürfel, das Lager, das Wassili im Endlager angelegt hat,
+ * und die zwei Plätze im Kern, auf die Wassili das Uran legen lässt.
+ */
 export const LEHR = {
-  wasser: [1, 2, 3, 9],
-  elektrizitaet: 4,
-  uran: [8, 6],
-  luecke: 7,
+  wasser: [13, 14, 15, 21],
+  elektrizitaet: 16,
+  /** In dieser Reihenfolge holt Wassili das Uran, damit das letzte zwischen beiden Stäben liegen bleibt. */
+  lagerUran: [2, 7, 0],
+  lagerStaebe: [1, 6],
+  uran: [20, 18],
+  luecke: 19,
+}
+
+export const SZENARIO_NAME: Record<Szenario, string> = {
+  lehre: 'Lehranlage',
+  zweite: 'Zweite Anlage',
+  zufall: 'Fünfjahresplan',
 }
 
 export function balanceFuer(szenario: Szenario, patch?: Partial<Balance>): Balance {
-  const basis = szenario === 'lehre' ? mergeBalance(LEHR_BALANCE, DEFAULT_BALANCE) : DEFAULT_BALANCE
+  const basis = szenario === 'lehre' ? mergeBalance(LEHR_BALANCE) : szenario === 'zweite' ? mergeBalance(ZWEITE_BALANCE) : DEFAULT_BALANCE
   return mergeBalance(patch, basis)
 }
 
@@ -36,15 +48,19 @@ export function neuePartie(start: Start): GameState {
   const balance = balanceFuer(start.szenario, start.balance)
   const holder = { rng: hashSeed(`${start.szenario}|${start.seed}`) }
   const lehre = start.szenario === 'lehre'
-  const teile = start.teile ?? (lehre ? LEHR_TEILE : zufallsTeile(holder))
+  const teile = start.teile ?? (lehre ? LEHR_TEILE : start.szenario === 'zweite' ? ZWEITE_TEILE : zufallsTeile(holder))
   const spalten = Math.max(...teile.map((t) => t.x)) + 1
   const reihen = Math.max(...teile.map((t) => t.y)) + 1
   const brett = baueBrett(spalten, reihen, teile)
   const plaetze: (Stueck | null)[] = Array(plaetzeZahl(brett)).fill(null)
   for (const t of trafoOrte(teile, brett.breite)) plaetze[t] = { teil: 'trafo', wert: 0, verseucht: false }
-  if (lehre && !start.teile) {
+  netzOrte(teile, brett.breite).forEach((p, i) => (plaetze[p] = { teil: 'netz', wert: i, verseucht: false }))
+  const vorbereitet = lehre && !start.teile
+  if (vorbereitet) {
     for (const p of LEHR.wasser) plaetze[p] = { teil: 'wasser', wert: 1, verseucht: false }
     plaetze[LEHR.elektrizitaet] = { teil: 'elektrizitaet', wert: 1, verseucht: false }
+    for (const p of LEHR.lagerUran.slice(0, balance.uran)) plaetze[p] = { teil: 'uran', wert: 1, verseucht: false }
+    for (const p of LEHR.lagerStaebe.slice(0, balance.staebe)) plaetze[p] = { teil: 'stab', wert: 1, verseucht: false }
   }
   const solo = start.spieler.length <= 1
   const players: Player[] = (start.spieler.length ? start.spieler : ['Genosse']).map((name) => ({ name, rubel: balance.startkapital, strom: 0, runden: 0 }))
@@ -54,13 +70,10 @@ export function neuePartie(start: Start): GameState {
     rng: holder.rng,
     szenario: start.szenario,
     solo,
-    phase: 'spiel',
+    phase: vorbereitet ? 'spiel' : 'aufbau',
     brett,
     plaetze,
-    lager: balance.lagerUran,
-    stab: balance.stabStart,
-    vorrat: balance.vorratStart,
-    endlager: 0,
+    kiste: vorbereitet ? { uran: 0, stab: 0 } : { uran: balance.uran, stab: balance.staebe },
     fluss: { schwarz: balance.flussStart, gruen: 0 },
     verbraucher: [],
     netzlast: balance.startNetzlast,
@@ -85,6 +98,19 @@ export function neuePartie(start: Start): GameState {
   }
   verbraucherWuerfeln(s)
   return s
+}
+
+/** Das Lager ist angelegt, die erste Runde beginnt. */
+export function aufbauFertig(s: GameState): Result {
+  if (s.phase !== 'aufbau') return { ok: false, grund: 'Das Lager ist schon angelegt.' }
+  if (s.kiste.uran > 0 || s.kiste.stab > 0) {
+    const fehlt = [s.kiste.uran ? `${s.kiste.uran} Uran` : '', s.kiste.stab ? `${s.kiste.stab} ${s.kiste.stab === 1 ? 'Stab' : 'Stäbe'}` : ''].filter(Boolean).join(' und ')
+    return { ok: false, grund: `Erst muss alles aufs Brett: noch ${fehlt}.` }
+  }
+  const next = cloneState(s)
+  next.phase = 'spiel'
+  next.log.push({ runde: 1, text: 'Das Lager ist angelegt. Die erste Schicht beginnt.', ton: 'info' })
+  return { ok: true, state: next }
 }
 
 /** Kein Handgriff mehr übrig und nichts angefasst: Die Schicht ist vorbei. */

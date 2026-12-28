@@ -36,7 +36,7 @@ for (let i = 0; i < partien; i++) {
       continue
     }
     if (t?.von !== undefined && t.nach !== undefined) {
-      const r = ziehe(s, { von: t.von, nach: t.nach })
+      const r = ziehe(s, { von: t.von, nach: t.nach, wert: t.wert })
       if (r.ok) {
         s = r.state
         continue

@@ -1,9 +1,9 @@
-/** Was auf einem Platz des Spielbretts liegen kann. Wasser, Uran und Elektrizität sind Würfel. */
-export type Teil = 'wasser' | 'uran' | 'elektrizitaet' | 'absorption' | 'waerme' | 'schwarz' | 'trafo'
+/** Was auf einem Platz des Spielbretts liegen kann. Wasser, Uran, Elektrizität und Stäbe sind Würfel. Das Netz ist aufgedruckt. */
+export type Teil = 'wasser' | 'uran' | 'elektrizitaet' | 'stab' | 'waerme' | 'schwarz' | 'trafo' | 'netz'
 
 export interface Stueck {
   teil: Teil
-  /** Augenzahl der Würfel, 0 für Scheiben und den Trafo. */
+  /** Augenzahl der Würfel, 0 für Scheiben und den Trafo. Beim Netz die Nummer des Platzes: 0 bis 4 Verbraucher, 5 Netzlast. */
   wert: number
   /** Grüne Scheibe darunter. */
   verseucht: boolean
@@ -11,13 +11,16 @@ export interface Stueck {
   schmutzig?: boolean
 }
 
-/** Die Felder neben dem Brett. Sie nehmen Chips aus jeder Zone an und geben sie in jede Zone ab. */
-export type Ablage = 'fluss' | 'lager' | 'stab' | 'vorrat' | 'endlager'
+/**
+ * Was nicht auf dem Brett liegt: der Fluss unter dem Ufer, der Vorrat neuer Elektrizität an den Trafos
+ * und beim Aufbau die Kisten mit Uran und Stäben.
+ */
+export type Ablage = 'fluss' | 'vorrat' | 'kiste-uran' | 'kiste-stab'
 
 /** Ein Platz auf dem Brett ist eine Zahl, eine Ablage ihr Name. */
 export type Ort = number | Ablage
 
-export type Balken = 'dicht' | 'waerme'
+export type Balken = 'dicht' | 'tauscher'
 
 export interface TeilLage {
   /** Name des Brettteils, z. B. „K1“. */
@@ -37,12 +40,17 @@ export interface Brett {
   ufer: boolean[]
   /** Kante „a-b“ mit a < b. */
   balken: Record<string, Balken>
+  /** Gedruckte Löcher in Wänden. Für die Regeln sind sie offene Kanten, hier stehen sie nur fürs Zeichnen. */
+  loecher: string[]
+  /** Plätze des Endlagerteils und des ummauerten Lagerhofs, zum Einfärben. */
+  endlager: boolean[]
+  lagerhof: boolean[]
   /** Turbinen sitzen auf einer Ecke zwischen drei Plätzen. */
   turbinen: number[][]
   teile: TeilLage[]
 }
 
-export type Phase = 'spiel' | 'platzieren' | 'uebergabe' | 'ende'
+export type Phase = 'aufbau' | 'spiel' | 'platzieren' | 'uebergabe' | 'ende'
 
 export type OffenArt = 'waerme' | 'spaltprodukt' | 'kabelbrand' | 'kesselstein' | 'netzfehler'
 
@@ -64,14 +72,12 @@ export interface Balance {
   frischeRunden: number
   minHandgriffe: number
   mindestRunden: number
-  /** Uran im Zwischenlager zu Beginn. Mehr gibt es nicht. */
-  lagerUran: number
-  /** Absorptions-Chips auf dem Kontrollstab zu Beginn. */
-  stabStart: number
-  /** Elektrizitätswürfel im Vorrat zu Beginn. */
-  vorratStart: number
-  /** Plätze im Endlager. */
-  endlager: number
+  /** Uran, das beim Aufbau aufs Brett kommt. Mehr gibt es nicht. */
+  uran: number
+  /** Kontrollstäbe, die beim Aufbau aufs Brett kommen. */
+  staebe: number
+  /** So viele Elektrizitätswürfel dürfen höchstens im Spiel sein. */
+  elektrizitaet: number
   /** Ab dieser Augenzahl kann ein Elektrizitätswürfel den Trafo versorgen, und nie unter der Netzlast. */
   syncSchwelle: number
   /** Zeigt ein Würfel am Trafo so viel mehr als die Netzlast, gibt es Überspannung. */
@@ -121,20 +127,20 @@ export interface EndInfo {
   kette: string[]
 }
 
+/** Lehranlage, Zweite Anlage, Fünfjahresplan. */
+export type Szenario = 'lehre' | 'zweite' | 'zufall'
+
 export interface GameState {
   version: number
   seed: string
   rng: number
-  szenario: 'lehre' | 'zufall'
+  szenario: Szenario
   solo: boolean
   phase: Phase
   brett: Brett
   plaetze: (Stueck | null)[]
-  lager: number
-  stab: number
-  vorrat: number
-  /** Spaltprodukte und Kesselstein im Endlager. */
-  endlager: number
+  /** Was beim Aufbau noch aufs Brett muss. */
+  kiste: { uran: number; stab: number }
   fluss: { schwarz: number; gruen: number }
   /** Die fünf Verbraucherwürfel dieser Runde. */
   verbraucher: number[]
@@ -167,6 +173,8 @@ export interface GameState {
 export interface Zug {
   von: Ort
   nach: Ort
+  /** Wert eines Stabs, der aus der Kiste gelegt oder an seinem Platz verstellt wird (dann ist von gleich nach). */
+  wert?: number
 }
 
 export interface Step {

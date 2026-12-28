@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { baueBrett, kante, LEHR_TEILE, nachbarn, offeneNachbarn, TEILE, uranWirkt, warmeNachbarn, zonen, zufallsTeile } from './brett.ts'
+import { baueBrett, DURCHGAENGE, kante, LEHR_TEILE, nachbarn, netzOrte, offeneNachbarn, pruefeBrett, pruefeSeite, SONDERTEILE, stabHaelt, TEILE, trafoOrte, uranWirkt, warmeNachbarn, ZWEITE_TEILE, zonen, zufallsTeile } from './brett.ts'
+import { botAufbau } from './bots.ts'
 import { DEFAULT_BALANCE } from './config.ts'
-import { darfUebergeben, LEHR, neuePartie, platziere, rundeBeenden, stilllegen, uebergeben } from './partie.ts'
+import { aufbauFertig, darfUebergeben, LEHR, neuePartie, platziere, rundeBeenden, stilllegen, uebergeben } from './partie.ts'
 import { spielePartie } from './report.ts'
 import { naturRisiko, rundenEndeA, rundenEndeB } from './runde.ts'
 import { alsPartie } from './storage.ts'
 import type { Balken, GameState, Stueck, Teil } from './types.ts'
-import { quelleGrund, ziehe, zielGrund } from './zuege.ts'
+import { quelleGrund, ziehe, zielGrund, ziele } from './zuege.ts'
 
 /** Leeres Brett ohne Teile: breite × hoehe Plätze, auf Wunsch mit Kern, Ufer und Balken. */
 function leer(opt: { breite?: number; hoehe?: number; kern?: number[]; ufer?: boolean; balken?: Record<string, Balken>; turbinen?: number[][] } = {}): GameState {
@@ -20,9 +21,14 @@ function leer(opt: { breite?: number; hoehe?: number; kern?: number[]; ufer?: bo
     kern: Array.from({ length: n }, (_, p) => (opt.kern ?? []).includes(p)),
     ufer: Array.from({ length: n }, (_, p) => Boolean(opt.ufer) && Math.floor(p / breite) === hoehe - 1),
     balken: opt.balken ?? {},
+    loecher: [],
     turbinen: opt.turbinen ?? [],
     teile: [],
+    endlager: Array(n).fill(false),
+    lagerhof: Array(n).fill(false),
   }
+  s.phase = 'spiel'
+  s.kiste = { uran: 0, stab: 0 }
   s.plaetze = Array(n).fill(null)
   s.verbraucher = [3, 3, 3, 3, 3]
   s.netzlast = 3
@@ -45,8 +51,8 @@ describe('Gitter', () => {
     for (let p = 0; p < 24; p++) for (const q of nachbarn(b, p)) expect(nachbarn(b, q)).toContain(p)
   })
 
-  it('Balken: dicht trennt alles, Wärmebalken lässt nur Wärme durch', () => {
-    const s = leer({ balken: { [kante(7, 8)]: 'dicht', [kante(7, 13)]: 'waerme' } })
+  it('Wände: dicht trennt alles, ein Wärmetauscher lässt nur Wärme von Wasser zu Wasser durch', () => {
+    const s = leer({ balken: { [kante(7, 8)]: 'dicht', [kante(7, 13)]: 'tauscher' } })
     expect(offeneNachbarn(s.brett, 7)).not.toContain(8)
     expect(offeneNachbarn(s.brett, 7)).not.toContain(13)
     expect(warmeNachbarn(s.brett, 7)).not.toContain(8)
@@ -63,28 +69,48 @@ describe('Gitter', () => {
     s.plaetze[0] = st('wasser', 1)
     expect(zielGrund(s, 0, 8)).toMatch(/Zonen/)
     expect(zielGrund(s, 0, 23)).toBeNull()
-    // Über eine Ablage geht es in jede Zone.
-    expect(zielGrund(s, 'fluss', 8)).toBeNull()
   })
 
-  it('neun Brettteile mit je zwei Seiten, vier davon mit Lehrseite', () => {
-    expect(TEILE).toHaveLength(9)
+  it('zwölf Brettteile mit je zwei Seiten, drei Sonderteile, die Lehranlage hat sechs', () => {
+    expect(TEILE).toHaveLength(12)
     for (const t of TEILE) expect(t.seiten.length).toBe(2)
-    expect(TEILE.filter((t) => t.seiten.some((x) => x.lehre))).toHaveLength(4)
-    expect(LEHR_TEILE).toHaveLength(4)
+    expect(SONDERTEILE).toEqual(['N', 'E', 'L'])
+    expect(LEHR_TEILE).toHaveLength(6)
+    expect(ZWEITE_TEILE).toHaveLength(9)
   })
 
-  it('Zufallsanlage: 3 × 3 Teile, 9 × 6 Plätze, Kern und Trafos vorhanden, jede Zone erreichbar über Ablagen', () => {
-    for (let i = 0; i < 20; i++) {
+  it('jede Seite eines normalen Teils lässt die vier Durchgänge frei und hängt innen zusammen', () => {
+    for (const t of TEILE.filter((x) => !SONDERTEILE.includes(x.id))) for (const seite of t.seiten) expect(pruefeSeite(seite), `${t.id} ${seite.name}`).toEqual([])
+    expect(pruefeSeite({ name: 'X', text: '', dicht: [DURCHGAENGE.O] })).toContain(`Wand auf dem Durchgang ${DURCHGAENGE.O}`)
+    expect(pruefeSeite({ name: 'X', text: '', dicht: ['0-1', '0-3'] })).toContain('Plätze hängen innen nicht zusammen')
+  })
+
+  it('pruefeBrett findet einen eingemauerten Platz', () => {
+    const ring: Record<string, Balken> = {}
+    for (const q of nachbarn({ breite: 6, hoehe: 4 }, 8)) ring[kante(8, q)] = 'dicht'
+    const s = leer({ balken: ring, ufer: true })
+    expect(pruefeBrett(s.brett, new Set(), [])).toEqual(['Plätze abseits: 8'])
+    expect(pruefeBrett(s.brett, new Set([8]), [])).toEqual([])
+    expect(pruefeBrett(leer().brett, new Set(), [])).toContain('Kein freier Uferplatz')
+  })
+
+  it('alle drei Anlagen sind spielbar: Kern, Trafos, Netz, Endlager und Lagerhof an ihrem Ort', () => {
+    for (let i = 0; i < 30; i++) {
       const teile = zufallsTeile({ rng: 1000 + i })
-      const b = baueBrett(3, 3, teile)
+      const b = baueBrett(3, 4, teile)
       expect(b.breite).toBe(9)
-      expect(b.hoehe).toBe(6)
-      expect(b.kern.filter(Boolean).length).toBeGreaterThanOrEqual(6)
+      expect(b.hoehe).toBe(8)
       expect(b.ufer.filter(Boolean).length).toBe(9)
-      const s = neuePartie({ szenario: 'zufall', spieler: ['A'], seed: `z${i}` })
-      expect(s.plaetze.filter((z) => z?.teil === 'trafo').length).toBeGreaterThanOrEqual(2)
-      expect(s.brett.turbinen.length).toBeGreaterThanOrEqual(3)
+      const trafos = trafoOrte(teile, b.breite)
+      expect(pruefeBrett(b, new Set([...trafos, ...netzOrte(teile, b.breite)]), trafos)).toEqual([])
+    }
+    for (const szenario of ['lehre', 'zweite', 'zufall'] as const) {
+      const s = neuePartie({ szenario, spieler: ['A'], seed: `z-${szenario}` })
+      expect(s.plaetze.filter((z) => z?.teil === 'netz')).toHaveLength(6)
+      expect(s.plaetze.filter((z) => z?.teil === 'trafo').length).toBeGreaterThanOrEqual(1)
+      expect(s.brett.kern.filter(Boolean).length).toBeGreaterThanOrEqual(6)
+      expect(s.brett.endlager.filter(Boolean)).toHaveLength(6)
+      expect(s.brett.lagerhof.filter(Boolean)).toHaveLength(szenario === 'lehre' ? 0 : 4)
     }
   })
 })
@@ -113,17 +139,37 @@ describe('Uran', () => {
     expect(uranWirkt(aussen.brett, aussen.plaetze, 6)).toEqual([])
   })
 
-  it('Absorption auf der Linie unterbricht den Sprung, Absorption daneben verhindert das Heben', () => {
+  it('ein Stab auf der Linie hält Uran auf, das so viel oder mehr zeigt wie er, und daneben verhindert er das Heben', () => {
     const s = leer({ kern: [6, 7, 8, 9] })
     s.plaetze[6] = st('uran', 3)
     s.plaetze[9] = st('uran', 3)
-    s.plaetze[8] = st('absorption')
+    s.plaetze[8] = st('stab', 3)
     expect(uranWirkt(s.brett, s.plaetze, 6)).toEqual([])
+    expect(stabHaelt(s.brett, s.plaetze, 9)).toBe(true)
     const n = rundenEnde(s)
     // Beide nicht gehoben: fallen auf 1 und werfen je ein Spaltprodukt ab.
     expect(n.plaetze[6]!.wert).toBe(1)
     expect(n.plaetze[9]!.wert).toBe(1)
     expect(n.stats.spaltprodukte).toBe(2)
+    // Auf 4 lässt der Stab Uran mit 3 durch: Beide steigen auf 4.
+    s.plaetze[8] = st('stab', 4)
+    expect(uranWirkt(s.brett, s.plaetze, 6)).toEqual([9])
+    expect(stabHaelt(s.brett, s.plaetze, 9)).toBe(false)
+    const m = rundenEndeA(s, true).state
+    expect(m.plaetze[6]!.wert).toBe(4)
+    expect(m.plaetze[9]!.wert).toBe(4)
+  })
+
+  it('Uran heizt nicht durch einen Wärmetauscher und wird durch ihn nicht gehoben', () => {
+    const s = leer({ balken: { [kante(7, 13)]: 'tauscher', [kante(7, 8)]: 'tauscher' } })
+    s.plaetze[7] = st('uran', 4)
+    s.plaetze[8] = st('uran', 1)
+    s.plaetze[13] = st('wasser', 1)
+    s.plaetze[6] = st('wasser', 1)
+    expect(uranWirkt(s.brett, s.plaetze, 7)).toEqual([])
+    const n = rundenEndeA(s, true).state
+    expect(n.plaetze[6]!.wert).toBe(2)
+    expect(n.plaetze[13]!.wert).toBe(1)
   })
 
   it('ein Balken unterbricht die Kernlinie', () => {
@@ -176,20 +222,30 @@ describe('Uran', () => {
 })
 
 describe('Wasser', () => {
-  it('Wasser am Uran geht um 1 auf das höchste Uran zu, auch durch einen Wärmebalken', () => {
-    const s = leer({ balken: { [kante(7, 13)]: 'waerme', [kante(7, 14)]: 'dicht' } })
+  it('Wasser am Uran geht um 1 auf das höchste Uran zu, nicht durch eine dichte Wand', () => {
+    const s = leer({ balken: { [kante(7, 14)]: 'dicht' } })
     s.plaetze[7] = st('uran', 4)
     s.plaetze[8] = st('wasser', 1)
-    s.plaetze[13] = st('wasser', 2)
     s.plaetze[14] = st('wasser', 1)
     s.plaetze[6] = st('wasser', 6)
-    s.plaetze[12] = st('absorption')
     const n = rundenEndeA(s, true).state
     expect(n.plaetze[8]!.wert).toBe(2)
-    expect(n.plaetze[13]!.wert).toBe(3)
     expect(n.plaetze[14]!.wert).toBe(1)
     // Heißer als das Uran: kühlt um 1.
     expect(n.plaetze[6]!.wert).toBe(5)
+  })
+
+  it('Wasser gleicht sich durch einen Wärmetauscher an, nicht durch eine dichte Wand', () => {
+    const s = leer({ balken: { [kante(0, 1)]: 'tauscher', [kante(3, 4)]: 'dicht' } })
+    s.plaetze[0] = st('wasser', 5)
+    s.plaetze[1] = st('wasser', 2)
+    s.plaetze[3] = st('wasser', 5)
+    s.plaetze[4] = st('wasser', 2)
+    const n = rundenEndeA(s, true).state
+    expect(n.plaetze[0]!.wert).toBe(4)
+    expect(n.plaetze[1]!.wert).toBe(3)
+    expect(n.plaetze[3]!.wert).toBe(5)
+    expect(n.plaetze[4]!.wert).toBe(2)
   })
 
   it('Wasser ohne Uran gleicht sich um 1 an Wasser an, das 2 oder mehr abweicht', () => {
@@ -221,18 +277,32 @@ describe('Wasser', () => {
   })
 
   it('Wasser aus dem Fluss bringt erst schwarze Chips mit, schmutziges Wasser gibt beim Kochen Kesselstein', () => {
-    const s = leer()
+    const s = leer({ ufer: true })
     s.fluss = { schwarz: 1, gruen: 1 }
-    const r1 = ziehe(s, { von: 'fluss', nach: 8 })
+    const r1 = ziehe(s, { von: 'fluss', nach: 20 })
     if (!r1.ok) throw new Error(r1.grund)
-    expect(r1.state.plaetze[8]?.schmutzig).toBe(true)
-    const r2 = ziehe(r1.state, { von: 'fluss', nach: 9 })
+    expect(r1.state.plaetze[20]?.schmutzig).toBe(true)
+    const r2 = ziehe(r1.state, { von: 'fluss', nach: 22 })
     if (!r2.ok) throw new Error(r2.grund)
-    expect(r2.state.plaetze[9]?.verseucht).toBe(true)
+    expect(r2.state.plaetze[22]?.verseucht).toBe(true)
     const t = r2.state
-    t.plaetze[7] = st('uran', 4)
+    t.plaetze[14] = st('uran', 4)
     const a = rundenEndeA(t, true).state
-    expect(a.offen.some((o) => o.art === 'kesselstein' && o.von === 8)).toBe(true)
+    expect(a.offen.some((o) => o.art === 'kesselstein' && o.von === 20)).toBe(true)
+  })
+
+  it('aus dem Fluss nur ans Ufer, in den Fluss nur vom Ufer, Spaltprodukte nie', () => {
+    const s = leer({ ufer: true })
+    expect(zielGrund(s, 'fluss', 8)).toMatch(/Ufer/)
+    expect(zielGrund(s, 'fluss', 19)).toBeNull()
+    s.plaetze[8] = st('wasser', 3)
+    s.plaetze[19] = st('wasser', 3)
+    s.plaetze[20] = st('schwarz', 0, true)
+    s.plaetze[21] = st('schwarz')
+    expect(zielGrund(s, 8, 'fluss')).toMatch(/Ufer/)
+    expect(zielGrund(s, 19, 'fluss')).toBeNull()
+    expect(zielGrund(s, 20, 'fluss')).toMatch(/Spaltprodukt/)
+    expect(zielGrund(s, 21, 'fluss')).toBeNull()
   })
 })
 
@@ -307,12 +377,12 @@ describe('Turbine und Netz', () => {
 })
 
 describe('Verseuchung', () => {
-  it('breitet sich je Runde um einen Platz aus, nicht auf Uran und Absorber, nicht durch Balken', () => {
+  it('breitet sich je Runde um einen Platz aus, nicht auf Uran und Stäbe, nicht durch Wände', () => {
     const s = leer({ balken: { [kante(7, 8)]: 'dicht' } })
     s.plaetze[7] = st('schwarz', 0, true)
     s.plaetze[6] = st('wasser', 1)
     s.plaetze[8] = st('wasser', 1)
-    s.plaetze[1] = st('absorption')
+    s.plaetze[1] = st('stab', 2)
     s.plaetze[0] = st('wasser', 1)
     const n = rundenEndeB(s, true).state
     expect(n.plaetze[6]!.verseucht).toBe(true)
@@ -343,13 +413,15 @@ describe('Verseuchung', () => {
     expect(n.plaetze[8]!.verseucht).toBe(true)
   })
 
-  it('verseuchte Elektrizität kommt nicht zurück in den Vorrat, Spaltprodukte nur ins Endlager', () => {
+  it('Elektrizität kommt nicht zurück, neue nur an den Trafo und nur bis zum Höchststand', () => {
     const s = leer()
-    s.plaetze[7] = st('elektrizitaet', 1, true)
-    s.plaetze[8] = st('schwarz', 0, true)
-    expect(zielGrund(s, 7, 'vorrat')).toMatch(/verseucht/)
-    expect(zielGrund(s, 8, 'fluss')).toMatch(/Endlager/)
-    expect(zielGrund(s, 8, 'endlager')).toBeNull()
+    s.balance = { ...s.balance, elektrizitaet: 2 }
+    s.plaetze[7] = st('trafo')
+    s.plaetze[0] = st('elektrizitaet', 1, true)
+    expect(zielGrund(s, 0, 'vorrat')).toMatch(/zurück/)
+    expect(ziele(s, 'vorrat').sort((a, b) => Number(a) - Number(b))).toEqual(offeneNachbarn(s.brett, 7).sort((a, b) => a - b))
+    s.plaetze[23] = st('elektrizitaet', 1)
+    expect(quelleGrund(s, 'vorrat')).toMatch(/2 Elektrizitätswürfel/)
   })
 })
 
@@ -417,8 +489,49 @@ describe('Ablauf', () => {
     expect(r.state.wassili).toBe(false)
   })
 
+  it('Aufbau: Uran und Stäbe kostenlos aus der Kiste, Stabwert frei, dann anfahren', () => {
+    let s = neuePartie({ szenario: 'zweite', spieler: ['A'], seed: 'a' })
+    expect(s.phase).toBe('aufbau')
+    expect(s.kiste).toEqual({ uran: 3, stab: 3 })
+    expect(quelleGrund(s, 'fluss')).toMatch(/Lager/)
+    expect(aufbauFertig(s).ok).toBe(false)
+    const frei = s.plaetze.map((z, p) => (z ? -1 : p)).filter((p) => p >= 0)
+    const griffe = s.handgriffe
+    for (const [i, von] of (['kiste-uran', 'kiste-uran', 'kiste-uran', 'kiste-stab', 'kiste-stab', 'kiste-stab'] as const).entries()) {
+      const r = ziehe(s, { von, nach: frei[i], wert: 2 })
+      if (!r.ok) throw new Error(r.grund)
+      s = r.state
+    }
+    expect(s.handgriffe).toBe(griffe)
+    expect(s.plaetze[frei[3]]).toEqual(st('stab', 2))
+    const um = ziehe(s, { von: frei[0], nach: frei[10] })
+    if (!um.ok) throw new Error(um.grund)
+    expect(um.state.handgriffe).toBe(griffe)
+    const r = aufbauFertig(s)
+    if (!r.ok) throw new Error(r.grund)
+    expect(r.state.phase).toBe('spiel')
+    expect(quelleGrund(r.state, 'kiste-uran')).toMatch(/leer/)
+    // Im Spiel kostet Verstellen einen Handgriff.
+    const v = ziehe(r.state, { von: frei[3], nach: frei[3], wert: 5 })
+    if (!v.ok) throw new Error(v.grund)
+    expect(v.state.plaetze[frei[3]]!.wert).toBe(5)
+    expect(v.state.handgriffe).toBe(griffe - 1)
+  })
+
+  it('der Bot legt das Lager sicher an: gelagertes Uran hat einen Stab auf 1 daneben', () => {
+    for (const szenario of ['zweite', 'zufall'] as const) {
+      for (let i = 0; i < 10; i++) {
+        const s = botAufbau(neuePartie({ szenario, spieler: ['A'], seed: `b${i}` }))
+        expect(s.phase).toBe('spiel')
+        expect(s.kiste).toEqual({ uran: 0, stab: 0 })
+        expect(s.plaetze.filter((z) => z?.teil === 'uran')).toHaveLength(3)
+        expect(s.plaetze.filter((z) => z?.teil === 'stab')).toHaveLength(3)
+      }
+    }
+  })
+
   it('Handgriffe werden ab der vierten Runde einer Schicht weniger, nie unter 5', () => {
-    let s = neuePartie({ szenario: 'zufall', spieler: ['A'], seed: 'h' })
+    let s = botAufbau(neuePartie({ szenario: 'zufall', spieler: ['A'], seed: 'h' }))
     const griffe: number[] = []
     for (let i = 0; i < 6 && s.phase === 'spiel'; i++) {
       griffe.push(s.handgriffe)
@@ -457,7 +570,11 @@ describe('Ablauf', () => {
       expect(s.plaetze[p]).toBeNull()
       expect(s.brett.kern[p]).toBe(true)
     }
-    expect(zielGrund(s, 'lager', LEHR.uran[0])).toBeNull()
+    expect(s.phase).toBe('spiel')
+    for (const p of LEHR.lagerUran) expect(s.plaetze[p]).toEqual(st('uran', 1))
+    for (const p of LEHR.lagerStaebe) expect(s.plaetze[p]).toEqual(st('stab', 1))
+    for (const p of LEHR.lagerUran) expect(stabHaelt(s.brett, s.plaetze, p)).toBe(true)
+    expect(zielGrund(s, LEHR.lagerUran[0], LEHR.uran[0])).toBeNull()
   })
 
   it('Spielstände: gültige Partie wird geladen, alte Fassungen nicht', () => {
@@ -473,7 +590,9 @@ describe('Ablauf', () => {
       expect(e.abgebrochen).toBe(false)
       expect(e.runden).toBeGreaterThan(3)
     }
-    const l = spielePartie({ seed: 'lehr', szenario: 'lehre', arten: ['vorsichtig'] })
-    expect(l.abgebrochen).toBe(false)
+    for (const szenario of ['lehre', 'zweite'] as const) {
+      const l = spielePartie({ seed: 'lehr', szenario, arten: ['vorsichtig'] })
+      expect(l.abgebrochen).toBe(false)
+    }
   }, 60_000)
 })

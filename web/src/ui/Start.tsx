@@ -94,12 +94,17 @@ export function StartBild({ offen, namen, erstes, onWeiter, onNeu, onRegeln, onB
           <label className={szenario === 'lehre' ? 'an' : ''}>
             <input type="radio" name="szenario" checked={szenario === 'lehre'} onChange={() => setSzenario('lehre')} />
             <b>Lehranlage</b>
-            <span>Vier Brettteile mit Lehrseite, Wassili erklärt die ersten Runden</span>
+            <span>Sechs Brettteile mit Lehrseite, Wassili erklärt die ersten Runden</span>
+          </label>
+          <label className={szenario === 'zweite' ? 'an' : ''}>
+            <input type="radio" name="szenario" checked={szenario === 'zweite'} onChange={() => setSzenario('zweite')} />
+            <b>Zweite Anlage</b>
+            <span>Neun Brettteile, immer gleich, mit Wärmetauscher. Du legst das Lager selbst an</span>
           </label>
           <label className={szenario === 'zufall' ? 'an' : ''}>
             <input type="radio" name="szenario" checked={szenario === 'zufall'} onChange={() => setSzenario('zufall')} />
             <b>Fünfjahresplan</b>
-            <span>Neun Brettteile, verdeckt gemischt, jede Anlage anders</span>
+            <span>Zwölf Brettteile, verdeckt gemischt, jede Anlage anders</span>
           </label>
         </fieldset>
         <fieldset className="namen">

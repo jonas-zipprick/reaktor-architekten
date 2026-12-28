@@ -5,10 +5,9 @@ export const DEFAULT_BALANCE: Balance = {
   frischeRunden: 3,
   minHandgriffe: 5,
   mindestRunden: 1,
-  lagerUran: 4,
-  stabStart: 3,
-  vorratStart: 4,
-  endlager: 8,
+  uran: 3,
+  staebe: 3,
+  elektrizitaet: 4,
   syncSchwelle: 4,
   ueberspannungAb: 3,
   verbraucher: 5,
@@ -24,11 +23,15 @@ export const DEFAULT_BALANCE: Balance = {
 
 /** Was die Lehranlage anders hat als der Fünfjahresplan. */
 export const LEHR_BALANCE: Partial<Balance> = {
-  lagerUran: 3,
-  stabStart: 2,
-  vorratStart: 1,
-  endlager: 4,
+  staebe: 2,
+  elektrizitaet: 2,
   brennstoff: 8,
+}
+
+/** Was die Zweite Anlage anders hat als der Fünfjahresplan. */
+export const ZWEITE_BALANCE: Partial<Balance> = {
+  elektrizitaet: 3,
+  brennstoff: 10,
 }
 
 export function mergeBalance(patch: unknown, basis: Balance = DEFAULT_BALANCE): Balance {
@@ -42,7 +45,7 @@ export function mergeBalance(patch: unknown, basis: Balance = DEFAULT_BALANCE): 
   return next
 }
 
-/** Nur die Werte, die vom Standard abweichen. So bleibt eine Einstellung aus dem Büro auf beiden Anlagen sinnvoll. */
+/** Nur die Werte, die vom Standard abweichen. So bleibt eine Einstellung aus dem Büro auf allen Anlagen sinnvoll. */
 export function abweichung(b: Balance): Partial<Balance> {
   const out: Partial<Balance> = {}
   for (const key of Object.keys(DEFAULT_BALANCE) as (keyof Balance)[]) if (b[key] !== DEFAULT_BALANCE[key]) out[key] = b[key]

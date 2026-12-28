@@ -2,10 +2,11 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { availableParallelism } from 'node:os'
 import { fasseZusammen, quantil, schnitt, spielePartie, type PartieErgebnis } from '../src/game/report.ts'
 import type { BotArt } from '../src/game/bots.ts'
-import type { Balance } from '../src/game/types.ts'
+import type { Balance, Szenario } from '../src/game/types.ts'
+import { SZENARIO_NAME } from '../src/game/partie.ts'
 
 /*
- * node sim/run.ts [Partien] [--b schluessel=wert,...] [--nur lehre|zufall] [--art vorsichtig,...] [--hotseat]
+ * node sim/run.ts [Partien] [--b schluessel=wert,...] [--nur lehre|zweite|zufall] [--art vorsichtig,...] [--hotseat]
  */
 const args = process.argv.slice(2)
 const wert = (name: string) => {
@@ -15,7 +16,7 @@ const wert = (name: string) => {
 
 interface Auftrag {
   seed: string
-  szenario: 'lehre' | 'zufall'
+  szenario: Szenario
   arten: BotArt[]
 }
 
@@ -41,7 +42,7 @@ if (!isMainThread) {
   const arten = (wert('--art')?.split(',') ?? ['vorsichtig', 'gierig', 'wechselnd', 'planlos']) as BotArt[]
   const patch = balancePatch(wert('--b'))
   const auftraege: Auftrag[] = []
-  for (const szenario of ['lehre', 'zufall'] as const) {
+  for (const szenario of ['lehre', 'zweite', 'zufall'] as const) {
     if (nur && nur !== szenario) continue
     for (let i = 0; i < partien; i++) {
       if (args.includes('--hotseat')) {
@@ -72,24 +73,26 @@ if (!isMainThread) {
     console.log(`${''.padEnd(22)} ${Object.entries(z.ursachen).map(([k, v]) => `${k}: ${v}`).join(' · ')}`)
   }
   if (args.includes('--hotseat')) {
-    for (const sz of ['lehre', 'zufall']) {
+    for (const sz of ['lehre', 'zweite', 'zufall'] as const) {
       const ps = ergebnisse.filter((e) => e.szenario === sz)
       if (ps.length === 0) continue
-      zeile(`${sz} Hotseat`, ps)
+      zeile(`${SZENARIO_NAME[sz]} Hotseat`, ps)
       for (const art of ['vorsichtig', 'gierig', 'wechselnd'] as const) {
         const r = ps.map((p) => p.rubel[p.arten.indexOf(art)])
         const siege = ps.filter((p) => p.rubel[p.arten.indexOf(art)] === Math.max(...p.rubel)).length
-        const taeter = ps.filter((p) => !p.abgebrochen && p.arten[p.taeter] === art).length
+        const taeter = ps.filter((p) => (p.ende.ende?.art === 'schmelze' || p.ende.ende?.art === 'verseucht') && p.arten[p.taeter] === art).length
         console.log(`   ${art.padEnd(12)} Rubel ${schnitt(r).toFixed(0)} (Median ${quantil(r, 0.5)}) Siege ${((siege / ps.length) * 100).toFixed(0)}% Schmelzen ${((taeter / ps.length) * 100).toFixed(0)}%`)
       }
     }
   } else {
-    for (const sz of ['lehre', 'zufall']) for (const art of arten) {
-      const ps = ergebnisse.filter((e) => e.szenario === sz && e.arten[0] === art)
-      if (ps.length) zeile(`${sz} ${art}`, ps)
+    for (const sz of ['lehre', 'zweite', 'zufall'] as const) {
+      for (const art of arten) {
+        const ps = ergebnisse.filter((e) => e.szenario === sz && e.arten[0] === art)
+        if (ps.length) zeile(`${SZENARIO_NAME[sz]} ${art}`, ps)
+      }
+      const ps = ergebnisse.filter((e) => e.szenario === sz)
+      if (ps.length > 1) zeile(`${SZENARIO_NAME[sz]} alle`, ps)
     }
   }
-  const alle = ergebnisse.filter((e) => e.szenario === 'zufall')
-  if (alle.length) console.log(`Fünfjahresplan gesamt: Median ${quantil(alle.map((p) => p.runden), 0.5)} Runden, 10 % bis ${quantil(alle.map((p) => p.runden), 0.1)}, 90 % bis ${quantil(alle.map((p) => p.runden), 0.9)}`)
   console.log(`${auftraege.length} Partien in ${((Date.now() - start) / 1000).toFixed(0)} s`)
 }

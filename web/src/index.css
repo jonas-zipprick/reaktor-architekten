@@ -477,6 +477,58 @@ p {
   opacity: 0.8;
 }
 
+.teilname.sonder {
+  font-size: 0.36px;
+  fill: #6b5a3c;
+  opacity: 0.95;
+}
+
+.teilname.hell {
+  fill: #e9dcc0;
+}
+
+.ansage.hand:has(.stabwahl) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  align-content: center;
+}
+
+.ansage.hand:has(.stabwahl) .satz {
+  flex-basis: 100%;
+}
+
+.stabwahl {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.stabwahl-wort {
+  font: 700 12px var(--schmal);
+  margin-right: 2px;
+}
+
+.stabwert {
+  min-width: 34px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 7px;
+  background: #8d939a;
+  color: #fff;
+  font: 700 16px var(--schmal);
+  box-shadow: 0 2px 0 #5d6269;
+}
+
+.stabwert.an {
+  background: #3e444b;
+  box-shadow: 0 0 0 2px var(--senf), 0 2px 0 #23272b;
+}
+
+.stabwert.zeigt {
+  animation: ablagezeigt 0.75s ease-in-out infinite alternate;
+}
+
 .fluss-wasser {
   fill: #6aa3c4;
 }
@@ -551,52 +603,17 @@ p {
   color: var(--senf);
 }
 
-.netz-reihe {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.netz-satz {
+  font-size: 14px;
 }
 
-.verbraucher {
-  display: flex;
-  gap: 2px;
-}
-
-.verbraucher svg {
-  width: 24px;
-  height: 26px;
-}
-
-.pfeil {
-  font: 400 14px var(--titel);
-  opacity: 0.8;
-  white-space: nowrap;
-}
-
-.netzlast {
-  display: grid;
-  justify-items: center;
-  margin-left: auto;
-}
-
-.netzlast svg {
-  width: 34px;
-  height: 36px;
-}
-
-.netzlast small {
-  font: 700 11px var(--schmal);
-  opacity: 0.8;
-}
-
-.netzzahl {
-  font: 400 0.7px var(--titel);
-  fill: #fff;
+.netz-satz b {
+  color: var(--senf);
 }
 
 .ablagen {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: 8px;
 }
 
@@ -672,11 +689,6 @@ p {
   max-width: 100%;
 }
 
-.endlager-plaetze {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-}
 
 .endlager-plaetze i,
 .brennstoff-leiste i {
@@ -1723,7 +1735,7 @@ td {
   .seitenleiste .ablagen {
     grid-column: 2;
     grid-row: 1 / span 2;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
     align-items: start;
   }
 }
@@ -1848,7 +1860,7 @@ td {
   }
 
   .seitenleiste .ablagen {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   }
 
   .fuss {
@@ -1876,6 +1888,15 @@ td {
 
   .ansage.tipp {
     font-size: 15.5px;
+  }
+
+  .stabwahl-wort {
+    display: none;
+  }
+
+  .stabwert {
+    min-width: 31px;
+    min-height: 34px;
   }
 
   .mitte {

@@ -42,7 +42,7 @@ export function App() {
     setEinst({ ...einst, namen: spieler })
     spiel.beginne({ szenario, spieler, seed, balance: einst.balance })
     setAmTisch(true)
-    setOffen(szenario === 'zufall' ? 'lieferung' : null)
+    setOffen(szenario !== 'lehre' ? 'lieferung' : null)
   }
 
   const lehrt = Boolean(s && s.szenario === 'lehre' && !einst.einfuehrungFertig && (s.phase === 'spiel' || s.phase === 'platzieren'))
