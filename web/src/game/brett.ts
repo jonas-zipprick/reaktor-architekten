@@ -62,26 +62,18 @@ export function zonen(b: Brett): number[] {
 }
 
 /**
- * Uran, das Uran auf p hebt: direkte offene Nachbarn und im Kern entlang der sechs Linien bis zum nächsten Uran.
- * Ein Stab auf der Linie lässt nur Uran vorbei, das weniger zeigt als er.
+ * Uran, das Uran auf p hebt: jedes Uran direkt daneben, und jedes Uran, das mit p denselben Stab berührt,
+ * wenn es weniger zeigt als der Stab. Alles nur über offene Kanten.
  */
 export function uranWirkt(b: Brett, plaetze: (Stueck | null)[], p: number): number[] {
   const out = new Set<number>()
-  for (const r of RICHTUNGEN) {
-    let von = p
-    let schwelle = Infinity
-    for (;;) {
-      const q = schritt(b, von, r)
-      if (q === null || balkenZwischen(b, von, q)) break
-      const z = plaetze[q]
-      if (z?.teil === 'uran') {
-        if (z.wert < schwelle) out.add(q)
-        break
-      }
-      // Außerhalb des Kerns wirkt Uran nur auf den direkten Nachbarn.
-      if (!b.kern[p] || !b.kern[q]) break
-      if (z?.teil === 'stab') schwelle = Math.min(schwelle, z.wert)
-      von = q
+  for (const q of offeneNachbarn(b, p)) {
+    const z = plaetze[q]
+    if (z?.teil === 'uran') out.add(q)
+    if (z?.teil !== 'stab') continue
+    for (const r of offeneNachbarn(b, q)) {
+      const u = plaetze[r]
+      if (r !== p && u?.teil === 'uran' && u.wert < z.wert) out.add(r)
     }
   }
   return [...out]
@@ -92,18 +84,6 @@ export const stabHaelt = (b: Brett, plaetze: (Stueck | null)[], p: number): bool
   const u = plaetze[p]
   if (!u) return false
   return offeneNachbarn(b, p).some((q) => plaetze[q]?.teil === 'stab' && u.wert >= plaetze[q]!.wert)
-}
-
-/** Die Linie im Kern von p in Richtung r: alle Plätze bis vor das Ende. */
-export function kernLinie(b: Brett, p: number, r: Richtung): number[] {
-  const out: number[] = []
-  let von = p
-  for (;;) {
-    const q = schritt(b, von, r)
-    if (q === null || balkenZwischen(b, von, q) || !b.kern[q] || !b.kern[p]) return out
-    out.push(q)
-    von = q
-  }
 }
 
 /* ---------- Brettteile ---------- */

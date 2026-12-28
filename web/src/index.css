@@ -1703,40 +1703,31 @@ td {
 
 /* Foldable aufgeklappt und kleinere Fenster */
 
-@media (max-aspect-ratio: 5/4) {
+@media (max-aspect-ratio: 6/5) {
+  /* Hochformat: Das Brett füllt alles über einer flachen Leiste aus Netz, Ablage und Brennstoff. */
   .spielflaeche {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    align-content: space-evenly;
-    gap: 8px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 6px;
   }
 
   .brett-svg {
-    height: auto;
-    max-height: calc(100dvh - 470px);
+    height: 100%;
   }
 
   .seitenleiste {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr);
-    grid-template-rows: auto auto;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
     overflow: visible;
   }
 
-  .seitenleiste .netz {
-    grid-row: 1;
-  }
-
-  .seitenleiste .brennstoff {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
   .seitenleiste .ablagen {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-    align-items: start;
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  }
+
+  .seitenleiste .ablage {
+    min-height: 0;
   }
 }
 
@@ -1850,17 +1841,39 @@ td {
   }
 
   .seitenleiste {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
   }
 
-  .seitenleiste .brennstoff,
-  .seitenleiste .ablagen {
-    grid-column: 1;
-    grid-row: auto;
+  .seitenleiste .brennstoff {
+    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
   }
 
   .seitenleiste .ablagen {
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    gap: 6px;
+  }
+
+  .brennstoff-leiste {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+
+  .brennstoff-leiste i {
+    width: 10px;
+    height: 10px;
+  }
+
+  .netz {
+    padding: 6px 8px 7px;
+  }
+
+  .netz-kopf {
+    font-size: 12px;
   }
 
   .fuss {
@@ -1900,7 +1913,7 @@ td {
   }
 
   .mitte {
-    height: 134px;
+    height: 152px;
   }
 
   .hebel {

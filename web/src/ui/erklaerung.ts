@@ -7,11 +7,11 @@ export const TEIL_TEXT: Record<Teil, string> = {
   wasser:
     'Ein Würfel. Mit 1 ist er Wasser, ab 2 ist er Dampf. Neues Wasser kommt aus dem Fluss ans Ufer. Am Rundenende geht er um 1 auf das höchste Uran daneben zu: Liegt er darunter, wird er wärmer, liegt er darüber, kühlt er ab. Uran wirkt nur über offene Kanten, nicht durch einen Wärmetauscher. Ohne Uran daneben gleicht er sich um 1 an Wasser daneben an, das 2 oder mehr abweicht, auch durch einen Wärmetauscher.',
   uran:
-    'Ein Würfel, der beim Aufbau mit 1 aufs Brett kommt. Jedes Uran, das es erreicht, hebt es am Rundenende um 1: direkt daneben und im Reaktorkern auch über leere Plätze hinweg, entlang der sechs Linien. Wird es nicht gehoben, fällt es auf 1. Fällt es von 2 oder mehr, oder steht es nach dem Rundenende auf 6, fällt ein Spaltprodukt daneben. Was über 6 hinausginge, fällt als Wärme daneben. Ein Stab daneben hält es auf, wenn es so viel oder mehr zeigt wie der Stab. Bewegen lässt es sich nur mit 1.',
+    'Ein Würfel, der beim Aufbau mit 1 aufs Brett kommt. Jedes Uran, das es erreicht, hebt es am Rundenende um 1: direkt daneben, oder über einen Stab, den beide berühren, wenn es weniger zeigt als der Stab. Über eine Lücke wirkt es nicht. Wird es nicht gehoben, fällt es auf 1. Fällt es von 2 oder mehr, oder steht es nach dem Rundenende auf 6, fällt ein Spaltprodukt daneben. Was über 6 hinausginge, fällt als Wärme daneben. Ein Stab daneben hält es auf, wenn es so viel oder mehr zeigt wie der Stab. Bewegen lässt es sich nur mit 1.',
   elektrizitaet:
     'Ein Würfel an einer Turbine. Neu kommt er mit 1 direkt neben einen Trafo. Jeder Dampfwürfel an derselben Turbine hebt ihn am Rundenende um 1. Liegt er an einem Trafo und zeigt mindestens 4 und mindestens die Netzlast, liefert er: Er sinkt um 1 und bringt so viele Rubel, wie die Netzlast zeigt. Über 6 gibt es Kabelbrand.',
   stab:
-    'Ein Kontrollstab, ein grauer Würfel. Uran direkt daneben, das so viel oder mehr zeigt wie er, wird am Rundenende nicht gehoben und fällt auf 1. Im Kern lässt er die Linie eines Urans nur vorbei, wenn es weniger zeigt als er. Auf 1 hält er alles auf, auf 4 lässt er einen Reaktor bis 4 laufen. Verstellen kostet einen Handgriff. Er wird nie verseucht.',
+    'Ein Kontrollstab, ein grauer Würfel. Uran direkt daneben, das so viel oder mehr zeigt wie er, wird am Rundenende nicht gehoben und fällt auf 1. Zwei Uran, die ihn berühren, verbindet er: Uran, das weniger zeigt als er, hebt durch ihn hindurch das andere. Auf 1 hält er alles auf, auf 4 lässt er einen Reaktor bis 4 laufen. Verstellen kostet einen Handgriff. Er wird nie verseucht.',
   waerme:
     'Wärme, die aus übervollem Uran gefallen ist. Am Rundenende hebt sie das kälteste Wasser daneben um 1 und ist verbraucht, nur über offene Kanten. Ohne Wasser daneben bleibt sie liegen. Vom Ufer aus darf sie in den Fluss.',
   schwarz:
@@ -75,7 +75,7 @@ export function ortInfo(s: GameState, o: Ort): Info {
     if (z.schmutzig) absaetze.push('Der schwarze Chip darunter kam aus dem Fluss. Kocht das Wasser zum ersten Mal, fällt er als Kesselstein daneben.')
   } else absaetze.push('Ein freier Platz.')
   const lage: string[] = []
-  if (b.kern[o]) lage.push('Er gehört zum Reaktorkern. Uran im Kern hebt Uran auch über leere Plätze hinweg. Der Rand des Kerns lässt keine Verseuchung nach außen.')
+  if (b.kern[o]) lage.push('Er gehört zum Reaktorkern. Der Rand des Kerns lässt keine Verseuchung nach außen.')
   if (b.ufer[o]) lage.push('Er liegt am Ufer. Wasser hier kühlt am Rundenende um 1. Ist es verseucht, gelangt dabei eine grüne Scheibe in den Fluss.')
   if (b.turbinen.some((t) => t.includes(o))) lage.push('An seiner Ecke sitzt eine Turbine. Dampf hier hebt einen Elektrizitätswürfel an derselben Turbine.')
   if (b.endlager[o]) lage.push('Er gehört zum Endlager: sechs Plätze hinter einer Mauer mit zwei Löchern. Hier liegen Spaltprodukte am besten. Was am Loch liegt, verseucht den Platz davor.')

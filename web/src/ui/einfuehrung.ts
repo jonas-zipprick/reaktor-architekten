@@ -48,19 +48,21 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
     if (ziel !== undefined && von !== undefined && geht(s, von, ziel)) {
       return imKern.length === 0
         ? { text: 'Ich habe das Lager im Endlager angelegt, oben links: Uran mit 1, daneben Stäbe auf 1, die es aufhalten. Trag ein Uran auf den leuchtenden Platz im Reaktorkern. Uran darf man bewegen, solange es 1 zeigt.', von, nach: ziel }
-        : { text: 'Noch ein Uran, zwei Plätze weiter in derselben Reihe. Im Kern hebt Uran anderes Uran auch über die Lücke hinweg, jede Runde um 1.', von, nach: ziel }
+        : { text: 'Noch ein Uran, zwei Plätze weiter in derselben Reihe. Über die Lücke wirken die beiden noch nicht: Uran hebt nur Uran direkt daneben, oder über einen Stab dazwischen.', von, nach: ziel }
     }
   }
 
   const luecke = P[LEHR.luecke]
   const hoch = Math.max(0, ...imKern.filter((p) => !stabHaelt(B, P, p)).map((p) => P[p]!.wert))
-  if (luecke === null && (hoch >= 4 || (schmilzt && hoch > 0))) {
+  if (luecke === null && imKern.length >= 2) {
     // Den Stab nehmen, ohne den das Lager sicher bleibt.
     const sicher = (r: number) => imLager.every((u) => offeneNachbarn(B, u).some((q) => q !== r && P[q]?.teil === 'stab' && P[q]!.wert <= P[u]!.wert))
     const lagerStaebe = staebe.filter((r) => !B.kern[r])
     const stab = lagerStaebe.find(sicher) ?? lagerStaebe[0]
     if (stab !== undefined && geht(s, stab, LEHR.luecke)) {
-      return { text: `Das Uran zeigt ${hoch}. Trag einen Stab aus dem Lager in die Lücke. Er steht auf 1 und hält beide Uran auf: Sie fallen am Rundenende auf 1, und dabei fällt je ein Spaltprodukt.`, von: stab, nach: LEHR.luecke }
+      return hoch > 1 || schmilzt
+        ? { text: `Das Uran zeigt ${hoch}. Trag einen Stab aus dem Lager in die Lücke. Er steht auf 1 und hält beide Uran auf: Sie fallen am Rundenende auf 1, und dabei fällt je ein Spaltprodukt.`, von: stab, nach: LEHR.luecke }
+        : { text: 'Trag einen Stab aus dem Lager in die Lücke. Jetzt sind die beiden Uran über ihn verbunden. Auf 1 lässt er aber nichts durch.', von: stab, nach: LEHR.luecke }
     }
   }
 
@@ -75,7 +77,7 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
     }
   }
   if (alleKalt && luecke?.teil === 'stab' && luecke.wert === 1 && s.handgriffe > 0) {
-    return { text: 'Das Uran ist auf 1 gefallen. Dreh den Stab in der Lücke auf 4: Tipp ihn an und wähl die 4. Dann laufen die Uran bis 4 und schalten sich selbst ab.', von: LEHR.luecke, nach: LEHR.luecke, wert: 4 }
+    return { text: 'Dreh den Stab in der Lücke auf 4: Tipp ihn an und wähl die 4. Uran unter 4 wirkt durch ihn hindurch, dann heben sich beide jede Runde um 1. Bei 4 hält er sie auf, sie fallen auf 1 und fangen von vorn an.', von: LEHR.luecke, nach: LEHR.luecke, wert: 4 }
   }
 
   const ecke = B.turbinen[0] ?? []

@@ -32,7 +32,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel in die Schicht
 
 Das Brett besteht aus **Brettteilen** mit je 6 Plätzen in 2 Reihen zu 3, jede zweite Reihe um einen halben Platz versetzt. Teile werden nie gedreht, nur umgedreht. Auf den Teilen sind gedruckt:
 
-- **Reaktorkern** (gelb). Im Kern wirkt Uran entlang der sechs Linien über leere Plätze hinweg, und sein Rand lässt Verseuchung nicht nach außen.
+- **Reaktorkern** (gelb). Sein Rand lässt Verseuchung nicht nach außen. Was im Kern verseucht wird, bleibt im Kern.
 - **Dichte Wand** (braun) auf Kanten. Durch sie wirkt nichts, und Handgriffe gehen nicht hindurch.
 - **Loch** (eine Lücke in einer Wand, mit Pfeil gedruckt). Die Kante ist offen: Handgriffe tragen hindurch, Uran wirkt hindurch, und auch die Verseuchung geht hindurch.
 - **Wärmetauscher** (orange gestrichelt) auf Kanten. Nur Wasser heizt Wasser hindurch, ohne es zu verseuchen. Uran heizt nicht hindurch. Für alles andere, auch für Handgriffe, ist er dicht.
@@ -76,7 +76,7 @@ In jedem Level: Trafos auf ihre Plätze, Fluss 2 schwarze Chips, Netzlast 3, die
 
 ## Kontrollstäbe
 
-- **Im Kern, entlang der Linie:** Die Linie eines Urans geht an einem Stab vorbei, wenn das Uran weniger zeigt als der Stab. Zeigt es gleich viel oder mehr, endet die Linie am Stab.
+- **Dazwischen:** Zwei Uran, die denselben Stab berühren, sind über ihn verbunden. Durch den Stab hebt nur Uran, das weniger zeigt als der Stab. Das gilt überall auf dem Brett, auch um die Ecke, aber nur über offene Kanten.
 - **Direkt daneben:** Uran, das gleich viel oder mehr zeigt als ein Stab direkt daneben, wird nicht gehoben.
 - **Stab auf 1** hält jedes Uran auf. **Stab auf 4** lässt einen Reaktor bis 4 laufen, dann schaltet er sich ab: Das Uran fällt auf 1, und es fallen Spaltprodukte.
 - **Verstellen:** Den Wert eines liegenden Stabs zu ändern kostet einen Handgriff. Trägt man ihn weg, behält er seinen Wert.
@@ -107,7 +107,7 @@ In jedem Level: Trafos auf ihre Plätze, Fluss 2 schwarze Chips, Netzlast 3, die
    - Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht, auch durch einen Wärmetauscher.
    - Wärme hebt das kälteste Wasser daneben um 1 und ist dann verbraucht.
    - Schmutziges Wasser, das 2 erreicht, wird sauber, und sein schwarzer Chip fällt als Kesselstein daneben.
-   - Jedes Uran, das ein anderes Uran erreicht, hebt es um 1. Erreichen heißt: direkt daneben, über eine offene Kante. Im Reaktorkern auch entlang der Linie über leere Plätze und andere Teile hinweg, bis eine Wand, der Rand des Kerns oder ein Stab die Linie unterbricht (siehe Kontrollstäbe).
+   - Jedes Uran, das ein anderes Uran erreicht, hebt es um 1. Erreichen heißt: direkt daneben, über eine offene Kante, oder über einen Stab, den beide berühren, wenn das hebende Uran weniger zeigt als der Stab (siehe Kontrollstäbe). Über eine Lücke wirkt Uran nicht.
    - Uran, das gleich viel oder mehr zeigt als ein Stab direkt daneben, wird nicht gehoben.
    - Steigt Uran auf 6, fällt ein Spaltprodukt daneben. Müsste es über 6 steigen, fällt für jede Stufe darüber eine Wärme daneben.
    - Uran, das nicht gehoben wird, fällt auf 1. Fällt es von 2 oder mehr, fällt dabei ein Spaltprodukt daneben.
@@ -134,7 +134,7 @@ Wer am meisten Rubel hat, gewinnt. Allein zählt die Bestleistung.
 
 ## Wie man spielt
 
-- Zwei Uran im Kern, zwei Plätze auseinander, heben sich jede Runde gegenseitig. Ein Stab auf 1 in der Lücke hält beide auf, ein Stab auf 4 lässt sie bis 4 laufen.
+- Zwei Uran direkt nebeneinander heben sich jede Runde gegenseitig. Zwei Uran mit einer Lücke dazwischen tun nichts, bis ein Stab in der Lücke sie verbindet: Auf 1 lässt er nichts durch, auf 4 lässt er sie bis 4 laufen, dann fallen sie auf 1 und fangen von vorn an.
 - Gelagertes Uran braucht einen Stab auf 1 direkt daneben, sonst hebt es anderes Uran, das es erreicht. Der Lagerhof hat dafür genau Platz: 3 Uran und 3 Stäbe.
 - Das Wasser am Uran wird zu Dampf. Dampf muss an eine Turbine, deren Elektrizität am Trafo liegt. Wasser holt man erst ans Ufer und trägt es dann weiter.
 - Die Netzlast bestimmt, wie viel ein Würfel zeigen muss und wie viel er bringt. Zu viel Dampf an der Turbine führt zur Überspannung.

@@ -128,36 +128,53 @@ describe('Uran', () => {
     expect(n.plaetze[14]!.wert).toBe(3)
   })
 
-  it('springt im Kern über Lücken, außerhalb nicht', () => {
-    const kern = leer({ kern: [6, 7, 8, 9] })
-    kern.plaetze[6] = st('uran', 1)
-    kern.plaetze[9] = st('uran', 1)
-    expect(uranWirkt(kern.brett, kern.plaetze, 6)).toEqual([9])
-    const aussen = leer()
-    aussen.plaetze[6] = st('uran', 1)
-    aussen.plaetze[9] = st('uran', 1)
-    expect(uranWirkt(aussen.brett, aussen.plaetze, 6)).toEqual([])
+  it('wirkt nicht über eine Lücke, auch im Kern nicht', () => {
+    const s = leer({ kern: [6, 7, 8, 9] })
+    s.plaetze[6] = st('uran', 1)
+    s.plaetze[8] = st('uran', 1)
+    expect(uranWirkt(s.brett, s.plaetze, 6)).toEqual([])
+    const n = rundenEndeA(s, true).state
+    expect(n.plaetze[6]!.wert).toBe(1)
+    expect(n.plaetze[8]!.wert).toBe(1)
   })
 
-  it('ein Stab auf der Linie hält Uran auf, das so viel oder mehr zeigt wie er, und daneben verhindert er das Heben', () => {
-    const s = leer({ kern: [6, 7, 8, 9] })
+  it('ein Stab dazwischen verbindet Uran, das weniger zeigt als er, und daneben hält er Uran auf, das so viel oder mehr zeigt', () => {
+    const s = leer()
     s.plaetze[6] = st('uran', 3)
-    s.plaetze[9] = st('uran', 3)
-    s.plaetze[8] = st('stab', 3)
+    s.plaetze[8] = st('uran', 3)
+    s.plaetze[7] = st('stab', 3)
     expect(uranWirkt(s.brett, s.plaetze, 6)).toEqual([])
-    expect(stabHaelt(s.brett, s.plaetze, 9)).toBe(true)
+    expect(stabHaelt(s.brett, s.plaetze, 8)).toBe(true)
     const n = rundenEnde(s)
     // Beide nicht gehoben: fallen auf 1 und werfen je ein Spaltprodukt ab.
     expect(n.plaetze[6]!.wert).toBe(1)
-    expect(n.plaetze[9]!.wert).toBe(1)
+    expect(n.plaetze[8]!.wert).toBe(1)
     expect(n.stats.spaltprodukte).toBe(2)
     // Auf 4 lässt der Stab Uran mit 3 durch: Beide steigen auf 4.
-    s.plaetze[8] = st('stab', 4)
-    expect(uranWirkt(s.brett, s.plaetze, 6)).toEqual([9])
-    expect(stabHaelt(s.brett, s.plaetze, 9)).toBe(false)
+    s.plaetze[7] = st('stab', 4)
+    expect(uranWirkt(s.brett, s.plaetze, 6)).toEqual([8])
+    expect(stabHaelt(s.brett, s.plaetze, 8)).toBe(false)
     const m = rundenEndeA(s, true).state
     expect(m.plaetze[6]!.wert).toBe(4)
-    expect(m.plaetze[9]!.wert).toBe(4)
+    expect(m.plaetze[8]!.wert).toBe(4)
+  })
+
+  it('der Stab verbindet alles Uran, das ihn berührt, auch um die Ecke, aber keinen zweiten Platz weiter', () => {
+    const s = leer()
+    s.plaetze[7] = st('stab', 4)
+    s.plaetze[6] = st('uran', 1)
+    s.plaetze[2] = st('uran', 1)
+    s.plaetze[9] = st('uran', 1)
+    expect(uranWirkt(s.brett, s.plaetze, 6)).toEqual([2])
+    expect(uranWirkt(s.brett, s.plaetze, 9)).toEqual([])
+  })
+
+  it('ein Balken zwischen Stab und Uran unterbricht die Verbindung', () => {
+    const s = leer({ balken: { [kante(7, 8)]: 'dicht' } })
+    s.plaetze[6] = st('uran', 1)
+    s.plaetze[7] = st('stab', 4)
+    s.plaetze[8] = st('uran', 1)
+    expect(uranWirkt(s.brett, s.plaetze, 6)).toEqual([])
   })
 
   it('Uran heizt nicht durch einen Wärmetauscher und wird durch ihn nicht gehoben', () => {
@@ -170,13 +187,6 @@ describe('Uran', () => {
     const n = rundenEndeA(s, true).state
     expect(n.plaetze[6]!.wert).toBe(2)
     expect(n.plaetze[13]!.wert).toBe(1)
-  })
-
-  it('ein Balken unterbricht die Kernlinie', () => {
-    const s = leer({ kern: [6, 7, 8, 9], balken: { [kante(7, 8)]: 'dicht' } })
-    s.plaetze[6] = st('uran', 1)
-    s.plaetze[9] = st('uran', 1)
-    expect(uranWirkt(s.brett, s.plaetze, 6)).toEqual([])
   })
 
   it('bei 6 fällt ein Spaltprodukt, über 6 fällt der Rest als Wärme', () => {

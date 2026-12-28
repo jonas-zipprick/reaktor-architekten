@@ -168,7 +168,7 @@ function ufer(s: GameState, pr: Protokoll): void {
  * Wasser am Uran gleicht sich um 1 an das höchste Uran daneben an, nur über offene Kanten.
  * Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht, auch durch einen Wärmetauscher.
  * Liegende Wärme hebt das kälteste Wasser daneben um 1 und ist verbraucht.
- * Uran hebt Uran: direkt daneben und im Kern über Lücken entlang der Linien. Ein Stab daneben hält Uran auf, das so viel oder mehr zeigt wie er.
+ * Uran hebt Uran: direkt daneben, oder über einen Stab, den beide berühren, wenn es weniger zeigt als er. Ein Stab daneben hält Uran auf, das so viel oder mehr zeigt wie er.
  */
 function kern(s: GameState, pr: Protokoll): void {
   const b = s.brett

@@ -180,13 +180,6 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
         return <polygon key={`f${p}`} points={sechseck(m.x, m.y, 0.97)} fill={fuell} stroke={netz ? '#1d1a17' : '#b19d74'} strokeWidth={0.03} />
       })}
       {Array.from({ length: n }, (_, p) => (b.ufer[p] ? <polygon key={`u${p}`} points={sechseck(mitte(b, p).x, mitte(b, p).y, 0.9)} fill="url(#wellen)" pointerEvents="none" /> : null))}
-      {/* Kernsymbole: kleine Striche zwischen verbundenen Kernplätzen. */}
-      {kanten.map(({ p, q }) => {
-        if (!b.kern[p] || !b.kern[q] || balkenZwischen(b, p, q)) return null
-        const a = mitte(b, p)
-        const c = mitte(b, q)
-        return <line key={`k${p}-${q}`} x1={a.x + (c.x - a.x) * 0.22} y1={a.y + (c.y - a.y) * 0.22} x2={a.x + (c.x - a.x) * 0.78} y2={a.y + (c.y - a.y) * 0.78} stroke="#a3933f" strokeWidth={0.07} strokeLinecap="round" strokeDasharray=".12 .1" pointerEvents="none" />
-      })}
       {/* Fugen der Brettteile. */}
       {kanten.map(({ p, q }) => {
         if (teilVon(b, p) === teilVon(b, q) || balkenZwischen(b, p, q)) return null

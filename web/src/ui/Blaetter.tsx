@@ -65,7 +65,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Handgriffe.</b> Ein Handgriff trägt ein Teil: erst antippen, dann den Zielort antippen. Es bleibt in seiner Zone, beliebig weit. Wasser kommt aus dem Fluss nur ans Ufer, und nur vom Ufer kippt man in den Fluss. Neue Elektrizität kommt neben einen Trafo, höchstens {b.elektrizitaet} sind im Spiel. Einen Stab verstellen kostet auch einen Handgriff. Du hast 6 Handgriffe je Runde, ab der vierten Runde einer Schicht einen weniger, nie unter 5.
         </p>
         <p>
-          <b>Kontrollstäbe.</b> Ein Stab hält Uran auf, das so viel oder mehr zeigt wie er: direkt daneben, und im Kern auf der Linie. Auf 1 hält er alles auf, auf 4 lässt er den Reaktor bis 4 laufen, dann fällt das Uran auf 1.
+          <b>Kontrollstäbe.</b> Ein Stab direkt daneben hält Uran auf, das so viel oder mehr zeigt wie er. Zwei Uran, die denselben Stab berühren, sind über ihn verbunden, aber nur Uran, das weniger zeigt als er, hebt durch ihn hindurch. Auf 1 hält er alles auf, auf 4 lässt er den Reaktor bis 4 laufen, dann fällt das Uran auf 1.
         </p>
         <p>
           <b>Ende.</b> Der Brennstoff reicht für {b.brennstoff} Spaltprodukte. Ist das letzte gefallen, fährt das Werk nach dieser Runde herunter und es wird abgerechnet. Vorher endet die Partie, wenn der Kern schmilzt, weil etwas, das neben Uran fallen muss, keinen freien Platz findet, oder wenn die Natur verseucht ist: Von den grünen Scheiben im Fluss zeigen beim Wurf mehr als 4 Kopf. Wer am Schalter sitzt, verliert dann.
@@ -83,7 +83,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Ufer.</b> Wasser in der untersten Reihe kühlt um 1.
         </li>
         <li>
-          <b>Wasser und Uran.</b> Alles geht vom Stand davor aus. Wasser am Uran geht um 1 auf das höchste Uran daneben zu. Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht. Wärme hebt das kälteste Wasser daneben um 1. Uran heizt nur über offene Kanten, Wasser auch durch Wärmetauscher. Uran wird von jedem Uran, das es erreicht, um 1 gehoben, im Kern auch über leere Plätze hinweg. Ein Stab daneben verhindert das, wenn das Uran so viel oder mehr zeigt wie er. Nicht gehobenes Uran fällt auf 1.
+          <b>Wasser und Uran.</b> Alles geht vom Stand davor aus. Wasser am Uran geht um 1 auf das höchste Uran daneben zu. Anderes Wasser gleicht sich um 1 an Wasser daneben an, das 2 oder mehr abweicht. Wärme hebt das kälteste Wasser daneben um 1. Uran heizt nur über offene Kanten, Wasser auch durch Wärmetauscher. Uran wird von jedem Uran, das es erreicht, um 1 gehoben: direkt daneben, oder über einen Stab, den beide berühren. Über eine Lücke wirkt es nicht. Ein Stab daneben verhindert das, wenn das Uran so viel oder mehr zeigt wie er. Nicht gehobenes Uran fällt auf 1.
         </li>
         <li>
           <b>Legen.</b> Was herabfällt, legst du auf einen freien Platz direkt daneben, ohne Wand dazwischen: Wärme, Spaltprodukte, Kabelbrand, Kesselstein, Netzfehler. Gibt es nur einen Platz, liegt es von selbst.
