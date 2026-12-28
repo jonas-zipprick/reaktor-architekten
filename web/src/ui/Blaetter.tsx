@@ -62,7 +62,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Handgriffe.</b> Ein Handgriff trägt einen Chip: erst antippen, dann den Zielort antippen. Auf dem Brett bleibt er in seiner Zone. Fluss, Zwischenlager, Kontrollstab, Vorrat und Endlager nehmen aus jeder Zone an und geben in jede Zone ab. Du hast 6 Handgriffe je Runde, ab der vierten Runde einer Schicht einen weniger, nie unter 5.
         </p>
         <p>
-          <b>Ende.</b> Der Brennstoff reicht für {b.brennstoff} Spaltprodukte, das Endlager hat {b.endlager} Plätze. Ist das letzte gefallen, fährt das Werk nach dieser Runde herunter und es wird abgerechnet. Vorher endet die Partie nur, wenn der Kern schmilzt: Etwas, das neben Uran fallen muss, findet keinen freien Platz.
+          <b>Ende.</b> Der Brennstoff reicht für {b.brennstoff} Spaltprodukte, das Endlager hat {b.endlager} Plätze. Ist das letzte gefallen, fährt das Werk nach dieser Runde herunter und es wird abgerechnet. Vorher endet die Partie, wenn der Kern schmilzt, weil etwas, das neben Uran fallen muss, keinen freien Platz findet, oder wenn die Natur verseucht ist: Von den grünen Scheiben im Fluss zeigen beim Wurf mehr als 4 Kopf. Wer am Schalter sitzt, verliert dann.
         </p>
       </section>
       <h3>Das passiert am Rundenende</h3>
@@ -86,7 +86,13 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Verseuchung.</b> Jedes verseuchte Teil und jedes Uran verseucht alles direkt daneben, außer Uran und Absorbern. Nicht durch Balken, nicht aus dem Kern hinaus.
         </li>
         <li>
-          <b>Fluss und Verbraucher.</b> Je 3 Chips im Fluss kosten 1 Rubel. Die fünf Verbraucher würfeln, die Netzlast geht um 1 auf ihren Durchschnitt zu.
+          <b>Fluss.</b> Je 3 Chips im Fluss kosten 1 Rubel.
+        </li>
+        <li>
+          <b>Natur.</b> Liegen mehr als 4 grüne Scheiben im Fluss, werden sie wie Münzen geworfen. Zeigen mehr als 4 Kopf, ist die Partie verloren, wie bei einer Kernschmelze.
+        </li>
+        <li>
+          <b>Verbraucher.</b> Die fünf Verbraucher würfeln, die Netzlast geht um 1 auf ihren Durchschnitt zu.
         </li>
       </ol>
       <h3>Schicht übergeben</h3>
@@ -246,8 +252,8 @@ export function Ende({ spiel, onNochmal, onStart }: { spiel: Spiel; onNochmal: (
   const e = s.ende
   if (!e) return null
   const rang1 = [...s.players].sort((a, b) => b.rubel - a.rubel)
-  const geschmolzen = e.art === 'schmelze'
-  const kopf = e.art === 'freiwillig' ? 'Werk planmäßig stillgelegt' : e.art === 'abgebrannt' ? 'Brennstoff restlos verwertet' : SCHLAGZEILEN[(s.runde + s.seed.length) % SCHLAGZEILEN.length]
+  const geschmolzen = e.art === 'schmelze' || e.art === 'verseucht'
+  const kopf = e.art === 'freiwillig' ? 'Werk planmäßig stillgelegt' : e.art === 'abgebrannt' ? 'Brennstoff restlos verwertet' : e.art === 'verseucht' ? 'Fische leuchten jetzt auch tagsüber' : SCHLAGZEILEN[(s.runde + s.seed.length) % SCHLAGZEILEN.length]
   return (
     <div className="ende">
       <article className="zeitung">
@@ -263,7 +269,7 @@ export function Ende({ spiel, onNochmal, onStart }: { spiel: Spiel; onNochmal: (
             {e.art === 'abgebrannt' && <p>Nach {s.runde} Runden ist das letzte Spaltprodukt gefallen. Das Werk fährt ordnungsgemäß herunter. Die Belegschaft bittet um eine neue Lieferung und Urlaub.</p>}
             {geschmolzen && (
               <p>
-                In Runde {s.runde} hat der Kern das Gebäude verlassen.{' '}
+                {e.art === 'verseucht' ? `In Runde ${s.runde} hat die Natur aufgegeben. Zu viele grüne Scheiben im Fluss zeigten Kopf.` : `In Runde ${s.runde} hat der Kern das Gebäude verlassen.`}{' '}
                 {e.wassili
                   ? 'Am Schalter saß Genosse Wassili. Er hat nach eigener Aussage nichts angefasst. Das war das Problem.'
                   : `Am Schalter saß ${e.spieler}. Verloren sind die Schichtkasse mit ${Math.max(0, e.verloren)} Rubel und ${e.strafe} Rubel Privatvermögen.`}

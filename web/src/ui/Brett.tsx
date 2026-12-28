@@ -3,7 +3,7 @@ import { balkenZwischen, nachbarn, ortVon } from '../game/brett.ts'
 import { sofortlast } from '../game/runde.ts'
 import type { Ablage, Brett as BrettT, GameState, Ort } from '../game/types.ts'
 import { quelleGrund } from '../game/zuege.ts'
-import { ABLAGE_TITEL, stueckName } from './erklaerung.ts'
+import { ABLAGE_TITEL, prozent, stueckName } from './erklaerung.ts'
 import { brettMass, ecke, mitte, sechseck, seite } from './geometrie.ts'
 import { Scheibe, StueckBild, TurbineBild, Wuerfel } from './Stueck.tsx'
 import { ortKey, type Spiel } from './useSpiel.ts'
@@ -273,6 +273,9 @@ function Fluss({ zeige, spiel, zeigt, y, w }: { zeige: GameState; spiel: Spiel; 
   const istZiel = ziele.has('fluss')
   const k = ['platz', 'ablage-fluss', istZiel ? 'ziel' : '', hand === 'fluss' ? 'gehoben' : '', hand !== null && !istZiel && hand !== 'fluss' ? 'matt' : '', zeigt.von === 'fluss' && hand === null ? 'zeigt' : '', zeigt.nach === 'fluss' && hand === zeigt.von ? 'zeigt' : ''].join(' ')
   const chips = [...Array(zeige.fluss.schwarz).fill('schwarz'), ...Array(zeige.fluss.gruen).fill('gruen')] as ('schwarz' | 'gruen')[]
+  const natur = film ? 0 : (spiel.blick?.natur.risiko ?? 0)
+  const muenzen = film?.steps[film.i]?.muenzen
+  const kopf = (i: number) => (muenzen ? muenzen[i - zeige.fluss.schwarz] : undefined)
   return (
     <g data-ort="fluss" className={k} role="button" tabIndex={film ? -1 : 0} aria-label={`Fluss, ${zeige.fluss.schwarz} schwarze Chips, ${zeige.fluss.gruen} grüne Scheiben`}>
       <rect x={0} y={y} width={w} height={FLUSS_HOEHE} rx={0.35} className="flaeche fluss-wasser" />
@@ -285,12 +288,17 @@ function Fluss({ zeige, spiel, zeigt, y, w }: { zeige: GameState; spiel: Spiel; 
       </g>
       {chips.slice(0, 14).map((c, i) => (
         <g key={i} transform={`translate(${2.9 + i * 0.72} ${y + 0.6})`} pointerEvents="none">
-          <Scheibe farbe={c} s={0.62} />
+          <g className={kopf(i) === undefined ? '' : kopf(i) ? 'muenze kopf' : 'muenze zahl'} style={{ animationDelay: `${(i - zeige.fluss.schwarz) * 60}ms` }}>
+            <Scheibe farbe={c} s={0.62} />
+            {kopf(i) && <circle r={0.36} className="kopfring" />}
+          </g>
         </g>
       ))}
-      {chips.length >= 3 && (
-        <text x={w - 0.3} y={y + 0.74} textAnchor="end" className="flussstrafe">
-          −{Math.floor(chips.length / zeige.balance.flussStrafeJe)} ₽ je Runde
+      {(chips.length >= 3 || natur > 0) && (
+        <text x={w - 0.3} y={y + 0.74} textAnchor="end" className={`flussstrafe ${natur >= 0.2 ? 'gefahr' : ''}`}>
+          {chips.length >= 3 ? `−${Math.floor(chips.length / zeige.balance.flussStrafeJe)} ₽ je Runde` : ''}
+          {chips.length >= 3 && natur > 0 ? ' · ' : ''}
+          {natur > 0 ? `Natur ${prozent(natur)}` : ''}
         </text>
       )}
     </g>

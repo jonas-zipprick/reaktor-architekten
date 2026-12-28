@@ -513,6 +513,10 @@ p {
   fill: #fff3b8;
 }
 
+.flussstrafe.gefahr {
+  fill: #ffb3a3;
+}
+
 .seitenleiste {
   display: flex;
   flex-direction: column;
@@ -1941,4 +1945,13 @@ td {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.muenze { animation: muenzwurf 0.5s ease-out both; transform-box: fill-box; transform-origin: center; }
+.muenze.zahl { opacity: 0.45; }
+.kopfring { fill: none; stroke: #ff5a3c; stroke-width: 0.08; }
+@keyframes muenzwurf {
+  0% { transform: scale(1, 1); }
+  40% { transform: scale(1, 0.1); }
+  100% { transform: scale(1, 1); }
 }

@@ -1,7 +1,7 @@
 import { nachbarn, offeneNachbarn, plaetzeZahl, uranWirkt, warmeNachbarn, zonen } from './brett.ts'
 import { antreten, darfUebergeben, rundeBeenden, uebergeben } from './partie.ts'
 import { nextInt } from './rng.ts'
-import { freieNachbarn, trafos } from './runde.ts'
+import { freieNachbarn, naturRisiko, trafos } from './runde.ts'
 import type { GameState, Ort, Zug } from './types.ts'
 import { ABLAGEN, istSpaltprodukt, quelleGrund, ziehe, zielGrund } from './zuege.ts'
 
@@ -29,7 +29,7 @@ const leicht = (s: GameState): GameState => ({ ...s, log: [], kette: [] })
 
 /** Was nach dem Rundenende ohne weitere Handgriffe liegt. */
 function lauf(s: GameState): GameState {
-  return rundeBeenden(leicht(s), true, true).state
+  return rundeBeenden(leicht(s), true, true, false).state
 }
 
 function merkmale(x: GameState, st: Stil): number {
@@ -91,6 +91,7 @@ function merkmale(x: GameState, st: Stil): number {
     else if (z.teil === 'waerme') f -= 0.4
   })
   f -= (x.fluss.schwarz + x.fluss.gruen) * 0.3
+  f -= naturRisiko(x.fluss.gruen) * 300
   f += (uranZahl >= 2 ? x.lager * 1.5 : 0) + x.stab * 0.5
   return f
 }

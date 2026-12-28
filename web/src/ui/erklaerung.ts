@@ -1,4 +1,5 @@
 import { balkenZwischen, nachbarn, seiteVon, teilPlan } from '../game/brett.ts'
+import { naturRisiko } from '../game/runde.ts'
 import { quelleGrund } from '../game/zuege.ts'
 import type { Ablage, GameState, Ort, Stueck, Teil } from '../game/types.ts'
 
@@ -19,9 +20,11 @@ export const TEIL_TEXT: Record<Teil, string> = {
     'Der Trafo ist aufs Brett gedruckt. Am Rundenende will er einen Elektrizitätswürfel direkt daneben, der mindestens 4 und mindestens die Netzlast zeigt. Hat er einmal geliefert und findet später keinen, ist Blackout: Die Schichtkasse verliert so viele Rubel, wie die Netzlast zeigt.',
 }
 
+export const prozent = (p: number): string => (p > 0 && p < 0.01 ? 'unter 1 %' : `${Math.round(p * 100)} %`)
+
 export const ABLAGE_TEXT: Record<Ablage, string> = {
   fluss:
-    'Aus dem Fluss holst du Wasser, so viel du willst. Liegt dort ein schwarzer Chip, bringt das Wasser ihn mit und wird beim ersten Kochen zu Kesselstein. Liegt dort eine grüne Scheibe, ist das Wasser verseucht. Wasser, Wärme und saubere schwarze Chips dürfen hinein. Je 3 Chips im Fluss kosten am Rundenende 1 Rubel.',
+    'Aus dem Fluss holst du Wasser, so viel du willst. Liegt dort ein schwarzer Chip, bringt das Wasser ihn mit und wird beim ersten Kochen zu Kesselstein. Liegt dort eine grüne Scheibe, ist das Wasser verseucht. Wasser, Wärme und saubere schwarze Chips dürfen hinein. Je 3 Chips im Fluss kosten am Rundenende 1 Rubel. Der Fluss ist die Natur: Liegen dort mehr als 4 grüne Scheiben, wirft man sie am Rundenende wie Münzen. Zeigen mehr als 4 Kopf, ist die Partie verloren.',
   lager: 'Das Zwischenlager hält das Uran der Partie. Mehr kommt nicht. Uran, das 1 zeigt, darf zurück.',
   stab: 'Der Kontrollstab hält die Absorber. Leg sie neben Uran, um es zu bremsen, und hol sie zurück, wenn es wieder steigen soll.',
   vorrat: 'Der Vorrat hält die Elektrizitätswürfel. Ein neuer zeigt 1. Verseuchte Würfel kommen nicht zurück.',
@@ -52,7 +55,7 @@ export interface Info {
 
 export function ortInfo(s: GameState, o: Ort): Info {
   if (typeof o === 'string') {
-    const menge = o === 'fluss' ? `Im Fluss: ${s.fluss.schwarz} schwarze Chips, ${s.fluss.gruen} grüne Scheiben.` : o === 'lager' ? `Noch ${s.lager} Uran.` : o === 'stab' ? `Noch ${s.stab} Absorber.` : o === 'vorrat' ? `Noch ${s.vorrat} Würfel.` : `${s.endlager} von ${s.balance.endlager} Plätzen belegt.`
+    const menge = o === 'fluss' ? `Im Fluss: ${s.fluss.schwarz} schwarze Chips, ${s.fluss.gruen} grüne Scheiben.${naturRisiko(s.fluss.gruen) > 0 ? ` Würfe die Natur jetzt, ginge die Partie mit ${prozent(naturRisiko(s.fluss.gruen))} verloren.` : ''}` : o === 'lager' ? `Noch ${s.lager} Uran.` : o === 'stab' ? `Noch ${s.stab} Absorber.` : o === 'vorrat' ? `Noch ${s.vorrat} Würfel.` : `${s.endlager} von ${s.balance.endlager} Plätzen belegt.`
     return { titel: ABLAGE_TITEL[o], absaetze: [ABLAGE_TEXT[o], menge] }
   }
   const b = s.brett

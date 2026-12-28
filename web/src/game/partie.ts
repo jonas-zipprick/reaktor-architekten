@@ -107,7 +107,7 @@ export interface Ablauf {
   steps: Step[]
 }
 
-function schluss(s: GameState, ort: number, wassili: boolean): void {
+function schluss(s: GameState, ort: number, wassili: boolean, art: 'schmelze' | 'verseucht' = 'schmelze'): void {
   const p = s.players[s.aktiv]
   const verloren = wassili ? 0 : s.schichtkasse
   const strafe = wassili ? 0 : Math.ceil((Math.max(0, p.rubel) * s.balance.kernschmelzProzent) / 100)
@@ -118,8 +118,8 @@ function schluss(s: GameState, ort: number, wassili: boolean): void {
   s.schichtkasse = 0
   s.offen = []
   s.phase = 'ende'
-  s.ende = { art: 'schmelze', ort, spieler: wassili ? 'Genosse Wassili' : p.name, verloren, strafe, wassili, kette: s.kette.slice(-6) }
-  s.log.push({ runde: s.runde, text: 'Kernschmelze.', ton: 'schlimm' })
+  s.ende = { art, ort, spieler: wassili ? 'Genosse Wassili' : p.name, verloren, strafe, wassili, kette: s.kette.slice(-6) }
+  s.log.push({ runde: s.runde, text: art === 'schmelze' ? 'Kernschmelze.' : 'Die Natur ist verseucht. Die Partie ist verloren.', ton: 'schlimm' })
 }
 
 function schmelzSchritt(s: GameState, ort: number): Step {
@@ -133,9 +133,13 @@ function schmelzSchritt(s: GameState, ort: number): Step {
 }
 
 /** Beendet das Rundenende nach dem Legen: Teil B und die nächste Runde. */
-function abschliessen(s: GameState, leise: boolean, steps: Step[]): Ablauf {
-  const b = rundenEndeB(s, leise)
+function abschliessen(s: GameState, leise: boolean, steps: Step[], wurf: boolean): Ablauf {
+  const b = rundenEndeB(s, leise, wurf)
   const next = b.state
+  if (b.verseucht) {
+    schluss(next, -1, next.wassili, 'verseucht')
+    return { state: next, steps: [...steps, ...b.steps] }
+  }
   next.phase = 'spiel'
   if (next.stats.spaltprodukte >= next.balance.brennstoff) {
     next.players[next.aktiv].runden += next.wassili ? 0 : 1
@@ -163,7 +167,7 @@ function abschliessen(s: GameState, leise: boolean, steps: Step[]): Ablauf {
 }
 
 /** Legt, was eindeutig ist, und fragt sonst. auto: alles selbst legen (Bots, Wassili, Simulation). */
-function weiterLegen(s: GameState, leise: boolean, auto: boolean, steps: Step[]): Ablauf {
+function weiterLegen(s: GameState, leise: boolean, auto: boolean, steps: Step[], wurf = true): Ablauf {
   const vorher = s.offen.length
   const ort = legeEindeutige(s, auto)
   if (ort !== null) {
@@ -177,13 +181,16 @@ function weiterLegen(s: GameState, leise: boolean, auto: boolean, steps: Step[])
     return { state: s, steps }
   }
   if (!leise && vorher > 0) steps.push({ titel: 'Legen', zeilen: [{ text: 'Alles Herabgefallene liegt.', ton: 'info' }], orte: [], treffer: [], nachher: cloneState(s) })
-  return abschliessen(s, leise, steps)
+  return abschliessen(s, leise, steps, wurf)
 }
 
-/** „Runde beenden“. Muss etwas gelegt werden und gibt es mehrere Plätze, steht die Partie danach in der Phase „platzieren“. */
-export function rundeBeenden(s: GameState, leise = false, auto = false): Ablauf {
+/**
+ * „Runde beenden“. Muss etwas gelegt werden und gibt es mehrere Plätze, steht die Partie danach in der Phase „platzieren“.
+ * wurf = false: ohne den Münzwurf der Natur, für Vorschau und Bots.
+ */
+export function rundeBeenden(s: GameState, leise = false, auto = false, wurf = true): Ablauf {
   const a = rundenEndeA(s, leise)
-  return weiterLegen(a.state, leise, auto || a.state.wassili, a.steps)
+  return weiterLegen(a.state, leise, auto || a.state.wassili, a.steps, wurf)
 }
 
 /** Legt den ersten offenen Chip auf den gewählten Platz und läuft weiter. */

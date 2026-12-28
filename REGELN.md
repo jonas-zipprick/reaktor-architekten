@@ -10,7 +10,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel in die Schicht
 
 1. **Was neben was liegt, entscheidet alles.** Das ganze Kraftwerk ist ein Sechseckgitter. Auf jedem Platz liegt höchstens ein Teil. Uran heizt das Wasser daneben, Dampf an einer Turbine hebt Elektrizität, ein Trafo nimmt Strom vom Würfel daneben.
 2. **Ein Handgriff trägt ein Teil:** erst antippen, dann den Zielort antippen. Auf dem Brett bleibt es in seiner Zone, beliebig weit. In eine andere Zone kommt es nur über eine Ablage.
-3. **Der Kern schmilzt,** wenn etwas, das neben Uran herabfällt, keinen freien Platz findet.
+3. **Der Kern schmilzt,** wenn etwas, das neben Uran herabfällt, keinen freien Platz findet. **Die Natur gibt auf,** wenn zu viele grüne Scheiben im Fluss liegen und der Wurf schlecht ausgeht.
 
 ## Material
 
@@ -46,7 +46,7 @@ Eine **Zone** sind alle Plätze, die man über Kanten ohne Balken erreicht. Eine
 
 | Ablage | Gibt | Nimmt |
 |---|---|---|
-| Fluss | Wasser mit 1. Liegen dort schwarze Chips, bringt es erst einen davon als schmutziges Wasser mit, sonst eine grüne Scheibe, falls dort eine liegt. | Wasser und Dampf (mit ihren Scheiben und Chips), Wärme, saubere schwarze Chips |
+| Fluss (die Natur) | Wasser mit 1. Liegen dort schwarze Chips, bringt es erst einen davon als schmutziges Wasser mit, sonst eine grüne Scheibe, falls dort eine liegt. Mehr als 4 grüne Scheiben werden am Rundenende geworfen. | Wasser und Dampf (mit ihren Scheiben und Chips), Wärme, saubere schwarze Chips |
 | Zwischenlager | Uran mit 1 | Uran mit 1 |
 | Kontrollstab | Absorption | Absorption |
 | Vorrat | Elektrizität mit 1 | saubere Elektrizität |
@@ -100,19 +100,21 @@ Jede Anlage hat also 2 Reaktorkerne, 2 Trafos und 3 Turbinen.
 5. **Legen.** Was herabfällt, kommt auf einen freien Platz direkt daneben, ohne Balken dazwischen. Gibt es mehrere, wählst du. Findet Wärme oder ein Spaltprodukt keinen Platz, **schmilzt der Kern**. Findet Kabelbrand keinen Platz, verschmort der Elektrizitätswürfel zu einem schwarzen Chip. Kesselstein und Netzfehler ohne Platz verschwinden.
 6. **Verseuchung.** Jedes verseuchte Teil und jedes Uran verseucht alles direkt daneben, außer Uran und Absorbern. Nicht durch Balken und nicht aus dem Reaktorkern hinaus. So breitet sie sich jede Runde um einen Platz aus, bis eine Wand sie aufhält.
 7. **Fluss.** Je 3 Chips und Scheiben im Fluss kosten 1 Rubel.
-8. **Verbraucher.** Die fünf Verbraucher werfen. Ihr Durchschnitt, gerundet, ist die Sofortlast. Die Netzlast geht um 1 auf die Sofortlast zu.
+8. **Natur.** Liegen mehr als 4 grüne Scheiben im Fluss, werden alle wie Münzen geworfen. Zeigen mehr als 4 Kopf, ist die Gegend **verseucht** und die Partie verloren. Mit 4 Scheiben oder weniger passiert nichts. Bei 5 Scheiben ist das Risiko 1 zu 32, bei 7 knapp ein Viertel, bei 10 fast zwei Drittel. Der Ausblick „Gleich“ zeigt das Risiko vor dem Rundenende an.
+9. **Verbraucher.** Die fünf Verbraucher werfen. Ihr Durchschnitt, gerundet, ist die Sofortlast. Die Netzlast geht um 1 auf die Sofortlast zu.
 
 Ist das letzte Spaltprodukt des Brennstoffs gefallen, endet die Partie nach dieser Runde.
 
 ## Übergabe
 
-Wer übergibt, nimmt die Schichtkasse nach Hause. Mit mehreren übernimmt der Nächste. Allein übernimmt Genosse Wassili für eine Runde, fasst nichts an und behält, was diese Runde bringt. Schmilzt der Kern bei ihm, endet die Partie, und du behältst dein Geld. Danach trittst du die nächste Schicht an.
+Wer übergibt, nimmt die Schichtkasse nach Hause. Mit mehreren übernimmt der Nächste. Allein übernimmt Genosse Wassili für eine Runde, fasst nichts an und behält, was diese Runde bringt. Schmilzt der Kern bei ihm oder gibt die Natur auf, endet die Partie, und du behältst dein Geld. Danach trittst du die nächste Schicht an.
 
 ## Ende
 
 - **Kernschmelze:** Wer am Schalter sitzt, verliert die Schichtkasse und die Hälfte seines Vermögens.
+- **Natur verseucht:** Zeigen beim Wurf mehr als 4 grüne Scheiben Kopf, endet die Partie wie bei einer Kernschmelze.
 - **Brennstoff abgebrannt:** Nach dem 12. Spaltprodukt (Lehranlage: 8) wird die Runde zu Ende gespielt, die Schichtkasse geht an den, der am Schalter sitzt.
-- **Stilllegen:** Im Menü kann man das Werk jederzeit stilllegen. Dann wird ebenso abgerechnet.
+- **Stilllegen:** Im Menü kann man das Werk jederzeit stilllegen. Dann wird ebenso abgerechnet. Ist kein Uran mehr da, endet die Partie nicht von selbst; dann legt man das Werk über das Menü still.
 
 Wer am meisten Rubel hat, gewinnt. Allein zählt die Bestleistung.
 
@@ -123,3 +125,4 @@ Wer am meisten Rubel hat, gewinnt. Allein zählt die Bestleistung.
 - Die Netzlast bestimmt, wie viel ein Würfel zeigen muss und wie viel er bringt. Zu viel Dampf an der Turbine führt zur Überspannung.
 - Spaltprodukte nehmen dem Uran die freien Plätze. Ins Endlager dürfen sie, wenn das Uran daneben auf 1 gefallen ist.
 - Verseuchung wandert über das Wasser zur Turbine, in die Elektrizität und den Trafo, und von dort weiter. Halte Uran fern vom Trafo, oder hinter einem Wärmebalken.
+- Verseuchtes Wasser am Ufer und verseuchte Teile, die man in den Fluss trägt, bringen grüne Scheiben in die Natur. Frisches Wasser holt eine davon zurück, sobald keine schwarzen Chips mehr im Fluss liegen. Bleib bei 4 oder weniger.

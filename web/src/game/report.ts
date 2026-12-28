@@ -1,5 +1,6 @@
 import { neuePartie, type Szenario } from './partie.ts'
 import { botZug, type BotArt } from './bots.ts'
+import { NATUR_GRENZE } from './runde.ts'
 import type { Balance, GameState, TeilLage } from './types.ts'
 
 export interface PartieErgebnis {
@@ -12,6 +13,9 @@ export interface PartieErgebnis {
   ursache: string
   wassili: boolean
   taeter: number
+  /** Runden, in denen die Natur werfen musste, und die meisten grünen Scheiben im Fluss. */
+  naturWuerfe: number
+  flussMax: number
   ende: GameState
 }
 
@@ -19,9 +23,14 @@ export function spielePartie(opt: { seed: string; szenario: Szenario; arten: Bot
   let s = neuePartie({ seed: opt.seed, szenario: opt.szenario, spieler: opt.arten.map((a, i) => `${a} ${i + 1}`), balance: opt.balance, teile: opt.teile })
   const max = opt.maxRunden ?? 120
   let schutz = 0
+  let naturWuerfe = 0
+  let flussMax = 0
   while (s.phase !== 'ende' && s.runde <= max && schutz++ < max * 3) {
+    const runde = s.runde
     s = botZug(s, opt.arten[s.aktiv])
     if (s.log.length > 30) s.log = s.log.slice(-30)
+    if ((s.runde !== runde || s.ende?.art === 'verseucht') && s.fluss.gruen > NATUR_GRENZE) naturWuerfe++
+    flussMax = Math.max(flussMax, s.fluss.gruen)
   }
   return {
     seed: opt.seed,
@@ -33,6 +42,8 @@ export function spielePartie(opt: { seed: string; szenario: Szenario; arten: Bot
     ursache: ursache(s),
     wassili: Boolean(s.ende?.wassili),
     taeter: s.aktiv,
+    naturWuerfe,
+    flussMax,
     ende: s,
   }
 }
@@ -42,6 +53,7 @@ export function ursache(s: GameState): string {
   if (!s.ende) return 'lebt noch'
   if (s.ende.art === 'freiwillig') return 'stillgelegt'
   if (s.ende.art === 'abgebrannt') return 'Brennstoff abgebrannt'
+  if (s.ende.art === 'verseucht') return 'Natur verseucht'
   const k = s.ende.kette.at(-1) ?? ''
   if (k.includes('Wärme')) return 'Wärme ohne Platz'
   if (k.includes('Spaltprodukt')) return 'Spaltprodukt ohne Platz'
@@ -76,6 +88,9 @@ export interface Zusammenfassung {
   strom: number
   spaltprodukte: number
   verseucht: number
+  naturGeworfen: number
+  naturWuerfe: number
+  flussMax: number
   ursachen: Record<string, number>
 }
 
@@ -105,6 +120,9 @@ export function fasseZusammen(ps: PartieErgebnis[]): Zusammenfassung {
     strom: schnitt(ps.map((p) => p.ende.stats.strom)),
     spaltprodukte: schnitt(ps.map((p) => p.ende.stats.spaltprodukte)),
     verseucht: schnitt(ps.map((p) => p.ende.stats.verseucht)),
+    naturGeworfen: anteil(ps.filter((p) => p.naturWuerfe > 0).length),
+    naturWuerfe: schnitt(ps.map((p) => p.naturWuerfe)),
+    flussMax: quantil(ps.map((p) => p.flussMax), 0.5),
     ursachen,
   }
 }

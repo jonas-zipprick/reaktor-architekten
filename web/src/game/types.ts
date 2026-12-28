@@ -111,7 +111,7 @@ export interface Stats {
 }
 
 export interface EndInfo {
-  art: 'schmelze' | 'abgebrannt' | 'freiwillig'
+  art: 'schmelze' | 'verseucht' | 'abgebrannt' | 'freiwillig'
   /** Platz, an dem der Kern geschmolzen ist. */
   ort: number
   spieler: string
@@ -177,6 +177,8 @@ export interface Step {
   /** Plätze, an denen etwas Schlechtes passiert. */
   treffer: number[]
   nachher: GameState
+  /** Wurf der grünen Scheiben im Fluss, true heißt Kopf. */
+  muenzen?: boolean[]
 }
 
 export type Result<T = GameState> = { ok: true; state: T; text?: string } | { ok: false; grund: string }

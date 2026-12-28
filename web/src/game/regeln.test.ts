@@ -3,7 +3,7 @@ import { baueBrett, kante, LEHR_TEILE, nachbarn, offeneNachbarn, TEILE, uranWirk
 import { DEFAULT_BALANCE } from './config.ts'
 import { darfUebergeben, LEHR, neuePartie, platziere, rundeBeenden, stilllegen, uebergeben } from './partie.ts'
 import { spielePartie } from './report.ts'
-import { rundenEndeA, rundenEndeB } from './runde.ts'
+import { naturRisiko, rundenEndeA, rundenEndeB } from './runde.ts'
 import { alsPartie } from './storage.ts'
 import type { Balken, GameState, Stueck, Teil } from './types.ts'
 import { quelleGrund, ziehe, zielGrund } from './zuege.ts'
@@ -350,6 +350,44 @@ describe('Verseuchung', () => {
     expect(zielGrund(s, 7, 'vorrat')).toMatch(/verseucht/)
     expect(zielGrund(s, 8, 'fluss')).toMatch(/Endlager/)
     expect(zielGrund(s, 8, 'endlager')).toBeNull()
+  })
+})
+
+describe('Natur', () => {
+  it('Risiko: bis 4 Scheiben keins, bei 5 eins zu 32, bei 10 fast zwei Drittel', () => {
+    expect(naturRisiko(0)).toBe(0)
+    expect(naturRisiko(4)).toBe(0)
+    expect(naturRisiko(5)).toBeCloseTo(1 / 32)
+    expect(naturRisiko(6)).toBeCloseTo(7 / 64)
+    expect(naturRisiko(10)).toBeCloseTo(638 / 1024)
+  })
+
+  it('mit 4 grünen Scheiben wird nicht geworfen', () => {
+    const s = leer()
+    s.fluss = { schwarz: 0, gruen: 4 }
+    const n = rundenEndeB(s, false)
+    expect(n.verseucht).toBe(false)
+    expect(n.steps.some((x) => x.titel === 'Natur')).toBe(false)
+  })
+
+  it('viele Scheiben: der Wurf steht in der Animation, mehr als 4 Kopf verliert wie eine Kernschmelze', () => {
+    const s = leer()
+    s.fluss = { schwarz: 0, gruen: 30 }
+    s.schichtkasse = 6
+    const b = rundenEndeB(s, false)
+    const wurf = b.steps.find((x) => x.titel === 'Natur')
+    expect(wurf?.zeilen[0].text).toMatch(/30 grüne Scheiben/)
+    expect(b.verseucht).toBe(true)
+    const n = rundenEnde(s)
+    expect(n.phase).toBe('ende')
+    expect(n.ende?.art).toBe('verseucht')
+    expect(n.players[0].rubel).toBe(DEFAULT_BALANCE.startkapital - Math.ceil(DEFAULT_BALANCE.startkapital / 2))
+  })
+
+  it('ohne Wurf (Vorschau, Bots) endet nichts durch die Natur', () => {
+    const s = leer()
+    s.fluss = { schwarz: 0, gruen: 30 }
+    expect(rundeBeenden(s, true, true, false).state.phase).toBe('spiel')
   })
 })
 

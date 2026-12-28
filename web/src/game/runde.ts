@@ -22,10 +22,10 @@ class Protokoll {
     this.leise = leise
   }
 
-  schritt(titel: string, zeilen: Zeile[], orte: number[], treffer: number[] = []): void {
+  schritt(titel: string, zeilen: Zeile[], orte: number[], treffer: number[] = [], muenzen?: boolean[]): void {
     if (zeilen.length === 0) return
     for (const z of zeilen) this.log(z.text, z.ton)
-    if (!this.leise) this.steps.push({ titel, zeilen, orte: [...new Set(orte)], treffer: [...new Set(treffer)], nachher: cloneState(this.s) })
+    if (!this.leise) this.steps.push({ titel, zeilen, orte: [...new Set(orte)], treffer: [...new Set(treffer)], nachher: cloneState(this.s), ...(muenzen ? { muenzen } : {}) })
   }
 
   log(text: string, ton: LogEntry['ton']): void {
@@ -326,8 +326,26 @@ export function rundenEndeA(s0: GameState, leise: boolean): { state: GameState; 
   return { state: s, steps: pr.steps }
 }
 
-/** Teil B: Verseuchung breitet sich aus, der Fluss kostet, die Verbraucher würfeln, die Netzlast folgt um 1. */
-export function rundenEndeB(s0: GameState, leise: boolean): { state: GameState; steps: Step[] } {
+/** Grenze der Natur: Zeigen mehr als so viele geworfene grüne Scheiben Kopf, ist die Partie verloren. */
+export const NATUR_GRENZE = 4
+
+/** Wahrscheinlichkeit, dass n geworfene Scheiben mehr als NATUR_GRENZE Kopf zeigen. */
+export function naturRisiko(n: number): number {
+  if (n <= NATUR_GRENZE) return 0
+  let k = 1
+  let summe = 0
+  for (let i = 0; i <= n; i++) {
+    if (i > NATUR_GRENZE) summe += k
+    k = (k * (n - i)) / (i + 1)
+  }
+  return summe / 2 ** n
+}
+
+/**
+ * Teil B: Verseuchung breitet sich aus, der Fluss kostet, die Natur wirft ihre grünen Scheiben, die Verbraucher würfeln, die Netzlast folgt um 1.
+ * wurf = false lässt den Münzwurf aus, damit Vorschau und Bots das Ergebnis nicht vorher kennen.
+ */
+export function rundenEndeB(s0: GameState, leise: boolean, wurf = true): { state: GameState; steps: Step[]; verseucht: boolean } {
   const s = cloneState(s0)
   const pr = new Protokoll(s, leise)
   const b = s.brett
@@ -358,6 +376,21 @@ export function rundenEndeB(s0: GameState, leise: boolean): { state: GameState; 
     pr.schritt('Fluss', [{ text: `Der Fluss ist trüb (${dreck} Chips): −${strafe} Rubel.`, ton: 'warn' }], [])
   }
 
+  let verseucht = false
+  const n = s.fluss.gruen
+  if (wurf && n > NATUR_GRENZE) {
+    const muenzen = Array.from({ length: n }, () => nextInt(s, 2) === 1)
+    const kopf = muenzen.filter(Boolean).length
+    verseucht = kopf > NATUR_GRENZE
+    const bild = muenzen.map((m) => (m ? '●' : '○')).join(' ')
+    const text = verseucht
+      ? `Die Natur wirft ${n} grüne Scheiben: ${bild}. ${kopf} zeigen Kopf, mehr als ${NATUR_GRENZE}. Die Gegend ist verseucht, die Partie ist verloren.`
+      : `Die Natur wirft ${n} grüne Scheiben: ${bild}. ${kopf} zeigen Kopf, höchstens ${NATUR_GRENZE}. Noch einmal gut gegangen.`
+    if (verseucht) merke(s, `Die Natur warf ${n} grüne Scheiben, ${kopf} zeigten Kopf.`)
+    pr.schritt('Natur', [{ text, ton: verseucht ? 'schlimm' : 'warn' }], [], [], muenzen)
+    if (verseucht) return { state: s, steps: pr.steps, verseucht }
+  }
+
   verbraucherWuerfeln(s)
   const ziel = sofortlast(s)
   const vor = s.netzlast
@@ -367,7 +400,7 @@ export function rundenEndeB(s0: GameState, leise: boolean): { state: GameState; 
     [{ text: `Verbraucher würfeln ${s.verbraucher.join(', ')}: Sofortlast ${ziel}. ${s.netzlast === vor ? `Die Netzlast bleibt bei ${vor}.` : `Die Netzlast geht von ${vor} auf ${s.netzlast}.`}`, ton: 'info' }],
     [],
   )
-  return { state: s, steps: pr.steps }
+  return { state: s, steps: pr.steps, verseucht }
 }
 
 export function verbraucherWuerfeln(s: GameState): void {
