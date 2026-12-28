@@ -20,9 +20,9 @@ const istFreq = (z: Stueck | null | undefined): z is Stueck => z?.teil === 'elek
 export const frequenzOrte = (s: GameState): number[] => s.plaetze.flatMap((z, p) => (z?.teil === 'elektrizitaet' ? [p] : []))
 export const verbraucherOrte = (s: GameState): number[] => s.plaetze.flatMap((z, p) => (z?.teil === 'netz' ? [p] : []))
 
-export function beruehrtTurbine(s: GameState, ecke: number[], p: number): boolean {
-  if (ecke.includes(p)) return true
-  return offeneNachbarn(s.brett, p).some((q) => ecke.includes(q))
+/** Eine Turbine sitzt auf einer Ecke. Sie berührt nur die drei Plätze dieser Ecke. */
+export function beruehrtTurbine(ecke: number[], p: number): boolean {
+  return ecke.includes(p)
 }
 
 /** Uran, das Uran auf p in diesem Takt hebt. Jedes Quell-Uran zählt höchstens einmal. */
@@ -192,7 +192,7 @@ function phaseUran(s: GameState, buch: Laufbuch): Map<number, number> {
       const ziel = z.wert + n * s.balance.uranSchub
       if (ziel > s.balance.maxWert) {
         u.wert = s.balance.maxWert
-        buch.aendere(p, `+${n * s.balance.uranSchub} durch Uran, Überschuss folgt`, s.balance.maxWert - z.wert)
+        buch.aendere(p, `+${n * s.balance.uranSchub} durch Uran, bleibt auf ${s.balance.maxWert}`, s.balance.maxWert - z.wert)
       } else if (ziel !== z.wert) {
         u.wert = ziel
         buch.aendere(p, `+${ziel - z.wert} durch Uran`, ziel - z.wert)
@@ -217,53 +217,27 @@ function phaseUran(s: GameState, buch: Laufbuch): Map<number, number> {
 
 function phaseUeberschuss(s: GameState, buch: Laufbuch, impulse: Map<number, number>): void {
   const b = s.balance
-  const wasserStart = s.plaetze.map((z) => (istWasser(z) ? z.wert : null))
-  const kapazitaet = new Map<number, number>()
-  wasserStart.forEach((w, p) => {
-    if (w !== null) kapazitaet.set(p, b.maxWert - w)
-  })
-  const auftrag: { uran: number; punkt: number }[] = []
+  const treffer: number[] = []
+  let schaden = 0
   ;[...impulse.keys()].sort((a, c) => a - c).forEach((p) => {
     const n = impulse.get(p) ?? 0
     if (n <= 0 || !istUran(s.plaetze[p])) return
-    const roh = (buch.konten[p]?.start ?? s.plaetze[p]!.wert) + n * b.uranSchub
-    const extra = Math.max(0, roh - b.maxWert)
-    for (let i = 0; i < extra; i++) auftrag.push({ uran: p, punkt: i })
-  })
-  const wirk: Wirkung[] = []
-  const orte: number[] = []
-  const treffer: number[] = []
-  let aufgenommen = 0
-  let schaden = 0
-  for (const a of auftrag) {
-    // Kältestes Wasser: Startwert plus schon aufgenommene Punkte, bei Gleichstand der kleinere Platz.
-    const ziel = offeneNachbarn(s.brett, a.uran)
-      .filter((q) => istWasser(s.plaetze[q]) && (kapazitaet.get(q) ?? 0) > 0)
-      .sort((x, y) => {
-        const wx = wasserStart[x]! + (b.maxWert - wasserStart[x]! - (kapazitaet.get(x) ?? 0))
-        const wy = wasserStart[y]! + (b.maxWert - wasserStart[y]! - (kapazitaet.get(y) ?? 0))
-        return wx - wy || x - y
-      })[0]
-    if (ziel === undefined) {
+    const start = buch.konten[p]?.start ?? s.plaetze[p]!.wert
+    const frei = Math.max(0, b.maxWert - start)
+    const hebungen = b.uranSchub > 0 ? Math.min(n, Math.floor(frei / b.uranSchub)) : 0
+    const extra = n - hebungen
+    for (let i = 0; i < extra; i++) {
       schaden++
       s.schaden += 1
-      treffer.push(a.uran)
-      continue
+      treffer.push(p)
     }
-    kapazitaet.set(ziel, (kapazitaet.get(ziel) ?? 0) - 1)
-    s.plaetze[ziel]!.wert += 1
-    buch.aendere(ziel, '+1 überschüssige Uranwärme', 1)
-    aufgenommen++
-    orte.push(a.uran, ziel)
-    wirk.push({ von: a.uran, nach: ziel, art: 'wasser' })
-  }
+  })
   const zeilen: Zeile[] = []
-  if (aufgenommen) zeilen.push({ text: `${aufgenommen} überschüssige Wärme ${aufgenommen === 1 ? 'geht' : 'gehen'} ins Wasser.`, ton: 'warn' })
   if (schaden) {
-    zeilen.push({ text: `${schaden} Wärme fand kein Wasser. Schadensmarker ${s.schaden} von ${b.schadenGrenze}.`, ton: 'schlimm' })
-    merke(s, `${schaden} Schadensmarker, weil kein Wasser die Uranwärme nahm.`)
+    zeilen.push({ text: `${schaden} Heizimpuls${schaden === 1 ? '' : 'e'} über ${b.maxWert}. Schadensmarker ${s.schaden} von ${b.schadenGrenze}.`, ton: 'schlimm' })
+    merke(s, `${schaden} Schadensmarker, weil Uran am Maximum weiter erhitzt wurde.`)
   }
-  buch.schritt('Überschusswärme', zeilen, orte, treffer, wirk)
+  buch.schritt('Uran am Maximum', zeilen, treffer, treffer)
 }
 
 function phaseWasserUran(s: GameState, buch: Laufbuch): void {
@@ -312,7 +286,7 @@ function phaseTurbine(s: GameState, buch: Laufbuch): void {
   type Angebot = { wasser: number; turbine: number; freq: number }
   const angebote: Angebot[] = []
   s.brett.turbinen.forEach((ecke, ti) => {
-    const freq = frequenzOrte(s).filter((p) => beruehrtTurbine(s, ecke, p))
+    const freq = frequenzOrte(s).filter((p) => beruehrtTurbine(ecke, p))
     for (const p of ecke) {
       if ((wasserVor[p] ?? 0) < b.minWert + b.turbinenLeistung) continue
       for (const f of freq) angebote.push({ wasser: p, turbine: ti, freq: f })

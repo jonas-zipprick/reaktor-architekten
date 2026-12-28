@@ -7,9 +7,9 @@ export const TEIL_TEXT: Record<Teil, string> = {
   wasser:
     'Ein Würfel. Mit 1 ist er Wasser, ab 2 ist er Dampf. Neues Wasser kommt aus dem Fluss ans Ufer. Am Rundenende geht er um 1 auf das höchste Uran daneben zu. Danach gleicht er sich mit anderem Wasser an, auch durch einen Wärmetauscher. Uran wirkt nur über offene Kanten, nicht durch einen Wärmetauscher. An der Turbine gibt Dampf Wärme ab und hebt die Frequenz.',
   uran:
-    'Ein Würfel, der beim Aufbau mit 1 aufs Brett kommt. Jedes Uran, das es erreicht, hebt es um 1: direkt daneben, oder über einen Stab, den beide berühren, wenn die Quelle weniger zeigt als der Stab. Ohne solchen Impuls kühlt es um 1, nicht unter 1. Was über 6 hinausginge, geht ins kälteste Wasser daneben. Nimmt kein Wasser die Wärme, gibt es einen Schadensmarker. Jedes Uran mit mindestens einem Impuls zählt für den Brennstoff. Bewegen darf man es bei jedem Wert.',
+    'Ein Würfel, der beim Aufbau mit 1 aufs Brett kommt. Jedes Uran, das es erreicht, hebt es um 1: direkt daneben, oder über einen Stab, den beide berühren, wenn die Quelle weniger zeigt als der Stab. Ohne solchen Impuls kühlt es um 1, nicht unter 1. Auf 6 bleibt es stehen. Jeder weitere Heizimpuls gibt einen Schadensmarker. Die Wärme geht nicht ins Wasser. Jedes Uran mit mindestens einem Impuls zählt für den Brennstoff. Bewegen darf man es bei jedem Wert.',
   elektrizitaet:
-    'Ein Frequenzwürfel. Ein neuer beginnt bei 3. Berührt er beim Legen Frequenzwürfel, übernimmt er deren höchsten Wert. Verbraucher geben keinen Frequenzwert weiter. Zurückgelegte Würfel behalten Wert und Verseuchung. Dampf an einer Turbine hebt den niedrigsten Frequenzwürfel, der die Turbine berührt. Benachbarte Frequenzwürfel gleichen sich an, wenn der Unterschied groß genug ist. Ein versorgter Verbraucher zieht einen Punkt vom höchsten Würfel daneben, der danach noch mindestens 1 zeigt. Steht ein berührter Würfel danach auf 1 oder 6, wird der Verbraucher zerstört.',
+    'Ein Frequenzwürfel. Ein neuer beginnt bei 3. Berührt er beim Legen Frequenzwürfel, übernimmt er deren höchsten Wert. Verbraucher geben keinen Frequenzwert weiter. Zurückgelegte Würfel behalten Wert und Verseuchung. Dampf an einer Turbine hebt den niedrigsten Frequenzwürfel, der auf einem der drei Plätze dieser Turbine liegt. Ein Würfel daneben steigt dadurch nicht. Benachbarte Frequenzwürfel gleichen sich an, wenn der Unterschied groß genug ist. Ein versorgter Verbraucher zieht einen Punkt vom höchsten Würfel daneben, der danach noch mindestens 1 zeigt. Steht ein berührter Würfel danach auf 1 oder 6, wird der Verbraucher zerstört.',
   stab:
     'Ein Kontrollstab, ein grauer Würfel. Er ist eine Wand mit Schwelle: Zwei Uran, die ihn berühren, verbindet er, aber nur Uran, das weniger zeigt als er, hebt durch ihn hindurch das andere. Uran direkt nebeneinander hält er nicht auf. Auf 1 lässt er nichts durch. Verstellen kostet einen Handgriff. Er wird nie verseucht.',
   schwarz:
@@ -76,7 +76,7 @@ export function ortInfo(s: GameState, o: Ort): Info {
   const lage: string[] = []
   if (b.kern[o]) lage.push('Er gehört zum aufgedruckten Reaktorkern. Der Rand des Kerns hält die Verseuchung nicht auf.')
   if (b.ufer[o]) lage.push('Er liegt am Ufer. Wasser hier kühlt am Rundenende um 1. Ist es verseucht, gelangt dabei eine grüne Scheibe in den Fluss.')
-  if (b.turbinen.some((t) => t.includes(o))) lage.push('An seiner Ecke sitzt eine Turbine. Dampf hier hebt einen Frequenzwürfel, der diese Turbine berührt, wenn die Frequenz noch Platz hat.')
+  if (b.turbinen.some((t) => t.includes(o))) lage.push('An seiner Ecke sitzt eine Turbine. Dampf hier hebt einen Frequenzwürfel, der auf einem der drei Plätze dieser Turbine liegt, wenn die Frequenz noch Platz hat.')
   if (b.endlager[o]) lage.push('Er gehört zum Endlager. Es gelten die normalen Regeln. Die Mauer mit den Löchern schirmt ab.')
   if (b.lagerhof[o]) lage.push('Er gehört zum Lagerhof. Es gelten die normalen Regeln. Die Wand mit dem Loch schirmt ab.')
   const balken = nachbarn(b, o).map((q) => balkenZwischen(b, o, q)).filter(Boolean)

@@ -10,7 +10,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Angeschlossene Verbraucher würfe
 
 1. **Was neben was liegt, entscheidet alles.** Das ganze Kraftwerk ist ein Sechseckgitter, auch das Lager, das Endlager und das Netz. Auf jedem Platz liegt höchstens ein Teil. Uran hebt Uran, Wasser folgt dem Uran, Dampf an einer Turbine hebt die Frequenz, Verbraucher ziehen Frequenz. Sicher liegt etwas nur, weil Wände, Wärmetauscher und Stäbe es abschirmen.
 2. **Ein Handgriff trägt ein Teil:** erst antippen, dann den Zielort antippen. Wasser, Uran, Stäbe und Chips bleiben in ihrer Zone. Frequenzwürfel und Verbraucher dürfen auf jeden freien Platz. Nur der Fluss am Ufer kommt sonst von außen. Bewegte Teile behalten Wert und Verseuchung.
-3. **Der Kern schmilzt** beim 5. Schadensmarker. Einen Schadensmarker gibt es, wenn Uran über 6 steigen müsste und kein Wasser daneben die Wärme aufnimmt. **Die Natur gibt auf,** wenn zu viele grüne Scheiben im Fluss liegen und der Wurf schlecht ausgeht.
+3. **Der Kern schmilzt** beim 5. Schadensmarker. Uran am Maximum bleibt auf 6. Jeder weitere Heizimpuls, den dieses Uran bekommt, gibt einen Schadensmarker. Die Wärme geht nicht ins Wasser. **Die Natur gibt auf,** wenn zu viele grüne Scheiben im Fluss liegen und der Wurf schlecht ausgeht.
 
 ## Material
 
@@ -24,7 +24,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Angeschlossene Verbraucher würfe
 | Grüne Scheibe unter einem Teil | Verseucht. Wer sie hat, behält sie. Es gibt nur sauber oder verseucht. Ein verseuchter schwarzer Chip darf nicht in den Fluss. |
 | Schwarzer Chip unter blauem Würfel | Schmutziges Wasser aus dem Fluss. |
 | Weiße Würfel | Die Verbraucher. Zu Beginn liegen vier mit 3 auf dem Brett, auf der Lehranlage im Endlager. Vier weitere liegen im Vorrat. |
-| Schadensmarker | Zählen, wie oft Uran Wärme loswerden musste, die kein Wasser nahm. Beim 5. schmilzt der Kern. |
+| Schadensmarker | Zählen jeden Heizimpuls, den Uran am Maximum weiter bekommt. Beim 5. schmilzt der Kern. |
 
 ## Das Brett
 
@@ -99,10 +99,10 @@ Ein Stab ist eine **Wand mit Schwelle**.
 
 1. **Verbraucherbedarf.** Jeder Verbraucher, der einen Frequenzwürfel berührt, würfelt 1 bis 6. Wer keinen berührt, würfelt nicht.
 2. **Uranreaktion.** Jedes Uran, das ein anderes erreicht, hebt es um 1. Erreichen heißt: direkt daneben, oder über einen Stab, den beide berühren, wenn das hebende Uran weniger zeigt als der Stab. Jedes geordnete Paar zählt höchstens einmal. Ohne Impuls kühlt Uran um 1, nicht unter 1.
-3. **Überschusswärme.** Müsste Uran über 6 steigen, nimmt das kälteste Wasser daneben jeden überschüssigen Punkt auf, über eine offene Kante. Nimmt kein Wasser ihn auf, gibt es einen **Schadensmarker**. Beim 5. schmilzt der Kern.
+3. **Uran am Maximum.** Uran auf 6 bleibt auf 6. Jeder weitere Heizimpuls, den es bekommt, gibt einen **Schadensmarker**. Die Wärme geht nicht ins Wasser. Beim 5. Schadensmarker schmilzt der Kern.
 4. **Wasser am Uran.** Wasser geht um 1 auf das höchste Uran daneben zu. Uran verliert dabei nichts. Ein Wärmetauscher trägt diese Wärme nicht.
 5. **Wasser untereinander.** Wasser gleicht sich um 1 an, wenn der Unterschied mindestens 2 beträgt, auch durch einen Wärmetauscher. Der höhere Würfel verliert 1, der niedrigere gewinnt 1. Kein Würfel geht unter 1 oder über 6. Bei Konkurrenz geht zuerst der größere Unterschied, bei Gleichstand der kleinere Platz.
-6. **Turbinen.** Dampf ab 2 an einer Turbine gibt 1 ab und hebt den niedrigsten Frequenzwürfel, der die Turbine berührt. Ein Wasser gibt höchstens einmal ab. Steht jede erreichbare Frequenz auf 6 oder fehlt der Anschluss, bleibt der Dampf liegen. Verseuchter Dampf verseucht den Würfel, den er hebt.
+6. **Turbinen.** Dampf ab 2 an einer Turbine gibt 1 ab und hebt den niedrigsten Frequenzwürfel, der auf einem der drei Plätze dieser Turbine liegt. Ein Würfel daneben, der die Turbine nicht berührt, steigt dadurch nicht. Ein Wasser gibt höchstens einmal ab. Steht jede erreichbare Frequenz auf 6 oder fehlt der Anschluss, bleibt der Dampf liegen. Verseuchter Dampf verseucht den Würfel, den er hebt.
 7. **Frequenz untereinander.** Frequenzwürfel gleichen sich nach derselben Regel an, nur über offene Kanten.
 8. **Versorgung.** Jeder angeschlossene Verbraucher zieht 1 vom höchsten Frequenzwürfel daneben, der danach noch mindestens 1 zeigt. Nur dann zahlt er seinen Wurf in die Schichtkasse. Ohne Leistung zahlt er nichts. Verbraucher erzeugen keine Frequenz.
 9. **Verbraucherschäden.** Wer danach eine Frequenz von 1 oder 6 berührt, ist zerstört. Was während der Handgriffe oder mitten im Takt kurz so stand, zerstört nicht.
@@ -130,7 +130,7 @@ Wer am meisten Rubel hat, gewinnt. Allein zählt die Bestleistung.
 
 ## Wie man spielt
 
-- Zwei Uran direkt nebeneinander heben sich jede Runde gegenseitig, bis 6 und darüber, und kein Stab hält sie auf. Dann muss Wasser daneben die Wärme nehmen, sonst gibt es Schadensmarker. Zwei Uran mit einer Lücke dazwischen tun nichts, bis ein Stab in der Lücke sie verbindet: Auf 1 lässt er nichts durch, auf 4 bleibt ein Paar im Wechsel, weil Uran ohne Impuls nur um 1 kühlt.
+- Zwei Uran direkt nebeneinander heben sich jede Runde gegenseitig, bis 6, und kein Stab hält sie auf. Steht Uran schon auf 6 und wird weiter erhitzt, bleibt es auf 6 und jeder weitere Impuls gibt einen Schadensmarker. Zwei Uran mit einer Lücke dazwischen tun nichts, bis ein Stab in der Lücke sie verbindet: Auf 1 lässt er nichts durch, auf 4 bleibt ein Paar im Wechsel, weil Uran ohne Impuls nur um 1 kühlt.
 - Gelagertes Uran erreicht kein anderes, solange es weder daneben liegt noch über einen Stab über 1 verbunden ist. Im Lagerhof passen 2 Uran mit Stäben dazwischen.
 - Das Wasser am Uran wird zu Dampf. Dampf an der Turbine hebt die Frequenz. Ein weiterer Frequenzwürfel verbindet die Turbine mit den Verbrauchern. Wasser holt man erst ans Ufer und trägt es dann weiter.
 - Nur versorgte Verbraucher zahlen. Wer viele Verbraucher legt, braucht genug Frequenz. 1 und 6 zerstören jeden Verbraucher, der den Würfel nach dem Netzschritt berührt.

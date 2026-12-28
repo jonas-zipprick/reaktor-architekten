@@ -195,17 +195,36 @@ describe('Simulation', () => {
     expect(n.plaetze[9]!.verseucht).toBe(false)
   })
 
-  it('konkurrierende Überschusswärme geht zuerst ins kälteste Wasser, dann auf den kleineren Platz', () => {
+  it('Uran am Maximum bleibt stehen, und jeder weitere Heizimpuls gibt einen Schadensmarker', () => {
     const s = leer()
     s.plaetze[7] = st('uran', 6)
     s.plaetze[8] = st('uran', 6)
-    s.plaetze[2] = st('wasser', 1)
     s.plaetze[14] = st('wasser', 3)
     const a = simulationsTakt(s, { leise: true, wurf: false, bisLegen: true }).state
-    // Beide Uran stoßen je 1 ab. Das kältere Wasser auf 2 nimmt den ersten Punkt, danach sind beide gleich kalt und der kleinere Platz nimmt den zweiten.
-    expect(a.schaden).toBe(0)
-    expect(a.plaetze[2]!.wert).toBeGreaterThanOrEqual(2)
-    expect(a.plaetze[14]!.wert).toBeGreaterThanOrEqual(3)
+    expect(a.plaetze[7]!.wert).toBe(6)
+    expect(a.plaetze[8]!.wert).toBe(6)
+    expect(a.schaden).toBe(2)
+    expect(a.plaetze[14]!.wert).toBe(4)
+    const knapp = leer()
+    knapp.plaetze[7] = st('uran', 5)
+    knapp.plaetze[8] = st('uran', 6)
+    knapp.plaetze[1] = st('uran', 6)
+    const b = simulationsTakt(knapp, { leise: true, wurf: false, bisLegen: true }).state
+    expect(b.plaetze[7]!.wert).toBe(6)
+    expect(b.plaetze[8]!.wert).toBe(6)
+    expect(b.plaetze[1]!.wert).toBe(6)
+    expect(b.schaden).toBe(3)
+  })
+
+  it('beim fünften Schadensmarker schmilzt der Kern', () => {
+    const s = leer()
+    s.schaden = 4
+    s.plaetze[7] = st('uran', 6)
+    s.plaetze[8] = st('uran', 6)
+    const n = rundeBeenden({ ...s, log: [], kette: [] }, true, true, false).state
+    expect(n.schaden).toBeGreaterThanOrEqual(5)
+    expect(n.phase).toBe('ende')
+    expect(n.ende?.art).toBe('schmelze')
   })
 
   it('ein Wasser gibt an Turbinen höchstens einmal ab', () => {
@@ -346,6 +365,19 @@ describe('Konstruktionen', () => {
     s.plaetze[1] = st('wasser', 4)
     const n = takt(s)
     expect(n.plaetze[1]!.wert).toBe(4)
+  })
+
+  it('eine Turbine hebt nur Frequenzwürfel auf ihren drei Plätzen', () => {
+    const s = leer({ turbinen: [[1, 2, 8]] })
+    s.plaetze[1] = st('wasser', 3)
+    s.plaetze[2] = st('elektrizitaet', 5)
+    s.plaetze[9] = st('elektrizitaet', 4)
+    const lauf = simulationsTakt(s, { leise: false, wurf: false })
+    const turbine = lauf.steps.find((schritt) => schritt.titel === 'Turbinen')
+    expect(turbine?.wirkungen).toEqual([{ von: 1, nach: 2, art: 'turbine' }])
+    expect(turbine?.nachher.plaetze[2]?.wert).toBe(6)
+    expect(turbine?.nachher.plaetze[9]?.wert).toBe(4)
+    expect(lauf.state.plaetze[1]!.wert).toBe(2)
   })
 
   it('8 ein Netz ohne Kraftwerk zahlt nichts und verliert Frequenz nur durch Verbraucher', () => {

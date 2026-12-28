@@ -309,7 +309,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
       )}
       {b.turbinen.map((t, i) => {
         const e = ecke(b, t)
-        const laeuft = t.some((p) => zeige.plaetze[p]?.teil === 'wasser' && zeige.plaetze[p]!.wert >= 2) && zeige.plaetze.some((z, p) => z?.teil === 'elektrizitaet' && beruehrtTurbine(zeige, t, p))
+        const laeuft = t.some((p) => zeige.plaetze[p]?.teil === 'wasser' && zeige.plaetze[p]!.wert >= 2) && zeige.plaetze.some((z, p) => z?.teil === 'elektrizitaet' && beruehrtTurbine(t, p))
         return (
           <g key={`tu${i}`} transform={`translate(${e.x} ${e.y})`} pointerEvents="none">
             <TurbineBild s={0.62} laeuft={laeuft} />

@@ -78,7 +78,7 @@ function merkmale(x: GameState, st: Stil): number {
         dampf += z.wert - 1
       }
     }
-    freq = frequenz.some((p) => beruehrtTurbine(x, ecke, p))
+    freq = frequenz.some((p) => beruehrtTurbine(ecke, p))
     f += Math.min(w, 2) + dampf * 0.5 + (freq ? 2 : 0)
   }
   const uran = P.flatMap((z, p) => (z?.teil === 'uran' ? [p] : []))
@@ -109,9 +109,8 @@ function merkmale(x: GameState, st: Stil): number {
       if (ww.some((q) => warmeNachbarn(b, q).some((r) => ecken.has(r) && P[r]?.teil === 'wasser'))) f += 1.5
       if (heber && z.wert >= st.grenze) f -= (z.wert - st.grenze + 1) * 4
       if (heber && z.wert < st.grenze) f += 1
-      // Heißes Uran braucht Wasser, das seine Wärme aufnimmt, sonst gibt es Schadensmarker.
-      const kuehl = ww.filter((q) => P[q]!.wert < 6).length
-      if (heber && z.wert >= 5 && kuehl === 0) f -= 12
+      // Uran am Maximum gibt bei weiterem Impuls einen Schadensmarker. Wasser daneben nimmt diese Wärme nicht auf.
+      if (heber && z.wert >= 6) f -= 12
       if (freieNachbarn(x, p).length === 0 && ww.length === 0) f -= 6
       if (!b.kern[p]) f -= 2.5
     } else if (z.teil === 'schwarz') {
@@ -171,7 +170,7 @@ export function kandidaten(s: GameState): Plan[] {
           (b.kern[p] || (offeneNachbarn(b, p).some((q) => ecken.has(q) || (P[q]?.teil === 'wasser' && warmeNachbarn(b, q).some((r) => ecken.has(r)))))),
       )
     if (teil === 'elektrizitaet') {
-      return frei.filter((p) => ecken.has(p) || frequenz.some((f) => offeneNachbarn(b, p).includes(f)) || offeneNachbarn(b, p).some((q) => P[q]?.teil === 'netz') || b.turbinen.some((e) => beruehrtTurbine(s, e, p)))
+      return frei.filter((p) => ecken.has(p) || frequenz.some((f) => offeneNachbarn(b, p).includes(f)) || offeneNachbarn(b, p).some((q) => P[q]?.teil === 'netz') || b.turbinen.some((e) => beruehrtTurbine(e, p)))
     }
     if (teil === 'netz') return frei.filter((p) => offeneNachbarn(b, p).some((q) => P[q]?.teil === 'elektrizitaet' && P[q]!.wert > s.balance.zerstoerungUnten && P[q]!.wert < s.balance.zerstoerungOben))
     if (teil === 'stab') return frei.filter((p) => nebenUran.has(p))
@@ -193,7 +192,7 @@ export function kandidaten(s: GameState): Plan[] {
     const kalt = uran.filter((p) => !quelleGrund(s, p))
     const genug = (p: number) => offeneNachbarn(b, p).filter((q) => P[q] === null).length >= 3
     // Nur an Turbinen, deren Strom ohne Umweg ins Netz kommt.
-    const amNetzEcke = new Set(b.turbinen.filter((e) => frequenz.some((p) => beruehrtTurbine(s, e, p))).flat())
+    const amNetzEcke = new Set(b.turbinen.filter((e) => frequenz.some((p) => beruehrtTurbine(e, p))).flat())
     const orte = frei.filter((p) => genug(p) && (b.kern[p] || offeneNachbarn(b, p).some((q) => amNetzEcke.has(q)))).slice(0, 12)
     for (const u1 of kalt.slice(0, 3))
       for (const a of orte) {

@@ -73,11 +73,11 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
       <h3>Das passiert am Rundenende</h3>
       <ol className="ablauf">
         <li><b>Verbraucherbedarf.</b> Jeder Verbraucher, der einen Frequenzwürfel berührt, würfelt 1 bis 6. Wer keinen berührt, würfelt nicht. Der Wurf ist in der Vorschau noch unbekannt.</li>
-        <li><b>Uranreaktion.</b> Jedes erreichbare Uran hebt das andere um {b.uranSchub}. Ohne Impuls kühlt Uran um {b.uranKuehlung}, nicht unter {b.minWert}.</li>
-        <li><b>Überschusswärme.</b> Was über {b.maxWert} hinausginge, nimmt das kälteste Wasser daneben auf. Bleibt Wärme übrig, gibt es einen Schadensmarker.</li>
+        <li><b>Uranreaktion.</b> Jedes erreichbare Uran hebt das andere um {b.uranSchub}, höchstens bis {b.maxWert}. Ohne Impuls kühlt Uran um {b.uranKuehlung}, nicht unter {b.minWert}.</li>
+        <li><b>Uran am Maximum.</b> Uran auf {b.maxWert} bleibt stehen. Jeder weitere Heizimpuls gibt einen Schadensmarker. Die Wärme geht nicht ins Wasser. Beim {b.schadenGrenze}. Marker schmilzt der Kern.</li>
         <li><b>Wasser am Uran.</b> Wasser geht um 1 auf das höchste Uran daneben zu. Uran verliert dabei nichts.</li>
         <li><b>Wasser untereinander.</b> Wasser gleicht sich um {b.angleichMenge} an, wenn der Unterschied mindestens {b.angleichSchwelle} beträgt, auch durch einen Wärmetauscher.</li>
-        <li><b>Turbinen.</b> Dampf ab 2 gibt {b.turbinenLeistung} ab und hebt den niedrigsten Frequenzwürfel an der Turbine. Ohne Platz an der Frequenz wird kein Dampf verbraucht. Verseuchter Dampf verseucht den Würfel, den er hebt.</li>
+        <li><b>Turbinen.</b> Dampf ab 2 gibt {b.turbinenLeistung} ab und hebt den niedrigsten Frequenzwürfel auf einem der drei Plätze dieser Turbine. Ein Würfel daneben steigt dadurch nicht. Ohne Platz an der Frequenz wird kein Dampf verbraucht. Verseuchter Dampf verseucht den Würfel, den er hebt.</li>
         <li><b>Frequenz untereinander.</b> Frequenzwürfel gleichen sich nach derselben Regel an, nur über offene Kanten.</li>
         <li><b>Versorgung.</b> Jeder angeschlossene Verbraucher zieht {b.verbraucherKosten} vom höchsten Frequenzwürfel daneben, der danach noch mindestens {b.minWert} zeigt. Nur dann zahlt er seinen Wurf.</li>
         <li><b>Verbraucherschäden.</b> Wer danach eine Frequenz von {b.zerstoerungUnten} oder {b.zerstoerungOben} berührt, ist zerstört. Zwischenwerte während der Runde zerstören nicht.</li>

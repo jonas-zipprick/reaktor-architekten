@@ -165,7 +165,7 @@ export interface GameState {
   /** Was beim Aufbau noch aufs Brett muss. */
   kiste: { uran: number; stab: number }
   fluss: { schwarz: number; gruen: number }
-  /** Schadensmarker: Wärme, die kein Wasser aufnehmen konnte. */
+  /** Schadensmarker: Heizimpulse, die Uran am Maximum weiter bekommen hat. */
   schaden: number
   /** Was noch im Vorrat liegt und aufs Brett darf. */
   vorrat: { netz: number; verbraucher: number }
