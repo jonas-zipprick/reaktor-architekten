@@ -53,6 +53,7 @@ export function ursache(s: GameState): string {
   if (!s.ende) return 'lebt noch'
   if (s.ende.art === 'freiwillig') return 'stillgelegt'
   if (s.ende.art === 'abgebrannt') return 'Brennstoff abgebrannt'
+  if (s.ende.art === 'netzlos') return 'alle Verbraucher zerstört'
   if (s.ende.art === 'verseucht') return 'Natur verseucht'
   return 'Kernschmelze'
 }

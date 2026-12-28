@@ -4,12 +4,12 @@ Ein Spiel für 1 bis 4 Schichtleiter. Diese Regeln reichen, um mit einem Brett a
 
 ## Worum es geht
 
-Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel in die Schichtkasse, und erst die Übergabe macht sie zu deinem Geld. Wer am Schalter sitzt, wenn der Kern schmilzt, verliert die Schichtkasse und die Hälfte seines Vermögens. Ist der Brennstoff abgebrannt, wird abgerechnet. Wer dann am meisten hat, gewinnt.
+Alle bedienen nacheinander dasselbe Kraftwerk. Die Verbraucher würfeln jede Runde, die Summe kommt in die Schichtkasse, und erst die Übergabe macht sie zu deinem Geld. Wer am Schalter sitzt, wenn der Kern schmilzt, verliert die Schichtkasse und die Hälfte seines Vermögens. Ist der Brennstoff abgebrannt, wird abgerechnet. Wer dann am meisten hat, gewinnt.
 
 ## Drei Grundsätze
 
-1. **Was neben was liegt, entscheidet alles.** Das ganze Kraftwerk ist ein Sechseckgitter, auch das Lager, das Endlager und das Netz. Auf jedem Platz liegt höchstens ein Teil. Uran heizt das Wasser daneben, Dampf an einer Turbine hebt Elektrizität, Elektrizität zieht die Verbraucher daneben hoch. Sicher liegt etwas nur, weil Wände, Lücken und Stäbe es abschirmen.
-2. **Ein Handgriff trägt ein Teil:** erst antippen, dann den Zielort antippen. Es bleibt in seiner Zone, beliebig weit. Nur der Fluss am Ufer und neue Elektrizität an der Turbine kommen von außen.
+1. **Was neben was liegt, entscheidet alles.** Das ganze Kraftwerk ist ein Sechseckgitter, auch das Lager, das Endlager und das Netz. Auf jedem Platz liegt höchstens ein Teil. Uran heizt das Wasser daneben, Dampf an einer Turbine hebt die Netzfrequenz, Verbraucher ziehen die Frequenzwürfel, die sie berühren. Sicher liegt etwas nur, weil Wände, Lücken und Stäbe es abschirmen.
+2. **Ein Handgriff trägt ein Teil:** erst antippen, dann den Zielort antippen. Wasser, Uran und Chips bleiben in ihrer Zone. Frequenzwürfel und Verbraucher dürfen auf jeden freien Platz, mit den Regeln unter Netz. Nur der Fluss am Ufer kommt sonst von außen.
 3. **Der Kern schmilzt** beim 5. Schadensmarker. Einen Schadensmarker gibt es, wenn Uran über 6 steigen müsste und kein Wasser daneben die Wärme aufnimmt. **Die Natur gibt auf,** wenn zu viele grüne Scheiben im Fluss liegen und der Wurf schlecht ausgeht.
 
 ## Material
@@ -19,11 +19,11 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Strom bringt Rubel in die Schicht
 | Blauer Würfel | Wasser. Es kommt mit 1 aus dem Fluss. Ab 2 ist es Dampf, der Würfel bleibt liegen. |
 | Grüner Würfel | Uran. Es liegt ab dem Aufbau auf dem Brett. Bewegen darf man es nur, solange es 1 zeigt. |
 | Grauer Würfel | Kontrollstab. Seine Zahl ist seine Schwelle. Er heizt nichts und wird nie verseucht. |
-| Gelber Würfel | Elektrizität. Seine Zahl ist seine Spannung. Neu kommt er mit 1 an eine Turbine. |
-| Schwarzer Chip | Kesselstein oder Kabelbrand. Er belegt einen Platz, bis man ihn wegträgt. |
+| Gelber Würfel | Netzfrequenz. Seine Zahl ist die Frequenz von 1 bis 6. Der Würfel des Kraftwerks trägt einen dunklen Ring. |
+| Schwarzer Chip | Kesselstein. Er belegt einen Platz, bis man ihn wegträgt. |
 | Grüne Scheibe unter einem Teil | Verseucht. Wer sie hat, behält sie. Es gibt nur sauber oder verseucht. Ein verseuchter schwarzer Chip darf nicht in den Fluss. |
 | Schwarzer Chip unter blauem Würfel | Schmutziges Wasser aus dem Fluss. |
-| Sechs weiße Würfel | Die Verbraucher, auf dem Netzteil. Sie beginnen mit 1. |
+| Weiße Würfel | Die Verbraucher. Zu Beginn liegen vier auf dem Netzteil, mit 3. Vier weitere liegen im Vorrat. |
 | Schadensmarker | Zählen, wie oft Uran Wärme loswerden musste, die kein Wasser nahm. Beim 5. schmilzt der Kern. |
 
 ## Das Brett
@@ -53,23 +53,23 @@ Eine **Zone** sind alle Plätze, die man über offene Kanten erreicht. Jedes nor
 | Rohrteil 2 | Dichte Wand rechts mit Loch | Lehrseite: offen |
 | Rohrteil 3 | Schräge dichte Wand innen, Wärmetauscher rechts | Dichte Wand unten mit Loch |
 | Rohrteil 4 | Dichte Wand links mit Loch, Wärmetauscher unten | Dichter Winkel innen, Wärmetauscher oben |
-| Netzteil | 6 Verbraucher, ohne Wand | gleich |
+| Netzteil | Sechs Plätze für Frequenz und Verbraucher, ohne Wand | gleich |
 | Endlagerteil | 6 leere Plätze, ummauert, ein Loch oben und eins unten | gleich |
 | Lagerhof | 4 Plätze hinter dichter Wand mit einem Loch, davor ein offener Gang | Loch an anderer Stelle |
 
-Jede große Anlage hat 2 Reaktorkerne und 3 Turbinen. Das Netzteil ist fest belegt, seine Würfel werden nie verseucht und nie bewegt. Strom bringt nur Elektrizität, die direkt neben einem Verbraucher liegt. Für Endlager und Lagerhof gelten die normalen Regeln; sie sind nur gut ummauert.
+Jede große Anlage hat 2 Reaktorkerne und 3 Turbinen. Verbraucher werden nie verseucht. Frequenzwürfel und Verbraucher darf man bewegen. Für Endlager und Lagerhof gelten die normalen Regeln; sie sind nur gut ummauert.
 
 ## Aufbau
 
 Es gibt drei Level.
 
-**Lehranlage:** 6 Teile in 2 mal 3 Feldern, 36 Plätze. Oben das Endlagerteil und das Netzteil, in der Mitte Kernteil 1 und Turbinenteil 1, unten Rohrteil 1 und 2, alle mit Lehrseite. Drei Wasser liegen am Kern und an der Turbine, ein viertes unter der Turbine, ein Elektrizitätswürfel mit 1 an der Turbine, direkt neben zwei Verbrauchern. Genosse Wassili hat das Lager im Endlager angelegt: 2 Uran mit 1, die sich nicht berühren, und 2 Stäbe auf 1. Höchstens 2 Elektrizitätswürfel, Brennstoff 8. Wassili erklärt die ersten Runden.
+**Lehranlage:** 6 Teile in 2 mal 3 Feldern, 36 Plätze. Oben das Endlagerteil und das Netzteil, in der Mitte Kernteil 1 und Turbinenteil 1, unten Rohrteil 1 und 2, alle mit Lehrseite. Drei Wasser liegen am Kern und an der Turbine, ein viertes unter der Turbine. Öffentliche Frequenz mit 3 liegt auf 3 und 11, Verbraucher mit 3 auf 4, 5, 9 und 10, der Frequenzwürfel des Kraftwerks mit 1 auf 16. Platz 17 ist die Lücke. Genosse Wassili hat das Lager im Endlager angelegt: 2 Uran mit 1, die sich nicht berühren, und 2 Stäbe auf 1. Brennstoff 8. Im Vorrat liegt 1 öffentlicher Frequenzwürfel, kein weiterer des Kraftwerks, und 4 Verbraucher. Wassili erklärt die ersten Runden.
 
-**Zweite Anlage:** 9 Teile in 3 mal 3 Feldern, 54 Plätze, immer gleich ausgelegt. Oben Lagerhof, Netzteil und Endlager, in der Mitte Kernteil 1, Turbinenteil 1 und Turbinenteil 3, unten Rohrteil 3, 2 und 4. Der Wärmetauscher am Kern bringt die Wärme sauber an die Turbine. 3 Uran, 3 Stäbe, höchstens 3 Elektrizitätswürfel, Brennstoff 10.
+**Zweite Anlage:** 9 Teile in 3 mal 3 Feldern, 54 Plätze, immer gleich ausgelegt. Oben Lagerhof, Netzteil und Endlager, in der Mitte Kernteil 1, Turbinenteil 1 und Turbinenteil 3, unten Rohrteil 3, 2 und 4. Der Wärmetauscher am Kern bringt die Wärme sauber an die Turbine. Öffentliche Frequenz mit 3 auf 3 und 14, Verbraucher mit 3 auf 4, 5, 12 und 13, Kraftwerk mit 1 auf 22, Lücke auf 23. 3 Uran, 3 Stäbe, Brennstoff 10. Im Vorrat: 1 öffentliche Frequenz, 1 des Kraftwerks, 4 Verbraucher.
 
-**Fünfjahresplan:** Alle 12 Brettteile werden verdeckt gemischt und in 3 mal 4 Feldern ausgelegt, jedes mit einer zufälligen Seite nach oben. Die vier Teile mit Lehrseite liegen mit der anderen Seite oben. Das sind 72 Plätze in 8 Reihen zu 9. 3 Uran, 3 Stäbe, höchstens 4 Elektrizitätswürfel, Brennstoff 12.
+**Fünfjahresplan:** Alle 12 Brettteile werden verdeckt gemischt und in 3 mal 4 Feldern ausgelegt, jedes mit einer zufälligen Seite nach oben. Die vier Teile mit Lehrseite liegen mit der anderen Seite oben. Das sind 72 Plätze in 8 Reihen zu 9. Öffentliche Frequenz auf den äußeren Plätzen des Netzteils, Verbraucher auf den vier übrigen. Der Frequenzwürfel des Kraftwerks liegt auf einem Turbinenplatz, der keinen öffentlichen Frequenzwürfel berührt, und daneben bleibt eine freie Lücke. 3 Uran, 3 Stäbe, Brennstoff 12. Im Vorrat: 1 öffentliche Frequenz, so viele des Kraftwerks wie Turbinen minus 1, und 4 Verbraucher.
 
-In jedem Level: Fluss 2 schwarze Chips, alle Verbraucher auf 1, keine Schadensmarker, jeder bekommt 10 Rubel. In der Zweiten Anlage und im Fünfjahresplan legt der erste Schichtleiter dann **das Lager an**: die 3 Uran mit 1 und die 3 Stäbe mit einem Wert seiner Wahl auf freie Plätze. Das kostet keine Handgriffe. Wo das Lager liegt, ist auch, wo es gebraucht wird.
+In jedem Level: Fluss 2 schwarze Chips, keine Schadensmarker, jeder bekommt 10 Rubel. In der Zweiten Anlage und im Fünfjahresplan legt der erste Schichtleiter dann **das Lager an**: die 3 Uran mit 1 und die 3 Stäbe mit einem Wert seiner Wahl auf freie Plätze. Das kostet keine Handgriffe. Wo das Lager liegt, ist auch, wo es gebraucht wird.
 
 ## Kontrollstäbe
 
@@ -84,22 +84,25 @@ Ein Stab ist eine **Wand mit Schwelle**.
 
 1. **Übergeben oder anfangen.** Nach mindestens einer Runde darfst du übergeben, solange du in dieser Runde noch nichts angefasst hast.
 2. **Handgriffe.** Du hast 6 Handgriffe, ab der vierten Runde deiner Schicht 5. Ein Handgriff ist:
-   - ein Teil in seiner Zone an einen freien Platz tragen,
+   - Wasser, Uran, einen Stab oder einen Chip in seiner Zone an einen freien Platz tragen,
    - Wasser aus dem Fluss auf einen freien Uferplatz holen. Liegen im Fluss schwarze Chips, bringt es erst einen davon als schmutziges Wasser mit, sonst eine grüne Scheibe, falls dort eine liegt,
    - Wasser, Dampf oder einen sauberen schwarzen Chip vom Ufer in den Fluss kippen,
-   - einen neuen Elektrizitätswürfel mit 1 auf einen freien Platz an einer Turbine legen, solange weniger als die Höchstzahl im Spiel ist,
+   - einen Frequenzwürfel oder einen Verbraucher legen, tragen oder in seinen Vorrat zurücknehmen,
    - einen Stab verstellen.
 
-   Was nicht geht: das Netz bewegen, Uran über 1 bewegen, einen verseuchten Chip in den Fluss kippen, durch eine Wand tragen.
+   Ein neuer öffentlicher Frequenzwürfel beginnt bei 3, einer des Kraftwerks bei 1, ein neuer Verbraucher bei 3. Ein Verbraucher muss einen Frequenzwürfel berühren. Ein Frequenzwürfel darf auf jeden freien Platz. Die Lücke ist der freie Platz, der einen Frequenzwürfel des Kraftwerks und einen öffentlichen berührt, die sich nicht schon berühren. Dorthin kommt ein Frequenzwürfel erst, wenn jeder Frequenzwürfel des Kraftwerks mindestens 3 zeigt. Eine Runde kann die 3 überspringen; dann zählt, dass das Kraftwerk sie erreicht hat. Ein verseuchter Frequenzwürfel kommt nicht in den Vorrat zurück. Höchstens 8 Verbraucher liegen zugleich auf dem Brett. Zerstörte kommen nicht zurück.
+
+   Was nicht geht: Uran über 1 bewegen, einen verseuchten Chip in den Fluss kippen, Wasser, Uran oder Chips durch eine Wand tragen.
 3. **Runde beenden.** Das Rundenende läuft in fester Reihenfolge. Jeder Schritt geht vom Stand vor diesem Schritt aus.
 
 ### Das Rundenende
 
-1. **Turbinen.** Liegt an einer Turbine Dampf und Elektrizität, sinkt jeder Dampf um 1, und der niedrigste Elektrizitätswürfel an dieser Turbine steigt um 1 je Dampf. Über 6 fällt für jede Stufe ein schwarzer Chip als Kabelbrand daneben. War ein Dampf verseucht, wird die Elektrizität verseucht.
-2. **Netz.** Jeder Verbraucher schaut auf die Elektrizität direkt neben sich, ohne Wand dazwischen.
-   - Zeigt ein Elektrizitätswürfel mehr als der Verbraucher, zieht er ihn um 1 zu sich hoch und sinkt selbst um 1. Liegen mehrere daneben, zieht der höchste. Ein Würfel kann so mehrere Verbraucher zugleich ziehen.
-   - Jeder Schritt bringt der Schichtkasse so viele Rubel, wie der Verbraucher danach zeigt. Der allererste Schritt bringt 5 Rubel **Anfahrprämie** dazu.
-   - Ein Verbraucher, den nichts hochzieht, sinkt um 1, nie unter 1. Wer ihn Runde für Runde versorgt, bekommt für jeden Schritt mehr.
+1. **Turbinen.** Liegt an einer Turbine Dampf, sinkt jeder Dampf um 1, und der niedrigste Frequenzwürfel, der diese Turbine berührt, steigt um 1 je Dampf, höchstens bis 6. Bei Gleichstand steigt der weiter oben links. Ein Frequenzwürfel des Kraftwerks, der keine Turbine berührt, wird nicht gehoben. Es gibt keinen Kabelbrand. War ein Dampf verseucht, wird der Frequenzwürfel verseucht.
+2. **Netz.**
+   - Jeder Verbraucher würfelt 1 bis 6. Die Summe kommt in die Schichtkasse. Das ist die einzige Rubelquelle. Sie gilt auch, solange das Kraftwerk nicht verbunden ist. Ein Verbraucher zahlt in der Runde noch, in der er zerstört wird.
+   - Danach zieht jeder Verbraucher jeden Frequenzwürfel, den er berührt, um 1 zu seinem Wurf. Mehrere Verbraucher ziehen denselben Würfel, jeder um 1. Der Würfel des Kraftwerks wird genauso gezogen, auch nach unten.
+   - Danach gleichen sich Frequenzwürfel, die sich berühren und um 2 oder mehr auseinanderliegen, um 1 an. Das gilt auch ohne Verbindung. 3 und 4 tauschen nicht.
+   - Zum Schluss wird jeder Verbraucher zerstört, der einen Frequenzwürfel mit 1 oder 6 berührt. Das gilt auch, solange das Kraftwerk nicht verbunden ist. Sind alle Verbraucher zerstört, endet die Partie nach dieser Runde und wird ohne Strafe abgerechnet.
 3. **Ufer.** Wasser in der untersten Reihe kühlt um 1, nicht unter 1. Ist es verseucht, kommt dabei eine grüne Scheibe in den Fluss.
 4. **Wasser und Uran.**
    - Wasser mit Uran daneben geht um 1 auf das höchste Uran daneben zu, wärmer oder kälter. Daneben heißt hier: über eine offene Kante, nicht durch einen Wärmetauscher.
@@ -109,10 +112,9 @@ Ein Stab ist eine **Wand mit Schwelle**.
    - Müsste Uran über 6 steigen, geht jede Stufe darüber als Wärme ins kälteste Wasser daneben, das noch unter 6 zeigt, über eine offene Kante. Nimmt kein Wasser sie auf, gibt es einen **Schadensmarker**. Beim 5. schmilzt der Kern.
    - Uran, das nach diesem Schritt auf 6 steht, verbraucht einmal Brennstoff.
    - Uran, das nicht gehoben wird, fällt auf 1. Fällt es von 2 oder mehr, verbraucht es einmal Brennstoff.
-5. **Legen.** Was herabfällt, kommt auf einen freien Platz direkt daneben, über eine offene Kante. Gibt es mehrere, wählst du. Findet Kabelbrand keinen Platz, verschmort der Elektrizitätswürfel zu einem schwarzen Chip. Kesselstein ohne Platz verschwindet.
-6. **Verseuchung.** Jedes verseuchte Teil und jedes Uran verseucht alles direkt daneben, außer Uran, Stäben und dem Netz. Nur über offene Kanten, also auch durch Löcher, und nicht aus dem Reaktorkern hinaus. So breitet sie sich jede Runde um einen Platz aus, bis eine Wand sie aufhält.
-7. **Fluss.** Je 3 Chips und Scheiben im Fluss kosten 1 Rubel.
-8. **Natur.** Liegen mehr als 4 grüne Scheiben im Fluss, werden alle wie Münzen geworfen. Zeigen mehr als 4 Kopf, ist die Gegend **verseucht** und die Partie verloren. Mit 4 Scheiben oder weniger passiert nichts. Bei 5 Scheiben ist das Risiko 1 zu 32, bei 7 knapp ein Viertel, bei 10 fast zwei Drittel. Der Ausblick „Gleich“ zeigt das Risiko vor dem Rundenende an.
+5. **Legen.** Was herabfällt, kommt auf einen freien Platz direkt daneben, über eine offene Kante. Gibt es mehrere, wählst du. Kesselstein ohne Platz verschwindet.
+6. **Verseuchung.** Jedes verseuchte Teil und jedes Uran verseucht alles direkt daneben, außer Uran, Stäben und Verbrauchern. Nur über offene Kanten, also auch durch Löcher, und nicht aus dem Reaktorkern hinaus. So breitet sie sich jede Runde um einen Platz aus, bis eine Wand sie aufhält.
+7. **Natur.** Liegen mehr als 4 grüne Scheiben im Fluss, werden alle wie Münzen geworfen. Zeigen mehr als 4 Kopf, ist die Gegend **verseucht** und die Partie verloren. Mit 4 Scheiben oder weniger passiert nichts. Bei 5 Scheiben ist das Risiko 1 zu 32, bei 7 knapp ein Viertel, bei 10 fast zwei Drittel. Der Ausblick „Gleich“ zeigt das Risiko vor dem Rundenende an.
 
 Ist der Brennstoff verbraucht, endet die Partie nach dieser Runde.
 
@@ -125,6 +127,7 @@ Wer übergibt, nimmt die Schichtkasse nach Hause. Mit mehreren übernimmt der N�
 - **Kernschmelze:** Beim 5. Schadensmarker. Wer am Schalter sitzt, verliert die Schichtkasse und die Hälfte seines Vermögens.
 - **Natur verseucht:** Zeigen beim Wurf mehr als 4 grüne Scheiben Kopf, endet die Partie wie bei einer Kernschmelze.
 - **Brennstoff abgebrannt:** Ist der Brennstoff verbraucht (Lehranlage 8, Zweite Anlage 10, Fünfjahresplan 12), wird die Runde zu Ende gespielt, die Schichtkasse geht an den, der am Schalter sitzt.
+- **Kein Verbraucher mehr:** Sind alle Verbraucher zerstört, endet die Partie und wird ebenso abgerechnet, ohne Strafe.
 - **Stilllegen:** Im Menü kann man das Werk jederzeit stilllegen. Dann wird ebenso abgerechnet.
 
 Wer am meisten Rubel hat, gewinnt. Allein zählt die Bestleistung.
@@ -133,7 +136,7 @@ Wer am meisten Rubel hat, gewinnt. Allein zählt die Bestleistung.
 
 - Zwei Uran direkt nebeneinander heben sich jede Runde gegenseitig, bis 6 und darüber, und kein Stab hält sie auf. Dann muss Wasser daneben die Wärme nehmen, sonst gibt es Schadensmarker. Zwei Uran mit einer Lücke dazwischen tun nichts, bis ein Stab in der Lücke sie verbindet: Auf 1 lässt er nichts durch, auf 4 lässt er sie bis 4 laufen, dann fallen sie auf 1 und fangen von vorn an.
 - Gelagertes Uran darf kein anderes Uran erreichen: nicht direkt daneben und nicht über einen Stab über 1. Im Lagerhof passen 2 Uran mit Stäben dazwischen, das dritte liegt woanders.
-- Das Wasser am Uran wird zu Dampf. Dampf muss an eine Turbine, deren Elektrizität direkt neben dem Netz liegt, oder man trägt die geladene Elektrizität hin. Wasser holt man erst ans Ufer und trägt es dann weiter.
-- Ein Verbraucher, den man jede Runde versorgt, steigt bis zur Spannung der Elektrizität und bringt dann viel. Lässt man ihn hungern, sinkt er wieder.
-- Verseuchung wandert über das Wasser zur Turbine und in die Elektrizität, und von dort weiter. Ein Wärmetauscher gibt die Wärme weiter, aber nicht die Verseuchung. Ein Loch lässt beides durch.
+- Das Wasser am Uran wird zu Dampf. Dampf an der Turbine hebt die Frequenz. Zuerst muss das Kraftwerk von 1 auf mindestens 3. Dann verbindet ein Frequenzwürfel auf der Lücke das Kraftwerk mit dem öffentlichen Netz. Wasser holt man erst ans Ufer und trägt es dann weiter.
+- Die Verbraucher zahlen die Summe ihrer Würfe. Wer viele Verbraucher legt, bekommt mehr, muss die Frequenz aber bei 3 halten. 1 und 6 zerstören jeden Verbraucher, der den Würfel berührt.
+- Verseuchung wandert über das Wasser zur Turbine und in die Frequenz, und von dort weiter. Ein Wärmetauscher gibt die Wärme weiter, aber nicht die Verseuchung. Ein Loch lässt beides durch.
 - Verseuchtes Wasser am Ufer und verseuchte Teile, die man in den Fluss trägt, bringen grüne Scheiben in die Natur. Frisches Wasser holt eine davon zurück, sobald keine schwarzen Chips mehr im Fluss liegen. Bleib bei 4 oder weniger.

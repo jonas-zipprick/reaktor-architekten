@@ -1,6 +1,6 @@
 import { balkenZwischen, nachbarn, seiteVon, teilPlan } from '../game/brett.ts'
 import { naturRisiko } from '../game/runde.ts'
-import { elektrizitaetImSpiel, quelleGrund } from '../game/zuege.ts'
+import { quelleGrund } from '../game/zuege.ts'
 import type { Ablage, GameState, Ort, Stueck, Teil } from '../game/types.ts'
 
 export const TEIL_TEXT: Record<Teil, string> = {
@@ -9,27 +9,31 @@ export const TEIL_TEXT: Record<Teil, string> = {
   uran:
     'Ein Würfel, der beim Aufbau mit 1 aufs Brett kommt. Jedes Uran, das es erreicht, hebt es am Rundenende um 1: direkt daneben, oder über einen Stab, den beide berühren, wenn es weniger zeigt als der Stab. Über eine Lücke wirkt es nicht. Wird es nicht gehoben, fällt es auf 1. Fällt es von 2 oder mehr, oder steht es nach dem Rundenende auf 6, verbraucht es Brennstoff. Was über 6 hinausginge, geht als Wärme ins kälteste Wasser daneben. Nimmt kein Wasser sie auf, gibt es einen Schadensmarker. Bewegen lässt es sich nur mit 1.',
   elektrizitaet:
-    'Ein Würfel. Neu kommt er mit 1 an eine Turbine. Jeder Dampfwürfel an derselben Turbine hebt ihn am Rundenende um 1. Liegt er direkt neben einem Verbraucher, der weniger zeigt, zieht er ihn um 1 hoch und sinkt dabei um 1. Das bringt so viele Rubel, wie der Verbraucher danach zeigt. Über 6 gibt es Kabelbrand.',
+    'Ein Frequenzwürfel. Seine Zahl ist die Netzfrequenz. Der des Kraftwerks hat einen dunklen Ring und beginnt bei 1. Ein öffentlicher beginnt bei 3. Dampf hebt ihn um 1 je Dampf, höchstens bis 6, wenn er die Turbine berührt. Ein Verbraucher, der ihn berührt, zieht ihn um 1 zu seinem Wurf. Benachbarte Frequenzwürfel gleichen sich um 1 an, wenn sie um 2 oder mehr auseinanderliegen. Auf 1 oder 6 zerstört er jeden Verbraucher, der ihn berührt.',
   stab:
     'Ein Kontrollstab, ein grauer Würfel. Er ist eine Wand mit Schwelle: Zwei Uran, die ihn berühren, verbindet er, aber nur Uran, das weniger zeigt als er, hebt durch ihn hindurch das andere. Uran direkt nebeneinander hält er nicht auf. Auf 1 lässt er nichts durch, auf 4 lässt er ein Paar bis 4 laufen. Verstellen kostet einen Handgriff. Er wird nie verseucht.',
   schwarz:
-    'Ein schwarzer Chip belegt einen Platz: Kesselstein oder Kabelbrand. Er darf vom Ufer aus in den Fluss, oder man trägt ihn weg, am besten ins Endlager. Mit grüner Scheibe ist er verseucht: Dann darf er nicht in den Fluss, und er verseucht alles daneben.',
-  netz: 'Ein Verbraucher, ein weißer Würfel im Netz. Elektrizität direkt daneben, die mehr zeigt, zieht ihn am Rundenende um 1 hoch und sinkt dabei um 1. Das bringt so viele Rubel, wie er danach zeigt. Zieht ihn nichts hoch, sinkt er um 1, nie unter 1. Niemand bewegt ihn, und er wird nie verseucht.',
+    'Ein schwarzer Chip belegt einen Platz: Kesselstein. Er darf vom Ufer aus in den Fluss, oder man trägt ihn weg, am besten ins Endlager. Mit grüner Scheibe ist er verseucht: Dann darf er nicht in den Fluss, und er verseucht alles daneben.',
+  netz: 'Ein Verbraucher, ein weißer Würfel. Er muss einen Frequenzwürfel berühren. Jede Runde würfelt er 1 bis 6, die Zahl kommt in die Schichtkasse, und er zieht jeden Frequenzwürfel, den er berührt, um 1 zu sich. Berührt er danach eine Frequenz von 1 oder 6, wird er zerstört und kommt nicht zurück. Er wird nie verseucht.',
 }
 
 export const prozent = (p: number): string => (p > 0 && p < 0.01 ? 'unter 1 %' : `${Math.round(p * 100)} %`)
 
 export const ABLAGE_TEXT: Record<Ablage, string> = {
   fluss:
-    'Aus dem Fluss holst du Wasser, so viel du willst. Liegt dort ein schwarzer Chip, bringt das Wasser ihn mit und wird beim ersten Kochen zu Kesselstein. Liegt dort eine grüne Scheibe, ist das Wasser verseucht. Wasser und saubere schwarze Chips dürfen hinein. Je 3 Chips im Fluss kosten am Rundenende 1 Rubel. Der Fluss ist die Natur: Liegen dort mehr als 4 grüne Scheiben, wirft man sie am Rundenende wie Münzen. Zeigen mehr als 4 Kopf, ist die Partie verloren.',
-  vorrat: 'Neue Elektrizität kommt mit 1 auf einen freien Platz an einer Turbine. Das kostet einen Handgriff. Es dürfen nur wenige Würfel zugleich im Spiel sein. Ein Würfel, der verschmort, zählt nicht mehr mit.',
+    'Aus dem Fluss holst du Wasser, so viel du willst. Liegt dort ein schwarzer Chip, bringt das Wasser ihn mit und wird beim ersten Kochen zu Kesselstein. Liegt dort eine grüne Scheibe, ist das Wasser verseucht. Wasser und saubere schwarze Chips dürfen hinein. Ein voller Fluss kostet keine Rubel. Der Fluss ist die Natur: Liegen dort mehr als 4 grüne Scheiben, wirft man sie am Rundenende wie Münzen. Zeigen mehr als 4 Kopf, ist die Partie verloren.',
+  vorrat: 'Ein öffentlicher Frequenzwürfel. Er kommt mit 3 auf einen freien Platz. Das kostet einen Handgriff. Auf die Lücke zwischen Kraftwerk und öffentlichem Netz darf er erst, wenn das Kraftwerk mindestens 3 zeigt.',
+  'vorrat-werk': 'Ein Frequenzwürfel des Kraftwerks. Er kommt mit 1 auf einen freien Platz. Dampf hebt ihn nur, wenn er eine Turbine berührt. Auf die Lücke darf er erst, wenn das Kraftwerk mindestens 3 zeigt.',
+  'vorrat-verbraucher': 'Ein weiterer Verbraucher. Er kommt mit 3 auf einen freien Platz, der einen Frequenzwürfel berührt. Höchstens 8 Verbraucher liegen zugleich auf dem Brett. Zerstörte kommen nicht zurück.',
   'kiste-uran': 'Beim Aufbau kommt alles Uran der Partie aufs Brett, mit 1. Mehr gibt es nicht. Leg es so, dass kein Uran ein anderes erreicht: nicht direkt daneben, und nicht über einen Stab über 1.',
   'kiste-stab': 'Beim Aufbau kommen die Kontrollstäbe aufs Brett, mit einem Wert deiner Wahl. Ein Stab auf 1 zwischen gelagertem Uran verbindet nichts.',
 }
 
 export const ABLAGE_TITEL: Record<Ablage, string> = {
   fluss: 'Fluss',
-  vorrat: 'Neue Elektrizität',
+  vorrat: 'Öffentliche Frequenz',
+  'vorrat-werk': 'Frequenz Kraftwerk',
+  'vorrat-verbraucher': 'Verbraucher',
   'kiste-uran': 'Kiste Uran',
   'kiste-stab': 'Kiste Stäbe',
 }
@@ -37,7 +41,7 @@ export const ABLAGE_TITEL: Record<Ablage, string> = {
 export function stueckName(z: Stueck): string {
   if (z.teil === 'wasser') return z.wert >= 2 ? `Dampf ${z.wert}` : 'Wasser 1'
   if (z.teil === 'uran') return `Uran ${z.wert}`
-  if (z.teil === 'elektrizitaet') return `Elektrizität ${z.wert}`
+  if (z.teil === 'elektrizitaet') return z.werk ? `Kraftwerk ${z.wert}` : `Frequenz ${z.wert}`
   if (z.teil === 'schwarz') return z.verseucht ? 'Verseuchter Chip' : 'Schwarzer Chip'
   if (z.teil === 'stab') return `Kontrollstab ${z.wert}`
   return `Verbraucher ${z.wert}`
@@ -55,8 +59,12 @@ export function ortInfo(s: GameState, o: Ort): Info {
       o === 'fluss'
         ? `Im Fluss: ${s.fluss.schwarz} schwarze Chips, ${s.fluss.gruen} grüne Scheiben.${naturRisiko(s.fluss.gruen) > 0 ? ` Würfe die Natur jetzt, ginge die Partie mit ${prozent(naturRisiko(s.fluss.gruen))} verloren.` : ''}`
         : o === 'vorrat'
-          ? `${elektrizitaetImSpiel(s)} von ${s.balance.elektrizitaet} Würfeln im Spiel.`
-          : o === 'kiste-uran'
+          ? `${s.vorrat.netz} öffentliche Frequenzwürfel im Vorrat.`
+          : o === 'vorrat-werk'
+            ? `${s.vorrat.werk} Frequenzwürfel des Kraftwerks im Vorrat.`
+            : o === 'vorrat-verbraucher'
+              ? `${s.vorrat.verbraucher} Verbraucher im Vorrat.`
+              : o === 'kiste-uran'
             ? `Noch ${s.kiste.uran} Uran in der Kiste.`
             : `Noch ${s.kiste.stab} Stäbe in der Kiste.`
     return { titel: ABLAGE_TITEL[o], absaetze: [ABLAGE_TEXT[o], menge] }
@@ -72,7 +80,7 @@ export function ortInfo(s: GameState, o: Ort): Info {
   const lage: string[] = []
   if (b.kern[o]) lage.push('Er gehört zum Reaktorkern. Der Rand des Kerns lässt keine Verseuchung nach außen.')
   if (b.ufer[o]) lage.push('Er liegt am Ufer. Wasser hier kühlt am Rundenende um 1. Ist es verseucht, gelangt dabei eine grüne Scheibe in den Fluss.')
-  if (b.turbinen.some((t) => t.includes(o))) lage.push('An seiner Ecke sitzt eine Turbine. Dampf hier hebt einen Elektrizitätswürfel an derselben Turbine.')
+  if (b.turbinen.some((t) => t.includes(o))) lage.push('An seiner Ecke sitzt eine Turbine. Dampf hier hebt einen Frequenzwürfel, der diese Turbine berührt.')
   if (b.endlager[o]) lage.push('Er gehört zum Endlager: sechs Plätze hinter einer Mauer mit zwei Löchern. Hier liegen schwarze Chips am besten. Was am Loch liegt, verseucht den Platz davor.')
   if (b.lagerhof[o]) lage.push('Er gehört zum Lagerhof: vier Plätze hinter einer dichten Wand mit einem Loch. Hier liegt das Lager sicher, Uran mit 1, ohne sich zu berühren, und Stäbe auf 1 dazwischen.')
   const balken = nachbarn(b, o).map((q) => balkenZwischen(b, o, q)).filter(Boolean)
@@ -93,4 +101,4 @@ export function ortInfo(s: GameState, o: Ort): Info {
 }
 
 export const NETZ_TEXT =
-  'Das Netz liegt als Brettteil auf dem Brett, ohne Wand, mit sechs Verbraucherwürfeln. Am Rundenende zieht jeder Elektrizitätswürfel jeden Verbraucher direkt daneben, der weniger zeigt, um 1 zu sich hoch und sinkt dabei um 1. Jeder Schritt bringt so viele Rubel, wie der Verbraucher danach zeigt. Ein Verbraucher, den nichts hochzieht, sinkt um 1. Wer ihn Runde für Runde versorgt, bekommt immer mehr für jeden Schritt. Schadensmarker gibt es, wenn Uran über 6 hinaus will und kein Wasser daneben die Wärme aufnimmt. Beim letzten schmilzt der Kern.'
+  'Das Netzteil hat keine Wand. Zu Beginn liegen dort zwei öffentliche Frequenzwürfel mit 3 und vier Verbraucher mit 3, und eine Lücke trennt sie vom Frequenzwürfel des Kraftwerks mit 1. Jede Runde würfeln die Verbraucher, die Summe kommt in die Schichtkasse, und jeder zieht die Frequenzwürfel, die er berührt, um 1 zu seinem Wurf. Benachbarte Frequenzwürfel gleichen sich um 1 an. Frequenz 1 oder 6 zerstört jeden Verbraucher, der den Würfel berührt. Sind alle zerstört, endet die Partie und wird normal abgerechnet. Schadensmarker gibt es, wenn Uran über 6 hinaus will und kein Wasser daneben die Wärme aufnimmt. Beim letzten schmilzt der Kern.'

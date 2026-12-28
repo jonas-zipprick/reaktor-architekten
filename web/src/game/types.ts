@@ -1,21 +1,24 @@
-/** Was auf einem Platz des Spielbretts liegen kann. Wasser, Uran, Elektrizität, Stäbe und die Verbraucher im Netz sind Würfel. */
+/** Was auf einem Platz des Spielbretts liegen kann. Wasser, Uran, Frequenzwürfel, Stäbe und Verbraucher sind Würfel. Elektrizität und Frequenz sind derselbe Würfel. */
 export type Teil = 'wasser' | 'uran' | 'elektrizitaet' | 'stab' | 'schwarz' | 'netz'
 
 export interface Stueck {
   teil: Teil
-  /** Augenzahl der Würfel, 0 für Chips. Beim Netz die Augenzahl des Verbrauchers. */
+  /** Augenzahl der Würfel, 0 für Chips. Bei Frequenz und Verbrauchern die Augenzahl. */
   wert: number
   /** Grüne Scheibe darunter. */
   verseucht: boolean
   /** Wasser aus dem Fluss mit schwarzem Chip darunter. Wird beim ersten Kochen zu Kesselstein. */
   schmutzig?: boolean
+  /** Frequenzwürfel des Kraftwerks. Fehlt er, gehört der Würfel zum öffentlichen Netz. */
+  werk?: boolean
 }
 
 /**
- * Was nicht auf dem Brett liegt: der Fluss unter dem Ufer, der Vorrat neuer Elektrizität an den Turbinen
+ * Was nicht auf dem Brett liegt: der Fluss, der Vorrat öffentlicher Frequenzwürfel,
+ * der Vorrat der Frequenzwürfel des Kraftwerks, der Vorrat weiterer Verbraucher
  * und beim Aufbau die Kisten mit Uran und Stäben.
  */
-export type Ablage = 'fluss' | 'vorrat' | 'kiste-uran' | 'kiste-stab'
+export type Ablage = 'fluss' | 'vorrat' | 'vorrat-werk' | 'vorrat-verbraucher' | 'kiste-uran' | 'kiste-stab'
 
 /** Ein Platz auf dem Brett ist eine Zahl, eine Ablage ihr Name. */
 export type Ort = number | Ablage
@@ -52,7 +55,7 @@ export interface Brett {
 
 export type Phase = 'aufbau' | 'spiel' | 'platzieren' | 'uebergabe' | 'ende'
 
-export type OffenArt = 'kabelbrand' | 'kesselstein'
+export type OffenArt = 'kesselstein'
 
 /** Ein Chip, der am Rundenende auf einen freien Platz neben seiner Quelle muss. */
 export interface Offen {
@@ -76,11 +79,16 @@ export interface Balance {
   uran: number
   /** Kontrollstäbe, die beim Aufbau aufs Brett kommen. */
   staebe: number
-  /** So viele Elektrizitätswürfel dürfen höchstens im Spiel sein. */
-  elektrizitaet: number
-  /** Augenzahl, mit der die Verbraucher im Netz anfangen. */
+  /** Öffentliche Frequenzwürfel, die zu Beginn auf dem Netzteil liegen. */
+  frequenzNetz: number
+  /** Weitere öffentliche Frequenzwürfel im Vorrat. */
+  frequenzVorrat: number
+  /** Verbraucher, die zu Beginn auf dem Brett liegen. */
+  verbraucherStart: number
+  /** Weitere Verbraucher im Vorrat. */
+  verbraucherVorrat: number
+  /** Augenzahl, mit der die Verbraucher anfangen, bevor sie zum ersten Mal würfeln. */
   startVerbraucher: number
-  anfahrPraemie: number
   /** So oft lässt sich der Brennstoff verbrauchen. Ist er leer, endet die Partie nach dieser Runde. */
   brennstoff: number
   /** Brennstoff wird verbraucht, wenn Uran von so viel oder mehr auf 1 zurückfällt, und wenn es nach dem Rundenende auf 6 steht. */
@@ -88,7 +96,6 @@ export interface Balance {
   /** Beim so vielten Schadensmarker schmilzt der Kern. */
   schadenGrenze: number
   flussStart: number
-  flussStrafeJe: number
   startkapital: number
   /** Anteil des Vermögens, den eine Kernschmelze kostet, in Prozent. */
   kernschmelzProzent: number
@@ -102,11 +109,13 @@ export interface LogEntry {
 
 export interface Stats {
   strom: number
+  /** Runden, in denen die Verbraucher gewürfelt und gezahlt haben. */
   lieferungen: number
   /** Verbrauchter Brennstoff. */
   abbrand: number
-  kabelbrand: number
-  flussStrafen: number
+  /** Verbraucher, die eine Frequenz von 1 oder 6 zerstört hat. */
+  zerstoert: number
+  /** Runde, in der das Kraftwerk zum ersten Mal mit dem öffentlichen Netz verbunden war. */
   anfahrRunde: number
   schichten: number
   verseucht: number
@@ -114,7 +123,7 @@ export interface Stats {
 }
 
 export interface EndInfo {
-  art: 'schmelze' | 'verseucht' | 'abgebrannt' | 'freiwillig'
+  art: 'schmelze' | 'verseucht' | 'abgebrannt' | 'freiwillig' | 'netzlos'
   /** Platz, an dem der Kern geschmolzen ist. */
   ort: number
   spieler: string
@@ -141,6 +150,8 @@ export interface GameState {
   fluss: { schwarz: number; gruen: number }
   /** Schadensmarker: Wärme, die kein Wasser aufnehmen konnte. */
   schaden: number
+  /** Was noch im Vorrat liegt und aufs Brett darf. */
+  vorrat: { netz: number; werk: number; verbraucher: number }
   /** Was am Rundenende noch auf einen Platz muss, das erste zuerst. */
   offen: Offen[]
   players: Player[]

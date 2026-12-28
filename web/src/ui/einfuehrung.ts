@@ -1,8 +1,8 @@
 import { offeneNachbarn } from '../game/brett.ts'
 import { darfUebergeben, LEHR, mussUebergeben } from '../game/partie.ts'
-import { ART_NAME, besterPlatz, freieNachbarn } from '../game/runde.ts'
+import { ART_NAME, besterPlatz, freieNachbarn, verbunden } from '../game/runde.ts'
 import type { GameState, Ort } from '../game/types.ts'
-import { zielGrund } from '../game/zuege.ts'
+import { kraftwerkAufDrei, zielGrund } from '../game/zuege.ts'
 
 export interface Tipp {
   text: string
@@ -14,7 +14,7 @@ export interface Tipp {
 }
 
 /** Alles Wichtige kam einmal vor, Wassili hält sich ab jetzt heraus. Folgt aus der Partie und übersteht Neuladen und Rückgängig. */
-export const istEingefuehrt = (s: GameState): boolean => s.stats.lieferungen > 0 && s.stats.abbrand > 0 && s.stats.schichtBuch.length > 0
+export const istEingefuehrt = (s: GameState): boolean => verbunden(s) && s.stats.abbrand > 0 && s.stats.schichtBuch.length > 0
 
 const geht = (s: GameState, von: Ort, nach: Ort) => s.handgriffe > 0 && zielGrund(s, von, nach) === null
 
@@ -35,6 +35,9 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
   const imLager = uran.filter((p) => !B.kern[p] && P[p]!.wert === 1)
   const staebe = P.flatMap((z, p) => (z?.teil === 'stab' ? [p] : []))
   if (mussUebergeben(s)) return { text: 'Keine Handgriffe mehr. Übergib die Schicht.', knopf: 'uebergabe' }
+  if (P.some((z) => z?.werk) && !verbunden(s) && kraftwerkAufDrei(s) && P[LEHR.netzLuecke] === null && s.vorrat.netz > 0 && geht(s, 'vorrat', LEHR.netzLuecke)) {
+    return { text: 'Das Kraftwerk zeigt mindestens 3. Leg einen öffentlichen Frequenzwürfel auf die leuchtende Lücke. Er berührt das Kraftwerk und das öffentliche Netz und verbindet beide.', von: 'vorrat', nach: LEHR.netzLuecke }
+  }
   if (schmilzt) {
     const offen = staebe.find((r) => B.kern[r] && P[r]!.wert > 1)
     if (offen !== undefined && s.handgriffe > 0) return { text: 'Ohne Eingriff schmilzt der Kern am Rundenende. Dreh den Stab auf 1, dann lässt er nichts mehr durch.', von: offen, nach: offen, wert: 1 }
@@ -64,10 +67,9 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
   }
 
   const ecke = B.turbinen[0] ?? []
-  const elek = ecke.find((p) => P[p]?.teil === 'elektrizitaet')
+  const werk = P.findIndex((z) => z?.teil === 'elektrizitaet' && z.werk)
   const dampf = ecke.filter((p) => P[p]?.teil === 'wasser' && P[p]!.wert >= 2)
   const freiesUfer = P.findIndex((z, p) => z === null && B.ufer[p] && offeneNachbarn(B, p).every((q) => P[q]?.teil !== 'uran'))
-
   const leer = ecke.find((p) => P[p] === null && uran.some((u) => offeneNachbarn(B, u).includes(p)))
   if (leer !== undefined) {
     const amUfer = P.findIndex((z, p) => z?.teil === 'wasser' && B.ufer[p] && z.wert === 1 && !ecke.includes(p))
@@ -81,8 +83,9 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
     return { text: 'Gute Schicht. Übergib jetzt, dann gehört dir die Schichtkasse. Genosse Wassili fährt eine Runde, ohne etwas anzufassen, und behält, was sie bringt.', knopf: 'uebergabe' }
   }
 
-  if (s.stats.lieferungen > 0) return { text: 'Die Elektrizität zieht jeden Verbraucher daneben, der weniger zeigt, um 1 hoch. Das bringt so viele Rubel, wie der Verbraucher danach zeigt. Bekommt er weiter Strom, steigt er jede Runde und bringt mehr. Ohne Strom sinkt er wieder. Beende die Runde.', knopf: 'runde' }
-  if (dampf.length > 0 && elek !== undefined) return { text: 'Dampf an der Turbine hebt den Elektrizitätswürfel um 1 je Dampf. Er liegt direkt neben zwei Verbrauchern im Netz. Zeigt er mehr als sie, zieht er sie hoch, und das bringt Rubel. Beende die Runde.', knopf: 'runde' }
+  if (verbunden(s) && s.stats.lieferungen > 0) return { text: 'Die Verbraucher würfeln jede Runde. Die Summe kommt in die Schichtkasse. Jeder zieht die Frequenzwürfel, die er berührt, um 1 zu seinem Wurf. Steht ein Frequenzwürfel auf 1 oder 6, wird jeder Verbraucher zerstört, der ihn berührt. Halte die Frequenz bei 3. Beende die Runde.', knopf: 'runde' }
+  if (dampf.length > 0 && werk >= 0 && !kraftwerkAufDrei(s)) return { text: 'Dampf an der Turbine hebt den Frequenzwürfel des Kraftwerks um 1 je Dampf. Er beginnt bei 1. Die Verbraucher würfeln und zahlen schon, auch bevor verbunden ist. Erst wenn das Kraftwerk mindestens 3 zeigt, darf ein Würfel auf die Lücke. Beende die Runde.', knopf: 'runde' }
+  if (s.stats.lieferungen > 0 && !verbunden(s)) return { text: 'Die Verbraucher haben gewürfelt und gezahlt. Das Kraftwerk ist noch nicht mit dem öffentlichen Netz verbunden. Bring seinen Frequenzwürfel auf 3, dann leg einen Würfel auf die Lücke. Beende die Runde.', knopf: 'runde' }
   if (imKern.length >= 2) return { text: 'Beende die Runde. Wasser neben Uran wird jede Runde um 1 wärmer, bis es so warm ist wie das Uran. Ab 2 ist es Dampf.', knopf: 'runde' }
   return { text: 'Beende die Runde.', knopf: 'runde' }
 }

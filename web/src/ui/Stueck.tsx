@@ -79,6 +79,7 @@ export function StueckBild({ z, s = 1 }: { z: Stueck; s?: number }) {
       {z.teil === 'wasser' && <Wuerfel art={z.wert >= 2 ? 'dampf' : 'wasser'} wert={z.wert} s={0.9 * s} />}
       {z.teil === 'uran' && <Wuerfel art="uran" wert={z.wert} s={0.9 * s} />}
       {z.teil === 'elektrizitaet' && <Wuerfel art="elektrizitaet" wert={z.wert} s={0.9 * s} />}
+      {z.teil === 'elektrizitaet' && z.werk && <circle r={0.58 * s} fill="none" stroke="#6b3f08" strokeWidth={0.07 * s} />}
       {z.teil === 'stab' && <Wuerfel art="stab" wert={z.wert} s={0.9 * s} />}
       {z.teil === 'schwarz' && (
         <>

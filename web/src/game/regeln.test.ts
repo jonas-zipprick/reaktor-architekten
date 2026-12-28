@@ -7,7 +7,8 @@ import { spielePartie } from './report.ts'
 import { naturRisiko, rundenEndeA, rundenEndeB } from './runde.ts'
 import { alsPartie } from './storage.ts'
 import type { Balken, GameState, Stueck, Teil } from './types.ts'
-import { quelleGrund, ziehe, zielGrund, ziele } from './zuege.ts'
+import { nextInt } from './rng.ts'
+import { quelleGrund, ziehe, zielGrund } from './zuege.ts'
 
 /** Leeres Brett ohne Teile: breite × hoehe Plätze, auf Wunsch mit Kern, Ufer und Balken. */
 function leer(opt: { breite?: number; hoehe?: number; kern?: number[]; ufer?: boolean; balken?: Record<string, Balken>; turbinen?: number[][] } = {}): GameState {
@@ -104,7 +105,8 @@ describe('Gitter', () => {
     }
     for (const szenario of ['lehre', 'zweite', 'zufall'] as const) {
       const s = neuePartie({ szenario, spieler: ['A'], seed: `z-${szenario}` })
-      expect(s.plaetze.filter((z) => z?.teil === 'netz')).toEqual(Array(6).fill(st('netz', DEFAULT_BALANCE.startVerbraucher)))
+      expect(s.plaetze.filter((z) => z?.teil === 'netz')).toHaveLength(4)
+      expect(s.plaetze.filter((z) => z?.teil === 'elektrizitaet')).toHaveLength(3)
       expect(s.brett.turbinen.length).toBeGreaterThanOrEqual(1)
       expect(s.brett.kern.filter(Boolean).length).toBeGreaterThanOrEqual(6)
       expect(s.brett.endlager.filter(Boolean)).toHaveLength(6)
@@ -333,74 +335,73 @@ describe('Wasser', () => {
 })
 
 describe('Turbine und Netz', () => {
-  it('jeder Dampf hebt die Elektrizität um 1 und sinkt selbst um 1', () => {
+  it('jeder Dampf hebt die Frequenz um 1 und sinkt selbst um 1', () => {
     const s = leer({ turbinen: [[1, 2, 8]] })
     s.plaetze[1] = st('wasser', 3)
     s.plaetze[2] = st('wasser', 2)
-    s.plaetze[8] = st('elektrizitaet', 1)
+    s.plaetze[8] = { teil: 'elektrizitaet', wert: 1, verseucht: false, werk: true }
     const n = rundenEndeA(s, true).state
     expect(n.plaetze[8]!.wert).toBe(3)
     expect(n.plaetze[1]!.wert).toBe(2)
     expect(n.plaetze[2]!.wert).toBe(1)
+    expect(n.offen).toEqual([])
   })
 
-  it('über 6 gibt Kabelbrand', () => {
+  it('über 6 steigt die Frequenz nicht, und es gibt keinen Kabelbrand', () => {
     const s = leer({ turbinen: [[1, 2, 8]] })
     s.plaetze[1] = st('wasser', 3)
     s.plaetze[2] = st('wasser', 2)
     s.plaetze[8] = st('elektrizitaet', 6)
     const n = rundenEndeA(s, true).state
-    expect(n.offen.filter((o) => o.art === 'kabelbrand')).toHaveLength(2)
+    expect(n.plaetze[8]!.wert).toBe(6)
+    expect(n.offen).toEqual([])
   })
 
-  it('Elektrizität zieht Verbraucher daneben um 1 hoch, je Schritt so viele Rubel, wie er dann zeigt', () => {
-    const s = leer()
-    s.plaetze[7] = st('netz', 2)
-    s.plaetze[8] = st('netz', 5)
-    s.plaetze[13] = st('netz', 1)
-    s.plaetze[14] = st('elektrizitaet', 5)
-    // 14 grenzt an 7, 8 und 13. 8 zeigt so viel wie die Elektrizität: wird nicht gezogen und sinkt.
+  it('Dampf hebt einen Frequenzwürfel, der die Turbine nur berührt, und nicht einen weiter weg', () => {
+    const s = leer({ turbinen: [[1, 2, 8]] })
+    s.plaetze[1] = st('wasser', 3)
+    s.plaetze[7] = st('elektrizitaet', 2)
+    s.plaetze[20] = st('elektrizitaet', 1)
     const n = rundenEndeA(s, true).state
     expect(n.plaetze[7]!.wert).toBe(3)
-    expect(n.plaetze[13]!.wert).toBe(2)
-    expect(n.plaetze[8]!.wert).toBe(4)
-    expect(n.plaetze[14]!.wert).toBe(3)
-    expect(n.schichtkasse).toBe(3 + 2 + DEFAULT_BALANCE.anfahrPraemie)
-    expect(n.stats.lieferungen).toBe(2)
-    expect(n.stats.strom).toBe(5)
-    // Die Anfahrprämie gibt es nur einmal. Mit 3 zieht die Elektrizität nur noch den Verbraucher mit 2.
-    const m = rundenEndeA(n, true).state
-    expect(m.schichtkasse).toBe(n.schichtkasse + 3)
-    expect(m.plaetze[7]!.wert).toBe(2)
+    expect(n.plaetze[20]!.wert).toBe(1)
   })
 
-  it('Verbraucher ohne Strom sinken um 1, nie unter 1; versorgte steigen Runde für Runde', () => {
+  it('Verbraucher würfeln, zahlen die Summe und ziehen berührte Frequenz um 1', () => {
     const s = leer()
-    s.plaetze[0] = st('netz', 3)
-    s.plaetze[2] = st('netz', 1)
-    s.plaetze[13] = st('netz', 1)
-    s.plaetze[14] = st('elektrizitaet', 6)
-    const n = rundenEnde(s)
-    expect(n.plaetze[0]!.wert).toBe(2)
-    expect(n.plaetze[2]!.wert).toBe(1)
-    expect(n.plaetze[13]!.wert).toBe(2)
-    const m = rundenEnde(n)
-    expect(m.plaetze[0]!.wert).toBe(1)
-    expect(m.plaetze[13]!.wert).toBe(3)
-    expect(m.plaetze[14]!.wert).toBe(4)
-  })
-
-  it('am Verbraucher zieht nur die höchste Elektrizität, ohne Verbraucher liefert nichts', () => {
-    const s = leer()
-    s.plaetze[7] = st('netz', 1)
+    s.rng = 7
+    s.plaetze[7] = st('netz', 3)
     s.plaetze[8] = st('elektrizitaet', 3)
-    s.plaetze[6] = st('elektrizitaet', 5)
-    s.plaetze[20] = st('elektrizitaet', 6)
+    const wurf = 1 + nextInt({ rng: s.rng }, 6)
     const n = rundenEndeA(s, true).state
-    expect(n.plaetze[6]!.wert).toBe(4)
+    expect(n.plaetze[7]!.wert).toBe(wurf)
+    expect(n.schichtkasse).toBe(wurf)
+    expect(n.stats.strom).toBe(wurf)
+    expect(n.plaetze[8]!.wert).toBe(wurf > 3 ? 4 : wurf < 3 ? 2 : 3)
+    expect(n.plaetze[7]).not.toBeNull()
+  })
+
+  it('Frequenz 1 oder 6 zerstört jeden Verbraucher, der den Würfel berührt', () => {
+    const s = leer()
+    s.plaetze[7] = st('netz', 3)
+    s.plaetze[13] = st('netz', 3)
+    s.plaetze[8] = st('elektrizitaet', 6)
+    const n = rundenEndeA(s, true).state
+    // 7 und 13 berühren 8. Nach dem Zug kann der Würfel nur auf 5 oder 6 stehen, zerstört wird bei 6.
+    if (n.plaetze[8]!.wert === 6) {
+      expect(n.plaetze[7]).toBeNull()
+      expect(n.plaetze[13]).toBeNull()
+      expect(n.stats.zerstoert).toBe(2)
+    }
+  })
+
+  it('benachbarte Frequenz gleicht sich um 1 an, wenn sie um 2 abweicht', () => {
+    const s = leer()
+    s.plaetze[7] = st('elektrizitaet', 1)
+    s.plaetze[8] = st('elektrizitaet', 4)
+    const n = rundenEndeA(s, true).state
+    expect(n.plaetze[7]!.wert).toBe(2)
     expect(n.plaetze[8]!.wert).toBe(3)
-    expect(n.plaetze[20]!.wert).toBe(6)
-    expect(n.stats.lieferungen).toBe(1)
   })
 })
 
@@ -441,16 +442,23 @@ describe('Verseuchung', () => {
     expect(n.plaetze[8]!.verseucht).toBe(false)
   })
 
-  it('Elektrizität kommt nicht zurück, neue nur an eine Turbine und nur bis zum Höchststand', () => {
-    const s = leer({ turbinen: [[1, 2, 8]] })
-    s.balance = { ...s.balance, elektrizitaet: 2 }
-    s.plaetze[1] = st('wasser', 1)
-    s.plaetze[0] = st('elektrizitaet', 1, true)
-    expect(zielGrund(s, 0, 'vorrat')).toMatch(/zurück/)
-    expect(ziele(s, 'vorrat').sort((a, b) => Number(a) - Number(b))).toEqual([2, 8])
-    expect(zielGrund(s, 'vorrat', 9)).toMatch(/Turbine/)
-    s.plaetze[23] = st('elektrizitaet', 1)
-    expect(quelleGrund(s, 'vorrat')).toMatch(/2 Elektrizitätswürfel/)
+  it('Frequenz kommt auf jeden freien Platz, auf die Lücke erst bei 3, verseucht nicht zurück', () => {
+    const s = leer()
+    s.vorrat = { netz: 1, werk: 1, verbraucher: 1 }
+    s.plaetze[7] = { teil: 'elektrizitaet', wert: 1, verseucht: false, werk: true }
+    s.plaetze[9] = st('elektrizitaet', 3)
+    expect(zielGrund(s, 'vorrat', 8)).toMatch(/Lücke/)
+    expect(zielGrund(s, 'vorrat', 20)).toBeNull()
+    s.plaetze[7]!.wert = 2
+    expect(zielGrund(s, 'vorrat', 8)).toMatch(/Lücke/)
+    s.plaetze[7]!.wert = 3
+    expect(zielGrund(s, 'vorrat', 8)).toBeNull()
+    s.plaetze[7]!.wert = 4
+    expect(zielGrund(s, 'vorrat', 8)).toBeNull()
+    s.plaetze[0] = st('elektrizitaet', 3, true)
+    expect(zielGrund(s, 0, 'vorrat')).toMatch(/verseucht/)
+    expect(zielGrund(s, 'vorrat-verbraucher', 20)).toMatch(/berühren/)
+    expect(zielGrund(s, 'vorrat-verbraucher', 6)).toBeNull()
   })
 })
 
@@ -494,14 +502,14 @@ describe('Natur', () => {
 
 describe('Ablauf', () => {
   it('Legen: mehrere freie Plätze führen in die Phase „platzieren“, der Spieler wählt', () => {
-    const s = leer({ turbinen: [[1, 2, 8]] })
-    s.plaetze[1] = st('wasser', 2)
-    s.plaetze[8] = st('elektrizitaet', 6)
+    const s = leer()
+    s.plaetze[7] = { teil: 'wasser', wert: 3, verseucht: false, schmutzig: true }
+    s.plaetze[8] = st('uran', 1)
     const a = rundeBeenden(s, true)
     expect(a.state.phase).toBe('platzieren')
-    const r = platziere(a.state, 9, true)
+    const r = platziere(a.state, 6, true)
     if (!r.ok) throw new Error(r.grund)
-    expect(r.state.plaetze[9]?.teil).toBe('schwarz')
+    expect(r.state.plaetze[6]?.teil).toBe('schwarz')
     expect(r.state.phase).toBe('spiel')
     expect(r.state.runde).toBe(2)
     expect(platziere(a.state, 0, true).ok).toBe(false)
@@ -598,7 +606,11 @@ describe('Ablauf', () => {
   it('Lehranlage: Startaufstellung passt zu Wassilis Plätzen', () => {
     const s = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'l' })
     for (const p of LEHR.wasser) expect(s.plaetze[p]?.teil).toBe('wasser')
-    expect(s.plaetze[LEHR.elektrizitaet]?.teil).toBe('elektrizitaet')
+    expect(s.plaetze[LEHR.elektrizitaet]).toMatchObject({ teil: 'elektrizitaet', wert: 1, werk: true })
+    expect(s.plaetze[LEHR.netzLuecke]).toBeNull()
+    for (const p of LEHR.frequenzNetz) expect(s.plaetze[p]).toMatchObject({ teil: 'elektrizitaet', wert: 3 })
+    for (const p of LEHR.verbraucher) expect(s.plaetze[p]).toMatchObject({ teil: 'netz', wert: 3 })
+    expect(s.vorrat).toEqual({ netz: 1, werk: 0, verbraucher: 4 })
     for (const p of [...LEHR.uran, LEHR.luecke]) {
       expect(s.plaetze[p]).toBeNull()
       expect(s.brett.kern[p]).toBe(true)

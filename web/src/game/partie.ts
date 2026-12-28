@@ -1,11 +1,11 @@
-import { LEHR_TEILE, ZWEITE_TEILE, baueBrett, netzOrte, plaetzeZahl, zufallsTeile } from './brett.ts'
+import { LEHR_TEILE, ZWEITE_TEILE, baueBrett, netzOrte, offeneNachbarn, plaetzeZahl, zufallsTeile } from './brett.ts'
 import { DEFAULT_BALANCE, LEHR_BALANCE, ZWEITE_BALANCE, mergeBalance } from './config.ts'
-import { hashSeed } from './rng.ts'
-import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB } from './runde.ts'
+import { hashSeed, nextInt } from './rng.ts'
+import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB, verbraucherOrte } from './runde.ts'
 import type { Balance, GameState, Player, Result, Step, Stueck, Szenario, TeilLage } from './types.ts'
 import { cloneState, handgriffeFuer } from './zuege.ts'
 
-export const VERSION = 22
+export const VERSION = 23
 
 export type { Szenario }
 
@@ -26,11 +26,22 @@ export interface Start {
 export const LEHR = {
   wasser: [13, 14, 15, 21],
   elektrizitaet: 16,
+  frequenzNetz: [3, 11],
+  verbraucher: [4, 5, 9, 10],
+  netzLuecke: 17,
   /** Die zwei Uran berühren sich nicht, die Stäbe auf 1 dazwischen verbinden nichts. */
   lagerUran: [7, 0],
   lagerStaebe: [1, 6],
   uran: [20, 18],
   luecke: 19,
+}
+
+/** Feste Startlage der Zweiten Anlage. */
+export const ZWEITE = {
+  frequenzNetz: [3, 14],
+  verbraucher: [4, 5, 12, 13],
+  elektrizitaet: 22,
+  netzLuecke: 23,
 }
 
 export const SZENARIO_NAME: Record<Szenario, string> = {
@@ -44,6 +55,43 @@ export function balanceFuer(szenario: Szenario, patch?: Partial<Balance>): Balan
   return mergeBalance(patch, basis)
 }
 
+const freq = (wert: number, werk = false): Stueck => ({ teil: 'elektrizitaet', wert, verseucht: false, ...(werk ? { werk: true } : {}) })
+const verbraucher = (wert: number): Stueck => ({ teil: 'netz', wert, verseucht: false })
+
+/** Öffentliche Frequenz, Verbraucher, der Frequenzwürfel des Kraftwerks und eine freie Lücke dazwischen. */
+function legeStartnetz(
+  plaetze: (Stueck | null)[],
+  brett: GameState['brett'],
+  teile: TeilLage[],
+  szenario: Szenario,
+  holder: { rng: number },
+  startVerbraucher: number,
+): void {
+  const fest = szenario === 'lehre' ? { netz: LEHR.frequenzNetz, kunden: LEHR.verbraucher, werk: LEHR.elektrizitaet } : szenario === 'zweite' ? { netz: ZWEITE.frequenzNetz, kunden: ZWEITE.verbraucher, werk: ZWEITE.elektrizitaet } : null
+  if (fest) {
+    for (const p of fest.netz) plaetze[p] = freq(3)
+    for (const p of fest.kunden) plaetze[p] = verbraucher(startVerbraucher)
+    plaetze[fest.werk] = freq(1, true)
+    return
+  }
+  const netz = netzOrte(teile, brett.breite)
+  const oeffentlich = [netz[0], netz[5]].filter((p) => p !== undefined)
+  const kunden = netz.filter((p) => !oeffentlich.includes(p)).slice(0, 4)
+  for (const p of oeffentlich) plaetze[p] = freq(3)
+  for (const p of kunden) plaetze[p] = verbraucher(startVerbraucher)
+  const beruehrt = (p: number, ziele: number[]) => offeneNachbarn(brett, p).some((q) => ziele.includes(q))
+  const kandidaten: number[] = []
+  for (const ecke of brett.turbinen) {
+    for (const p of ecke) {
+      if (plaetze[p] || beruehrt(p, oeffentlich)) continue
+      const luecke = plaetze.some((_, q) => plaetze[q] === null && offeneNachbarn(brett, q).includes(p) && beruehrt(q, oeffentlich))
+      if (luecke) kandidaten.push(p)
+    }
+  }
+  const wahl = kandidaten.length ? kandidaten[nextInt(holder, kandidaten.length)] : brett.turbinen.flat().find((p) => !plaetze[p])
+  if (wahl !== undefined) plaetze[wahl] = freq(1, true)
+}
+
 export function neuePartie(start: Start): GameState {
   const balance = balanceFuer(start.szenario, start.balance)
   const holder = { rng: hashSeed(`${start.szenario}|${start.seed}`) }
@@ -53,11 +101,10 @@ export function neuePartie(start: Start): GameState {
   const reihen = Math.max(...teile.map((t) => t.y)) + 1
   const brett = baueBrett(spalten, reihen, teile)
   const plaetze: (Stueck | null)[] = Array(plaetzeZahl(brett)).fill(null)
-  for (const p of netzOrte(teile, brett.breite)) plaetze[p] = { teil: 'netz', wert: balance.startVerbraucher, verseucht: false }
   const vorbereitet = lehre && !start.teile
+  legeStartnetz(plaetze, brett, teile, start.szenario, holder, balance.startVerbraucher)
   if (vorbereitet) {
     for (const p of LEHR.wasser) plaetze[p] = { teil: 'wasser', wert: 1, verseucht: false }
-    plaetze[LEHR.elektrizitaet] = { teil: 'elektrizitaet', wert: 1, verseucht: false }
     for (const p of LEHR.lagerUran.slice(0, balance.uran)) plaetze[p] = { teil: 'uran', wert: 1, verseucht: false }
     for (const p of LEHR.lagerStaebe.slice(0, balance.staebe)) plaetze[p] = { teil: 'stab', wert: 1, verseucht: false }
   }
@@ -75,6 +122,7 @@ export function neuePartie(start: Start): GameState {
     kiste: vorbereitet ? { uran: 0, stab: 0 } : { uran: balance.uran, stab: balance.staebe },
     fluss: { schwarz: balance.flussStart, gruen: 0 },
     schaden: 0,
+    vorrat: { netz: balance.frequenzVorrat, werk: Math.max(0, brett.turbinen.length - 1), verbraucher: balance.verbraucherVorrat },
     offen: [],
     players,
     aktiv: 0,
@@ -89,7 +137,7 @@ export function neuePartie(start: Start): GameState {
     balance,
     log: [],
     kette: [],
-    stats: { strom: 0, lieferungen: 0, abbrand: 0, kabelbrand: 0, flussStrafen: 0, anfahrRunde: 0, schichten: 1, verseucht: 0, schichtBuch: [] },
+    stats: { strom: 0, lieferungen: 0, abbrand: 0, zerstoert: 0, anfahrRunde: 0, schichten: 1, verseucht: 0, schichtBuch: [] },
     ende: null,
     begonnen: 0,
   }
@@ -163,6 +211,17 @@ function abschliessen(s: GameState, leise: boolean, steps: Step[], wurf: boolean
     return { state: next, steps: [...steps, ...b.steps] }
   }
   next.phase = 'spiel'
+  if (verbraucherOrte(next).length === 0 && next.stats.zerstoert > 0) {
+    next.players[next.aktiv].runden += next.wassili ? 0 : 1
+    if (next.wassili) next.schichtkasse = 0
+    else next.rundenInSchicht += 1
+    abrechnen(next)
+    next.phase = 'ende'
+    next.ende = { art: 'netzlos', ort: -1, spieler: next.players[next.aktiv].name, verloren: 0, strafe: 0, wassili: next.wassili, kette: next.kette.slice(-6) }
+    next.log.push({ runde: next.runde, text: 'Alle Verbraucher sind zerstört. Die Partie endet und wird abgerechnet.', ton: 'info' })
+    if (!leise) b.steps.push({ titel: 'Kein Verbraucher mehr', zeilen: [{ text: 'Alle Verbraucher sind zerstört. Die Partie endet und wird normal abgerechnet.', ton: 'info' }], orte: [], treffer: [], nachher: cloneState(next) })
+    return { state: next, steps: [...steps, ...b.steps] }
+  }
   if (next.stats.abbrand >= next.balance.brennstoff) {
     next.players[next.aktiv].runden += next.wassili ? 0 : 1
     if (next.wassili) next.schichtkasse = 0

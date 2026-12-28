@@ -92,7 +92,7 @@ export interface Seite {
   tauscher?: string[]
   /** Gedruckte Löcher: offene Kanten in einer Wand. */
   loch?: string[]
-  /** Das Netzteil: sechs Verbraucher, offen zu allen Seiten. */
+  /** Das Netzteil: sechs Plätze, offen zu allen Seiten. */
   netz?: boolean
   endlager?: boolean
   /** Die ummauerten Plätze des Lagerhofs. */

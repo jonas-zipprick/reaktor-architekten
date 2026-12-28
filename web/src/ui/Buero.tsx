@@ -24,14 +24,15 @@ const WERTE: Record<keyof Balance, string> = {
   mindestRunden: 'Mindestrunden je Schicht',
   uran: 'Uran beim Aufbau',
   staebe: 'Kontrollstäbe beim Aufbau',
-  elektrizitaet: 'Höchstens Elektrizitätswürfel im Spiel',
+  frequenzNetz: 'Öffentliche Frequenzwürfel zu Beginn',
+  frequenzVorrat: 'Öffentliche Frequenzwürfel im Vorrat',
+  verbraucherStart: 'Verbraucher zu Beginn',
+  verbraucherVorrat: 'Verbraucher im Vorrat',
+  startVerbraucher: 'Augenzahl der Verbraucher zu Beginn',
   brennstoff: 'Brennstoff',
   absturzAb: 'Brennstoff beim Absturz ab',
   schadenGrenze: 'Kernschmelze beim Schadensmarker',
-  startVerbraucher: 'Verbraucher zu Beginn',
-  anfahrPraemie: 'Anfahrprämie',
   flussStart: 'Schwarze Chips im Fluss zu Beginn',
-  flussStrafeJe: '1 Rubel Strafe je so viele Chips im Fluss',
   startkapital: 'Startkapital',
   kernschmelzProzent: 'Kernschmelze kostet Vermögen in %',
 }
@@ -107,7 +108,7 @@ function Werte({ einst, setEinst, spiel, sag }: { einst: Einstellungen; setEinst
   const s = spiel.s
   return (
     <>
-      <p>Die Werte gelten für jede neue Partie. Lehranlage und Zweite Anlage haben weniger Stäbe, Elektrizität und Brennstoff, solange hier nichts anderes steht.</p>
+      <p>Die Werte gelten für jede neue Partie. Lehranlage und Zweite Anlage haben weniger Stäbe und Brennstoff, solange hier nichts anderes steht.</p>
       <div className="wertetabelle">
         {(Object.keys(WERTE) as (keyof Balance)[]).map((k) => (
           <label key={k} className={b[k] !== DEFAULT_BALANCE[k] ? 'anders' : ''}>
@@ -258,7 +259,7 @@ function berichtText(s: GameState): string {
     s.ende ? `Ende: ${s.ende.art}, am Schalter ${s.ende.spieler}, verloren ${s.ende.verloren}, Strafe ${s.ende.strafe}` : 'Partie läuft',
     '',
     `Am Netz ab Runde ${st.anfahrRunde || '-'}, Lieferungen ${st.lieferungen}, Strom ${st.strom}`,
-    `Brennstoff ${st.abbrand} von ${s.balance.brennstoff} verbraucht, Kabelbrand ${st.kabelbrand}, verseucht ${st.verseucht}, Flussstrafen ${st.flussStrafen}`,
+    `Brennstoff ${st.abbrand} von ${s.balance.brennstoff} verbraucht, zerstörte Verbraucher ${st.zerstoert}, verseucht ${st.verseucht}`,
     `Schichten: ${st.schichtBuch.map((b) => `${b.spieler} ${b.runden}R ${b.rubel} Rubel`).join(', ') || 'noch keine'}`,
     `Teile: ${s.brett.teile.map((t) => `${t.id}/${t.seite}`).join(' ')}`,
     ...brett,

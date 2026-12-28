@@ -3,6 +3,8 @@ import { nextInt } from './rng.ts'
 import type { GameState, LogEntry, Offen, OffenArt, Step, Stueck } from './types.ts'
 import { cloneState } from './zuege.ts'
 
+export { istLuecke, kraftwerkAufDrei } from './zuege.ts'
+
 /** Was ein Rundenende-Abschnitt hinterlässt. */
 export interface Lauf {
   state: GameState
@@ -41,35 +43,54 @@ const merke = (s: GameState, text: string) => {
 
 const istWasser = (z: Stueck | null | undefined): z is Stueck => z?.teil === 'wasser'
 const istUran = (z: Stueck | null | undefined): z is Stueck => z?.teil === 'uran'
-const istElek = (z: Stueck | null | undefined): z is Stueck => z?.teil === 'elektrizitaet'
+const istFreq = (z: Stueck | null | undefined): z is Stueck => z?.teil === 'elektrizitaet'
 
-/** Die Verbraucher im Netz. */
+/** Die Verbraucher. */
 export const verbraucherOrte = (s: GameState): number[] => s.plaetze.flatMap((z, p) => (z?.teil === 'netz' ? [p] : []))
 
-/** Plätze direkt neben einem Verbraucher, über eine offene Kante. Dort zieht Elektrizität die Verbraucher hoch. */
-export const amNetz = (s: GameState): Set<number> => new Set(verbraucherOrte(s).flatMap((v) => offeneNachbarn(s.brett, v)))
+/** Frequenzwürfel. */
+export const frequenzOrte = (s: GameState): number[] => s.plaetze.flatMap((z, p) => (z?.teil === 'elektrizitaet' ? [p] : []))
+
+/** Plätze direkt neben einem Frequenzwürfel. Dort darf ein Verbraucher liegen. */
+export const amNetz = (s: GameState): Set<number> => new Set(frequenzOrte(s).flatMap((v) => offeneNachbarn(s.brett, v)))
+
+/** Kraftwerk und öffentliches Netz sind verbunden, wenn ein Frequenzwürfel beide Seiten berührt oder sie sich direkt berühren. */
+export function verbunden(s: GameState): boolean {
+  const freq = frequenzOrte(s)
+  for (const p of freq) {
+    const z = s.plaetze[p]!
+    for (const q of offeneNachbarn(s.brett, p)) {
+      const y = s.plaetze[q]
+      if (y?.teil === 'elektrizitaet' && Boolean(y.werk) !== Boolean(z.werk)) return true
+    }
+  }
+  return false
+}
 
 export const ART_NAME: Record<OffenArt, string> = {
-  kabelbrand: 'Kabelbrand',
   kesselstein: 'Kesselstein',
 }
 
 /** Freie Plätze, auf die ein Chip von p aus fallen darf: direkt daneben, über eine offene Kante. */
 export const freieNachbarn = (s: GameState, p: number): number[] => offeneNachbarn(s.brett, p).filter((q) => s.plaetze[q] === null)
 
-/** Der Elektrizitätswürfel an einer Turbine, der steigt: der niedrigste, bei Gleichstand der am Netz, sonst der weiter oben links. */
-export function steigenderWuerfel(s: GameState, ecke: number[]): number | null {
-  const am = amNetz(s)
-  const e = ecke.filter((p) => istElek(s.plaetze[p]))
-  if (e.length === 0) return null
-  return e.sort((a, b) => s.plaetze[a]!.wert - s.plaetze[b]!.wert || Number(am.has(b)) - Number(am.has(a)) || a - b)[0]
+/** Liegt der Platz auf der Turbine oder berührt er sie über eine offene Kante? */
+export function beruehrtTurbine(s: GameState, ecke: number[], p: number): boolean {
+  if (ecke.includes(p)) return true
+  return offeneNachbarn(s.brett, p).some((q) => ecke.includes(q))
 }
 
-/** 1. Turbinen: Jeder Dampfwürfel an einer Turbine sinkt um 1 und hebt einen Elektrizitätswürfel an derselben Turbine um 1. */
+/** Der Frequenzwürfel, den die Turbine hebt: der niedrigste, der sie berührt. Bei Gleichstand der weiter oben links. */
+export function steigenderWuerfel(s: GameState, ecke: number[]): number | null {
+  const e = frequenzOrte(s).filter((p) => beruehrtTurbine(s, ecke, p))
+  if (e.length === 0) return null
+  return e.sort((a, b) => s.plaetze[a]!.wert - s.plaetze[b]!.wert || a - b)[0]
+}
+
+/** 1. Turbinen: Jeder Dampf auf einer Turbine sinkt um 1 und hebt den niedrigsten Frequenzwürfel, der diese Turbine berührt, um 1, höchstens bis 6. */
 function turbinen(s: GameState, pr: Protokoll): void {
   const zeilen: Zeile[] = []
   const orte: number[] = []
-  const treffer: number[] = []
   for (const ecke of s.brett.turbinen) {
     const dampf = ecke.filter((p) => istWasser(s.plaetze[p]) && s.plaetze[p]!.wert >= 2)
     const ziel = steigenderWuerfel(s, ecke)
@@ -80,64 +101,86 @@ function turbinen(s: GameState, pr: Protokoll): void {
       d.wert -= 1
       if (d.verseucht && !e.verseucht) e.verseucht = true
     }
-    const neu = e.wert + dampf.length
-    e.wert = Math.min(6, neu)
-    orte.push(...ecke)
-    zeilen.push({ text: `Turbine: ${dampf.length} Dampf ${dampf.length === 1 ? 'sinkt' : 'sinken'} um 1, die Elektrizität steigt auf ${e.wert}.`, ton: 'gut' })
-    if (neu > 6) {
-      for (let i = 0; i < neu - 6; i++) s.offen.push({ art: 'kabelbrand', von: ziel })
-      s.stats.kabelbrand += neu - 6
-      treffer.push(ziel)
-      zeilen.push({ text: `Kabelbrand: Die Elektrizität wollte auf ${neu}. ${neu - 6} schwarze${neu - 6 === 1 ? 'r Chip fällt' : ' Chips fallen'} daneben.`, ton: 'schlimm' })
-      merke(s, `Kabelbrand an der Turbine, die Elektrizität wollte auf ${neu}.`)
-    }
+    e.wert = Math.min(6, e.wert + dampf.length)
+    orte.push(...ecke, ziel)
+    zeilen.push({ text: `Turbine: ${dampf.length} Dampf ${dampf.length === 1 ? 'sinkt' : 'sinken'} um 1, die Frequenz steigt auf ${e.wert}.`, ton: 'gut' })
   }
-  pr.schritt('Turbinen', zeilen, orte, treffer)
+  pr.schritt('Turbinen', zeilen, orte)
 }
 
 /**
- * 2. Netz: Elektrizität zieht jeden Verbraucher direkt daneben, der weniger zeigt, um 1 zu sich hoch und sinkt dabei um 1.
- * Hat ein Verbraucher mehrere Elektrizitätswürfel daneben, zieht ihn der höchste. Jeder Schritt bringt so viele Rubel, wie der Verbraucher danach zeigt.
- * Ein Verbraucher, den nichts hochzieht, sinkt um 1, nie unter 1.
+ * 2. Netz. Die Verbraucher würfeln 1 bis 6, die Summe kommt in die Schichtkasse.
+ * Jeder Verbraucher zieht jeden Frequenzwürfel, den er berührt, um 1 zu sich.
+ * Danach gleichen sich Frequenzwürfel, die sich berühren, um 1 an, wenn sie um 2 oder mehr auseinanderliegen.
+ * Zum Schluss wird jeder Verbraucher zerstört, der einen Frequenzwürfel mit 1 oder 6 berührt.
  */
 function netz(s: GameState, pr: Protokoll): void {
   const zeilen: Zeile[] = []
   const orte: number[] = []
-  let rubel = 0
-  let schritte = 0
-  const hungrig: number[] = []
-  for (const v of verbraucherOrte(s)) {
-    const vz = s.plaetze[v] as Stueck
-    const e = offeneNachbarn(s.brett, v)
-      .filter((q) => istElek(s.plaetze[q]) && s.plaetze[q]!.wert > vz.wert)
-      .sort((x, y) => s.plaetze[y]!.wert - s.plaetze[x]!.wert || x - y)[0]
-    if (e === undefined) {
-      if (vz.wert > 1) hungrig.push(v)
-      continue
+  const treffer: number[] = []
+  const verbraucher = verbraucherOrte(s)
+  if (verbraucher.length) {
+    let summe = 0
+    for (const p of verbraucher) {
+      const wurf = 1 + nextInt(s, 6)
+      s.plaetze[p]!.wert = wurf
+      summe += wurf
+      orte.push(p)
     }
-    vz.wert += 1
-    s.plaetze[e]!.wert -= 1
-    rubel += vz.wert
-    schritte += 1
-    orte.push(v, e)
+    s.schichtkasse += summe
+    s.players[s.aktiv].strom += summe
+    s.stats.strom += summe
+    s.stats.lieferungen += 1
+    zeilen.push({ text: `Die Verbraucher würfeln: +${summe} Rubel.`, ton: 'gut' })
   }
-  for (const v of hungrig) s.plaetze[v]!.wert -= 1
-  if (hungrig.length) zeilen.push({ text: `${hungrig.length} Verbraucher ohne Strom ${hungrig.length === 1 ? 'sinkt' : 'sinken'} um 1.`, ton: 'info' })
-  if (schritte === 0) {
-    if (zeilen.length) pr.schritt('Netz', zeilen, hungrig)
-    return
+
+  const vorher = s.plaetze.map((z) => (z ? z.wert : 0))
+  const zug = new Map<number, number>()
+  for (const v of verbraucher) {
+    const wurf = vorher[v]
+    for (const q of offeneNachbarn(s.brett, v)) {
+      if (!istFreq(s.plaetze[q]) || wurf === vorher[q]) continue
+      zug.set(q, (zug.get(q) ?? 0) + (wurf > vorher[q] ? 1 : -1))
+      orte.push(q)
+    }
   }
-  s.schichtkasse += rubel
-  s.players[s.aktiv].strom += rubel
-  s.stats.strom += rubel
-  s.stats.lieferungen += schritte
-  zeilen.unshift({ text: `Elektrizität zieht ${schritte === 1 ? 'einen Verbraucher' : `${schritte} Verbraucher`} um 1 hoch: +${rubel} Rubel.`, ton: 'gut' })
-  if (s.stats.anfahrRunde === 0) {
+  for (const [p, d] of zug) s.plaetze[p]!.wert = Math.max(1, Math.min(6, vorher[p] + d))
+
+  const stand = s.plaetze.map((z) => (z ? z.wert : 0))
+  const hoch = new Set<number>()
+  const runter = new Set<number>()
+  for (const p of frequenzOrte(s)) {
+    for (const q of offeneNachbarn(s.brett, p)) {
+      if (q <= p || !istFreq(s.plaetze[q])) continue
+      if (stand[q] >= stand[p] + 2) {
+        hoch.add(p)
+        runter.add(q)
+      } else if (stand[p] >= stand[q] + 2) {
+        hoch.add(q)
+        runter.add(p)
+      }
+    }
+  }
+  for (const p of frequenzOrte(s)) {
+    const d = hoch.has(p) === runter.has(p) ? 0 : hoch.has(p) ? 1 : -1
+    if (d) s.plaetze[p]!.wert = Math.max(1, Math.min(6, stand[p] + d))
+  }
+
+  const tot = verbraucher.filter((v) => offeneNachbarn(s.brett, v).some((q) => istFreq(s.plaetze[q]) && (s.plaetze[q]!.wert === 1 || s.plaetze[q]!.wert === 6)))
+  for (const v of tot) {
+    s.plaetze[v] = null
+    s.stats.zerstoert += 1
+    treffer.push(v)
+  }
+  if (tot.length) {
+    zeilen.push({ text: `${tot.length} Verbraucher ${tot.length === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf 1 oder 6.`, ton: 'schlimm' })
+    merke(s, `${tot.length} Verbraucher zerstört.`)
+  }
+  if (verbunden(s) && s.stats.anfahrRunde === 0) {
     s.stats.anfahrRunde = s.runde
-    s.schichtkasse += s.balance.anfahrPraemie
-    zeilen.push({ text: `Am Netz! Anfahrprämie: +${s.balance.anfahrPraemie} Rubel.`, ton: 'gut' })
+    zeilen.push({ text: 'Das Kraftwerk hängt am öffentlichen Netz.', ton: 'gut' })
   }
-  pr.schritt('Netz', zeilen, [...orte, ...hungrig])
+  if (zeilen.length || orte.length) pr.schritt('Netz', zeilen.length ? zeilen : [{ text: 'Die Frequenz gleicht sich an.', ton: 'info' }], orte, treffer)
 }
 
 /** 3. Ufer: Wasser in der untersten Reihe kühlt um 1. Verseuchtes Wasser lässt dabei eine grüne Scheibe in den Fluss. */
@@ -274,13 +317,7 @@ export function legeOffen(s: GameState, wahl?: number): { ok: boolean; grund?: s
   if (wahl !== undefined && !kand.includes(wahl)) return { ok: false, grund: 'Dahin fällt es nicht. Es muss direkt daneben liegen, ohne Wand dazwischen.' }
   s.offen.shift()
   const quelle = s.plaetze[o.von]
-  if (kand.length === 0) {
-    if (o.art === 'kabelbrand' && quelle) {
-      s.plaetze[o.von] = { teil: 'schwarz', wert: 0, verseucht: quelle.verseucht }
-      s.log.push({ runde: s.runde, text: 'Kabelbrand ohne freien Platz: Der Elektrizitätswürfel verschmort.', ton: 'schlimm' })
-    }
-    return { ok: true }
-  }
+  if (kand.length === 0) return { ok: true }
   const q = wahl ?? besterPlatz(s, o, kand)
   s.plaetze[q] = { teil: 'schwarz', wert: 0, verseucht: Boolean(quelle?.verseucht) }
   return { ok: true }
@@ -323,7 +360,7 @@ export function naturRisiko(n: number): number {
 }
 
 /**
- * Teil B: Verseuchung breitet sich aus, der Fluss kostet, die Natur wirft ihre grünen Scheiben.
+ * Teil B: Verseuchung breitet sich aus, die Natur wirft ihre grünen Scheiben. Ein voller Fluss kostet nichts.
  * wurf = false lässt den Münzwurf aus, damit Vorschau und Bots das Ergebnis nicht vorher kennen.
  */
 export function rundenEndeB(s0: GameState, leise: boolean, wurf = true): { state: GameState; steps: Step[]; verseucht: boolean } {
@@ -345,14 +382,6 @@ export function rundenEndeB(s0: GameState, leise: boolean, wurf = true): { state
   for (const q of neu) s.plaetze[q]!.verseucht = true
   s.stats.verseucht = s.plaetze.filter((z) => z?.verseucht).length
   if (neu.size) pr.schritt('Verseuchung', [{ text: `Verseuchung breitet sich aus: ${neu.size} Teil${neu.size === 1 ? '' : 'e'} bekommen eine grüne Scheibe.`, ton: 'warn' }], [...neu])
-
-  const dreck = s.fluss.schwarz + s.fluss.gruen
-  const strafe = Math.floor(dreck / s.balance.flussStrafeJe)
-  if (strafe > 0) {
-    s.schichtkasse -= strafe
-    s.stats.flussStrafen += strafe
-    pr.schritt('Fluss', [{ text: `Der Fluss ist trüb (${dreck} Chips): −${strafe} Rubel.`, ton: 'warn' }], [])
-  }
 
   let verseucht = false
   const n = s.fluss.gruen

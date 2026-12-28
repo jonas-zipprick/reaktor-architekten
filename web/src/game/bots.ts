@@ -1,7 +1,8 @@
 import { offeneNachbarn, ortVon, plaetzeZahl, seiteVon, uranWirkt, warmeNachbarn, zonen } from './brett.ts'
 import { antreten, aufbauFertig, darfUebergeben, rundeBeenden, stilllegen, uebergeben } from './partie.ts'
 import { nextInt } from './rng.ts'
-import { amNetz, freieNachbarn, naturRisiko, verbraucherOrte } from './runde.ts'
+import { beruehrtTurbine, freieNachbarn, frequenzOrte, naturRisiko, verbunden, verbraucherOrte } from './runde.ts'
+import { istLuecke, kraftwerkAufDrei } from './zuege.ts'
 import type { GameState, Ort, Stueck, Zug } from './types.ts'
 import { quelleGrund, ziehe, zielGrund } from './zuege.ts'
 
@@ -54,24 +55,23 @@ function merkmale(x: GameState, st: Stil): number {
   const P = x.plaetze
   let f = 0
   const verbraucher = verbraucherOrte(x)
-  const amVerbraucher = amNetz(x)
-  const amNetzElek = P.flatMap((z, p) => (z?.teil === 'elektrizitaet' && amVerbraucher.has(p) ? [p] : []))
-  if (amNetzElek.length === 0) f -= 2
-  for (const e of amNetzElek) {
-    const v = P[e]!.wert
-    const tiefer = offeneNachbarn(b, e).filter((q) => P[q]?.teil === 'netz' && P[q]!.wert < v).length
-    f += v * 1.2 + Math.min(2, tiefer)
+  const frequenz = frequenzOrte(x)
+  f += verbraucher.length * 4
+  if (verbraucher.length === 0) f -= 40
+  for (const p of frequenz) {
+    const v = P[p]!.wert
+    const kunden = offeneNachbarn(b, p).filter((q) => P[q]?.teil === 'netz').length
+    f -= Math.abs(v - 3) * (1.5 + kunden)
+    if ((v === 1 || v === 6) && kunden) f -= 18
+    else if (v <= 2 || v >= 5) f -= kunden * 3
   }
-  f += verbraucher.reduce((a, v) => a + (P[v]!.wert - 1), 0) * 0.3
-  // Geladene Elektrizität, die noch zum Netz getragen werden kann.
-  P.forEach((z, p) => {
-    if (z?.teil === 'elektrizitaet' && !amVerbraucher.has(p)) f += (z.wert - 1) * 0.6
-  })
+  if (verbunden(x)) f += 3
+  else if (kraftwerkAufDrei(x)) f += 2
   const ecken = new Set<number>()
   for (const ecke of b.turbinen) {
     let w = 0
     let dampf = 0
-    let elek = false
+    let freq = false
     for (const p of ecke) {
       ecken.add(p)
       const z = P[p]
@@ -79,12 +79,9 @@ function merkmale(x: GameState, st: Stil): number {
         w++
         dampf += z.wert - 1
       }
-      if (z?.teil === 'elektrizitaet') {
-        elek = true
-        if (amVerbraucher.has(p)) f += 2
-      }
     }
-    f += Math.min(w, 2) + dampf * 0.5 + (elek ? 2 : 0)
+    freq = frequenz.some((p) => beruehrtTurbine(x, ecke, p))
+    f += Math.min(w, 2) + dampf * 0.5 + (freq ? 2 : 0)
   }
   const uran = P.flatMap((z, p) => (z?.teil === 'uran' ? [p] : []))
   const arbeitet = uran.filter((p) => arbeitend(x, p)).length
@@ -150,7 +147,7 @@ export function kandidaten(s: GameState): Plan[] {
   const n = plaetzeZahl(b)
   const zone = zonen(b)
   const ecken = new Set(b.turbinen.flat())
-  const amVerbraucher = amNetz(s)
+  const frequenz = frequenzOrte(s)
   const uran = P.flatMap((z, p) => (z?.teil === 'uran' ? [p] : []))
   const nebenUran = new Set(uran.flatMap((p) => offeneNachbarn(b, p)))
   const wasserNah = new Set(P.flatMap((z, p) => (z?.teil === 'wasser' ? offeneNachbarn(b, p) : [])))
@@ -158,7 +155,7 @@ export function kandidaten(s: GameState): Plan[] {
   const frei = Array.from({ length: n }, (_, p) => p).filter((p) => P[p] === null)
   const ufer = frei.filter((p) => b.ufer[p])
   const laut = new Set(['uran', 'wasser', 'elektrizitaet'])
-  const ruhig = (p: number) => !b.kern[p] && !ecken.has(p) && !amVerbraucher.has(p) && offeneNachbarn(b, p).every((q) => !P[q] || !laut.has(P[q]!.teil))
+  const ruhig = (p: number) => !b.kern[p] && !ecken.has(p) && offeneNachbarn(b, p).every((q) => !P[q] || !laut.has(P[q]!.teil))
   const abstell = frei.filter((p) => b.endlager[p] && offeneNachbarn(b, p).every((q) => P[q]?.teil !== 'uran'))
   const weg = abstell.length ? abstell.slice(0, 3) : frei.filter(ruhig).slice(0, 3)
   const arbeitet = uran.filter((p) => arbeitend(s, p)).length
@@ -175,7 +172,11 @@ export function kandidaten(s: GameState): Plan[] {
           wasserNah.has(p) &&
           (b.kern[p] || (offeneNachbarn(b, p).some((q) => ecken.has(q) || (P[q]?.teil === 'wasser' && warmeNachbarn(b, q).some((r) => ecken.has(r)))))),
       )
-    if (teil === 'elektrizitaet') return frei.filter((p) => ecken.has(p) || amVerbraucher.has(p))
+    if (teil === 'elektrizitaet') {
+      const drei = kraftwerkAufDrei(s)
+      return frei.filter((p) => (istLuecke(s, p) ? drei : ecken.has(p) || frequenz.some((f) => offeneNachbarn(b, p).includes(f)) || offeneNachbarn(b, p).some((q) => P[q]?.teil === 'netz') || b.turbinen.some((e) => beruehrtTurbine(s, e, p))))
+    }
+    if (teil === 'netz') return frei.filter((p) => offeneNachbarn(b, p).some((q) => P[q]?.teil === 'elektrizitaet' && P[q]!.wert >= 2 && P[q]!.wert <= 4))
     if (teil === 'stab') return frei.filter((p) => nebenUran.has(p))
     if (teil === 'schwarz') return weg
     return []
@@ -189,12 +190,14 @@ export function kandidaten(s: GameState): Plan[] {
     }
   }
   if (!quelleGrund(s, 'vorrat')) for (const p of fuerTeil('elektrizitaet')) dazu('vorrat', p)
+  if (!quelleGrund(s, 'vorrat-werk')) for (const p of fuerTeil('elektrizitaet')) dazu('vorrat-werk', p)
+  if (!quelleGrund(s, 'vorrat-verbraucher')) for (const p of fuerTeil('netz')) dazu('vorrat-verbraucher', p)
   // Neustart: Steht die Anlage, zwei kalte Uran zusammen in den Kern oder an eine Turbine.
   if (arbeitet < 2) {
     const kalt = uran.filter((p) => !quelleGrund(s, p))
     const genug = (p: number) => offeneNachbarn(b, p).filter((q) => P[q] === null).length >= 3
     // Nur an Turbinen, deren Strom ohne Umweg ins Netz kommt.
-    const amNetzEcke = new Set(b.turbinen.filter((e) => e.some((p) => amVerbraucher.has(p))).flat())
+    const amNetzEcke = new Set(b.turbinen.filter((e) => frequenz.some((p) => beruehrtTurbine(s, e, p))).flat())
     const orte = frei.filter((p) => genug(p) && (b.kern[p] || offeneNachbarn(b, p).some((q) => amNetzEcke.has(q)))).slice(0, 12)
     for (const u1 of kalt.slice(0, 3))
       for (const a of orte) {
@@ -223,6 +226,13 @@ export function kandidaten(s: GameState): Plan[] {
     if (z.teil === 'schwarz' && b.endlager[p]) return
     for (const q of fuerTeil(z.teil)) dazu(p, q)
     if (z.teil === 'stab' && (b.kern[p] || nebenUran.has(p))) for (const k of [1, 3, 4, 5]) if (k !== z.wert) out.push([{ von: p, nach: p, wert: k }])
+    // Frequenz an 1 oder 6 mit Verbrauchern daneben: wegnehmen, bevor sie zerstört.
+    if (z.teil === 'elektrizitaet' && z.wert === 6 && offeneNachbarn(b, p).some((q) => P[q]?.teil === 'netz')) {
+      dazu(p, z.werk ? 'vorrat-werk' : 'vorrat')
+    }
+    if (z.teil === 'netz' && offeneNachbarn(b, p).some((q) => P[q]?.teil === 'elektrizitaet' && (P[q]!.wert <= 2 || P[q]!.wert >= 5))) {
+      for (const q of fuerTeil('netz')) dazu(p, q)
+    }
   })
   return out
 }
@@ -316,8 +326,7 @@ export function botAufbau(s: GameState): GameState {
   }
   const b = x.brett
   const ecken = new Set(b.turbinen.flat())
-  const amVerbraucher = amNetz(x)
-  const ruhig = (p: number) => !x.plaetze[p] && !b.kern[p] && !ecken.has(p) && !amVerbraucher.has(p) && !b.ufer[p]
+  const ruhig = (p: number) => !x.plaetze[p] && !b.kern[p] && !ecken.has(p) && !b.ufer[p]
   for (let p = 0; p < plaetzeZahl(b) && x.kiste.uran > 0; p++) {
     if (!ruhig(p) || offeneNachbarn(b, p).some((q) => x.plaetze[q]?.teil === 'uran')) continue
     lege('kiste-uran', p)

@@ -1,7 +1,8 @@
 import { useEffect, useRef, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import { balkenZwischen, nachbarn, ortVon, SONDERTEILE, teilPlan } from '../game/brett.ts'
 import type { Ablage, Brett as BrettT, GameState, Ort } from '../game/types.ts'
-import { elektrizitaetImSpiel, quelleGrund } from '../game/zuege.ts'
+import { beruehrtTurbine, verbunden } from '../game/runde.ts'
+import { quelleGrund } from '../game/zuege.ts'
 import { ABLAGE_TITEL, prozent, stueckName } from './erklaerung.ts'
 import { brettMass, ecke, mitte, sechseck, seite } from './geometrie.ts'
 import { Scheibe, StueckBild, TurbineBild, Wuerfel } from './Stueck.tsx'
@@ -254,7 +255,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
       })}
       {b.turbinen.map((t, i) => {
         const e = ecke(b, t)
-        const laeuft = t.some((p) => zeige.plaetze[p]?.teil === 'wasser' && zeige.plaetze[p]!.wert >= 2) && t.some((p) => zeige.plaetze[p]?.teil === 'elektrizitaet')
+        const laeuft = t.some((p) => zeige.plaetze[p]?.teil === 'wasser' && zeige.plaetze[p]!.wert >= 2) && zeige.plaetze.some((z, p) => z?.teil === 'elektrizitaet' && beruehrtTurbine(zeige, t, p))
         return (
           <g key={`tu${i}`} transform={`translate(${e.x} ${e.y})`} pointerEvents="none">
             <TurbineBild s={0.62} laeuft={laeuft} />
@@ -318,8 +319,6 @@ function Fluss({ zeige, spiel, zeigt, y, w }: { zeige: GameState; spiel: Spiel; 
       ))}
       {(chips.length >= 3 || natur > 0) && (
         <text x={w - 0.3} y={y + 0.74} textAnchor="end" className={`flussstrafe ${natur >= 0.2 ? 'gefahr' : ''}`}>
-          {chips.length >= 3 ? `−${Math.floor(chips.length / zeige.balance.flussStrafeJe)} ₽ je Runde` : ''}
-          {chips.length >= 3 && natur > 0 ? ' · ' : ''}
           {natur > 0 ? `Natur ${prozent(natur)}` : ''}
         </text>
       )}
@@ -366,8 +365,6 @@ function Stapel({ n, max, bild }: { n: number; max: number; bild: ReactNode }) {
 function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: GameState; zeigt: Zeigt; onInfo: (o: InfoZiel) => void }) {
   const b = zeige.balance
   const rest = Math.max(0, b.brennstoff - zeige.stats.abbrand)
-  const im = elektrizitaetImSpiel(zeige)
-  const frei = Math.max(0, b.elektrizitaet - im)
   return (
     <aside className="seitenleiste">
       <Netz zeige={zeige} onInfo={() => onInfo('netz')} />
@@ -382,9 +379,17 @@ function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: Ga
             </Ablagefeld>
           </>
         ) : (
-          <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} zahl={`${im} von ${b.elektrizitaet} im Spiel`} voll={frei === 0}>
-            <Stapel n={frei} max={6} bild={<Wuerfel art="elektrizitaet" wert={1} s={0.7} />} />
-          </Ablagefeld>
+          <>
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} zahl={`${zeige.vorrat.netz} im Vorrat`} voll={zeige.vorrat.netz === 0}>
+              <Stapel n={zeige.vorrat.netz} max={6} bild={<Wuerfel art="elektrizitaet" wert={3} s={0.7} />} />
+            </Ablagefeld>
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-werk" titel={ABLAGE_TITEL['vorrat-werk']} zahl={`${zeige.vorrat.werk} im Vorrat`} voll={zeige.vorrat.werk === 0}>
+              <Stapel n={zeige.vorrat.werk} max={6} bild={<Wuerfel art="elektrizitaet" wert={1} s={0.7} />} />
+            </Ablagefeld>
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-verbraucher" titel={ABLAGE_TITEL['vorrat-verbraucher']} zahl={`${zeige.vorrat.verbraucher} im Vorrat`} voll={zeige.vorrat.verbraucher === 0}>
+              <Stapel n={zeige.vorrat.verbraucher} max={6} bild={<Wuerfel art="verbraucher" wert={3} s={0.7} />} />
+            </Ablagefeld>
+          </>
         )}
       </div>
       <div className="brennstoff" title="Brennstoff verbraucht Uran, das von 2 oder mehr auf 1 fällt oder nach dem Rundenende auf 6 steht. Ist er leer, endet die Partie nach dieser Runde.">
@@ -411,7 +416,7 @@ function Netz({ zeige, onInfo }: { zeige: GameState; onInfo: () => void }) {
         </span>
       </span>
       <span className="netz-satz">
-        Elektrizität zieht Verbraucher hoch, je Schritt <b>so viel ₽</b>, wie er dann zeigt
+        {verbunden(zeige) ? 'Verbunden.' : 'Noch eine Lücke.'} Die Summe der Würfe zahlt. 1 oder 6 zerstört.
       </span>
     </button>
   )

@@ -7,14 +7,15 @@ export const DEFAULT_BALANCE: Balance = {
   mindestRunden: 1,
   uran: 3,
   staebe: 3,
-  elektrizitaet: 4,
-  startVerbraucher: 1,
-  anfahrPraemie: 5,
+  frequenzNetz: 2,
+  frequenzVorrat: 1,
+  verbraucherStart: 4,
+  verbraucherVorrat: 4,
+  startVerbraucher: 3,
   brennstoff: 12,
   absturzAb: 2,
   schadenGrenze: 5,
   flussStart: 2,
-  flussStrafeJe: 3,
   startkapital: 10,
   kernschmelzProzent: 50,
 }
@@ -23,13 +24,11 @@ export const DEFAULT_BALANCE: Balance = {
 export const LEHR_BALANCE: Partial<Balance> = {
   uran: 2,
   staebe: 2,
-  elektrizitaet: 2,
   brennstoff: 8,
 }
 
 /** Was die Zweite Anlage anders hat als der Fünfjahresplan. */
 export const ZWEITE_BALANCE: Partial<Balance> = {
-  elektrizitaet: 3,
   brennstoff: 10,
 }
 
