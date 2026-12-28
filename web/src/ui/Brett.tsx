@@ -416,7 +416,7 @@ function Netz({ zeige, onInfo }: { zeige: GameState; onInfo: () => void }) {
         </span>
       </span>
       <span className="netz-satz">
-        {verbunden(zeige) ? 'Verbunden.' : 'Noch eine Lücke.'} Die Summe der Würfe zahlt. 1 oder 6 zerstört.
+        {verbunden(zeige) ? 'Verbunden.' : 'Noch eine Lücke.'} Die Summe der Würfe zahlt. 1 oder 6 zerstört sofort.
       </span>
     </button>
   )

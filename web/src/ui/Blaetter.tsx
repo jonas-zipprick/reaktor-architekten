@@ -55,7 +55,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Ziel.</b> Alle bedienen nacheinander dasselbe Kraftwerk. Die Verbraucher würfeln jede Runde, die Summe kommt in die Schichtkasse, und erst die Übergabe macht sie zu deinem Geld. Wer am Schalter sitzt, wenn der Kern schmilzt, verliert die Schichtkasse und die Hälfte seines Vermögens. Am Ende gewinnt, wer am meisten hat.
         </p>
         <p>
-          <b>Das Brett.</b> Ein großes Sechseckgitter aus Brettteilen, auch Lager, Endlager und Netz liegen darauf. Auf jedem Platz liegt höchstens ein Teil. Dichte Wände schirmen ab, ein Loch in der Wand lässt alles durch, ein Wärmetauscher nur die Wärme von Wasser zu Wasser. Der Reaktorkern ist gelb, die unterste Reihe ist das Ufer, darunter fließt der Fluss. Turbinen sitzen auf Ecken zwischen drei Plätzen. Das Netzteil hat keine Wand. Dort liegen zu Beginn zwei Frequenzwürfel und vier Verbraucher. Gewöhnliche Teile lassen vier Durchgänge am Rand offen, Endlager und Lagerhof haben Löcher. Deshalb hängt jedes Brett zusammen.
+          <b>Das Brett.</b> Ein großes Sechseckgitter aus Brettteilen, auch Lager, Endlager und Netz liegen darauf. Auf jedem Platz liegt höchstens ein Teil. Dichte Wände schirmen ab, ein Loch in der Wand lässt alles durch, ein Wärmetauscher nur die Wärme von Wasser zu Wasser. Der Reaktorkern ist gelb, die unterste Reihe ist das Ufer, darunter fließt der Fluss. Turbinen sitzen auf Ecken zwischen drei Plätzen. Das Netzteil hat keine Wand. Dort liegen zu Beginn zwei Frequenzwürfel und Verbraucher. Wer die Frequenz 1 des Kraftwerks berührt, ist beim Start schon zerstört. Gewöhnliche Teile lassen vier Durchgänge am Rand offen, Endlager und Lagerhof haben Löcher. Deshalb hängt jedes Brett zusammen.
         </p>
         <p>
           <b>Aufbau.</b> Außer in der Lehranlage legst du zuerst das Lager an: {b.uran} Uran mit 1 und {b.staebe} Kontrollstäbe mit einem Wert deiner Wahl, auf freie Plätze. Das kostet nichts. Gelagertes Uran darf kein anderes Uran berühren. Ein Stab auf 1 dazwischen verbindet nichts.
@@ -73,10 +73,10 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
       <h3>Das passiert am Rundenende</h3>
       <ol className="ablauf">
         <li>
-          <b>Turbinen.</b> Jeder Dampfwürfel an einer Turbine sinkt um 1 und hebt den niedrigsten Frequenzwürfel, der diese Turbine berührt, um 1, höchstens bis 6. Bei Gleichstand steigt der weiter oben links. Ein Frequenzwürfel des Kraftwerks abseits der Turbine wird nicht gehoben.
+          <b>Turbinen.</b> Jeder Dampfwürfel an einer Turbine sinkt um 1 und hebt den niedrigsten Frequenzwürfel, der diese Turbine berührt, um 1, höchstens bis 6. Bei Gleichstand steigt der weiter oben links. Ein Frequenzwürfel des Kraftwerks abseits der Turbine wird nicht gehoben. Steht danach eine Frequenz auf 1 oder 6, sind die Verbraucher daneben sofort zerstört, bevor sie würfeln.
         </li>
         <li>
-          <b>Netz.</b> Jeder Verbraucher würfelt 1 bis 6. Die Summe kommt in die Schichtkasse, auch solange das Kraftwerk nicht verbunden ist. Dann zieht jeder Verbraucher jeden Frequenzwürfel, den er berührt, um 1 zu seinem Wurf. Danach gleichen sich Frequenzwürfel, die sich berühren und um 2 oder mehr auseinanderliegen, um 1 an. Zum Schluss wird jeder Verbraucher zerstört, der einen Frequenzwürfel mit 1 oder 6 berührt.
+          <b>Netz.</b> Jeder Verbraucher würfelt 1 bis 6. Die Summe kommt in die Schichtkasse, auch solange das Kraftwerk nicht verbunden ist. Dann zieht jeder Verbraucher jeden Frequenzwürfel, den er berührt, um 1 zu seinem Wurf. Danach gleichen sich Frequenzwürfel, die sich berühren und um 2 oder mehr auseinanderliegen, um 1 an. Sobald ein Verbraucher einen Frequenzwürfel mit 1 oder 6 berührt, wird er sofort zerstört, auch schon beim Start.
         </li>
         <li>
           <b>Ufer.</b> Wasser in der untersten Reihe kühlt um 1.

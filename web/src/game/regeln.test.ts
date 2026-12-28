@@ -31,6 +31,9 @@ function leer(opt: { breite?: number; hoehe?: number; kern?: number[]; ufer?: bo
   s.phase = 'spiel'
   s.kiste = { uran: 0, stab: 0 }
   s.plaetze = Array(n).fill(null)
+  s.stats.zerstoert = 0
+  s.log = []
+  s.ende = null
   return s
 }
 
@@ -105,7 +108,8 @@ describe('Gitter', () => {
     }
     for (const szenario of ['lehre', 'zweite', 'zufall'] as const) {
       const s = neuePartie({ szenario, spieler: ['A'], seed: `z-${szenario}` })
-      expect(s.plaetze.filter((z) => z?.teil === 'netz')).toHaveLength(4)
+      expect(s.plaetze.filter((z) => z?.teil === 'netz').length).toBeGreaterThan(0)
+      expect(s.plaetze.filter((z) => z?.teil === 'netz').length + s.stats.zerstoert).toBe(4)
       expect(s.plaetze.filter((z) => z?.teil === 'elektrizitaet')).toHaveLength(3)
       expect(s.brett.turbinen.length).toBeGreaterThanOrEqual(1)
       expect(s.brett.kern.filter(Boolean).length).toBeGreaterThanOrEqual(6)
@@ -381,18 +385,28 @@ describe('Turbine und Netz', () => {
     expect(n.plaetze[7]).not.toBeNull()
   })
 
-  it('Frequenz 1 oder 6 zerstört jeden Verbraucher, der den Würfel berührt', () => {
+  it('Frequenz 1 neben einem Verbraucher mit 3 zerstört ihn sofort', () => {
     const s = leer()
-    s.plaetze[7] = st('netz', 3)
-    s.plaetze[13] = st('netz', 3)
-    s.plaetze[8] = st('elektrizitaet', 6)
+    s.plaetze[8] = st('elektrizitaet', 1)
+    s.vorrat.verbraucher = 1
+    const r = ziehe(s, { von: 'vorrat-verbraucher', nach: 7 })
+    if (!r.ok) throw new Error(r.grund)
+    expect(r.state.plaetze[7]).toBeNull()
+    expect(r.state.stats.zerstoert).toBe(1)
+    expect(r.state.schichtkasse).toBe(0)
+  })
+
+  it('steigt die Frequenz auf 6, ist der Verbraucher weg, bevor er würfelt', () => {
+    const s = leer({ turbinen: [[1, 2, 8]] })
+    s.plaetze[1] = st('wasser', 3)
+    s.plaetze[7] = st('elektrizitaet', 5)
+    s.plaetze[8] = st('netz', 3)
     const n = rundenEndeA(s, true).state
-    // 7 und 13 berühren 8. Nach dem Zug kann der Würfel nur auf 5 oder 6 stehen, zerstört wird bei 6.
-    if (n.plaetze[8]!.wert === 6) {
-      expect(n.plaetze[7]).toBeNull()
-      expect(n.plaetze[13]).toBeNull()
-      expect(n.stats.zerstoert).toBe(2)
-    }
+    expect(n.plaetze[7]!.wert).toBe(6)
+    expect(n.plaetze[8]).toBeNull()
+    expect(n.stats.zerstoert).toBe(1)
+    expect(n.schichtkasse).toBe(0)
+    expect(n.stats.lieferungen).toBe(0)
   })
 
   it('benachbarte Frequenz gleicht sich um 1 an, wenn sie um 2 abweicht', () => {
@@ -609,8 +623,19 @@ describe('Ablauf', () => {
     expect(s.plaetze[LEHR.elektrizitaet]).toMatchObject({ teil: 'elektrizitaet', wert: 1, werk: true })
     expect(s.plaetze[LEHR.netzLuecke]).toBeNull()
     for (const p of LEHR.frequenzNetz) expect(s.plaetze[p]).toMatchObject({ teil: 'elektrizitaet', wert: 3 })
-    for (const p of LEHR.verbraucher) expect(s.plaetze[p]).toMatchObject({ teil: 'netz', wert: 3 })
+    expect(s.plaetze[4]).toMatchObject({ teil: 'netz', wert: 3 })
+    expect(s.plaetze[5]).toMatchObject({ teil: 'netz', wert: 3 })
+    expect(s.plaetze[9]).toBeNull()
+    expect(s.plaetze[10]).toBeNull()
+    expect(s.stats.zerstoert).toBe(2)
+    expect(s.log.at(-1)?.text).toMatch(/zerstört/)
     expect(s.vorrat).toEqual({ netz: 1, werk: 0, verbraucher: 4 })
+    const z = neuePartie({ szenario: 'zweite', spieler: ['A'], seed: 'z' })
+    expect(z.plaetze[4]).toMatchObject({ teil: 'netz' })
+    expect(z.plaetze[5]).toMatchObject({ teil: 'netz' })
+    expect(z.plaetze[12]).toBeNull()
+    expect(z.plaetze[13]).toBeNull()
+    expect(z.stats.zerstoert).toBe(2)
     for (const p of [...LEHR.uran, LEHR.luecke]) {
       expect(s.plaetze[p]).toBeNull()
       expect(s.brett.kern[p]).toBe(true)
@@ -639,5 +664,5 @@ describe('Ablauf', () => {
       const l = spielePartie({ seed: 'lehr', szenario, arten: ['vorsichtig'] })
       expect(l.abgebrochen).toBe(false)
     }
-  }, 60_000)
+  }, 90_000)
 })

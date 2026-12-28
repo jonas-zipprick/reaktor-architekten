@@ -1,5 +1,5 @@
 import { offeneNachbarn, ortVon, plaetzeZahl, seiteVon, uranWirkt, warmeNachbarn, zonen } from './brett.ts'
-import { antreten, aufbauFertig, darfUebergeben, rundeBeenden, stilllegen, uebergeben } from './partie.ts'
+import { antreten, aufbauFertig, beendeWennNetzlos, darfUebergeben, rundeBeenden, stilllegen, uebergeben } from './partie.ts'
 import { nextInt } from './rng.ts'
 import { beruehrtTurbine, freieNachbarn, frequenzOrte, naturRisiko, verbunden, verbraucherOrte } from './runde.ts'
 import { istLuecke, kraftwerkAufDrei } from './zuege.ts'
@@ -249,7 +249,7 @@ function fuehreAus(x: GameState, plan: Plan): GameState | null {
   for (const zug of plan) {
     const r = ziehe(y, zug)
     if (!r.ok) return null
-    y = r.state
+    y = beendeWennNetzlos(r.state)
   }
   return y
 }

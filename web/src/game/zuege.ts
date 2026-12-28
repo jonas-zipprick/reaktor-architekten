@@ -54,6 +54,16 @@ export const verbraucherImSpiel = (s: GameState): number => s.plaetze.filter((z)
 
 const beruehrtFrequenz = (s: GameState, p: number): boolean => offeneNachbarn(s.brett, p).some((q) => s.plaetze[q]?.teil === 'elektrizitaet')
 
+/** Zerstört sofort jeden Verbraucher, der einen Frequenzwürfel mit 1 oder 6 berührt. Gibt die Zahl der Zerstörten zurück. */
+export function zerstoereVerbraucher(s: GameState): number {
+  const tot = s.plaetze.flatMap((z, p) => (z?.teil === 'netz' && offeneNachbarn(s.brett, p).some((q) => s.plaetze[q]?.teil === 'elektrizitaet' && (s.plaetze[q]!.wert === 1 || s.plaetze[q]!.wert === 6)) ? [p] : []))
+  for (const p of tot) {
+    s.plaetze[p] = null
+    s.stats.zerstoert += 1
+  }
+  return tot.length
+}
+
 const werkWuerfel = (s: GameState): number[] => s.plaetze.flatMap((z, p) => (z?.teil === 'elektrizitaet' && z.werk ? [p] : []))
 
 /**
@@ -226,6 +236,12 @@ export function ziehe(s: GameState, zug: Zug): Result {
   if (!aufbau) {
     next.handgriffe -= 1
     next.angefasst = true
+  }
+  const tot = zerstoereVerbraucher(next)
+  if (tot) {
+    const satz = `${tot} Verbraucher zerstört. Die Frequenz stand auf 1 oder 6.`
+    text = [text, satz].filter(Boolean).join(' ')
+    next.log.push({ runde: next.runde, text: satz, ton: 'schlimm' })
   }
   return { ok: true, state: next, text }
 }

@@ -1,7 +1,7 @@
 import { offeneNachbarn, uranWirkt, warmeNachbarn } from './brett.ts'
 import { nextInt } from './rng.ts'
 import type { GameState, LogEntry, Offen, OffenArt, Step, Stueck } from './types.ts'
-import { cloneState } from './zuege.ts'
+import { cloneState, zerstoereVerbraucher } from './zuege.ts'
 
 export { istLuecke, kraftwerkAufDrei } from './zuege.ts'
 
@@ -105,14 +105,17 @@ function turbinen(s: GameState, pr: Protokoll): void {
     orte.push(...ecke, ziel)
     zeilen.push({ text: `Turbine: ${dampf.length} Dampf ${dampf.length === 1 ? 'sinkt' : 'sinken'} um 1, die Frequenz steigt auf ${e.wert}.`, ton: 'gut' })
   }
-  pr.schritt('Turbinen', zeilen, orte)
+  const vorher = verbraucherOrte(s)
+  const tot = zerstoereVerbraucher(s)
+  if (tot) zeilen.push({ text: `${tot} Verbraucher ${tot === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf 1 oder 6.`, ton: 'schlimm' })
+  pr.schritt('Turbinen', zeilen, orte, vorher.filter((p) => s.plaetze[p] === null))
 }
 
 /**
  * 2. Netz. Die Verbraucher würfeln 1 bis 6, die Summe kommt in die Schichtkasse.
  * Jeder Verbraucher zieht jeden Frequenzwürfel, den er berührt, um 1 zu sich.
  * Danach gleichen sich Frequenzwürfel, die sich berühren, um 1 an, wenn sie um 2 oder mehr auseinanderliegen.
- * Zum Schluss wird jeder Verbraucher zerstört, der einen Frequenzwürfel mit 1 oder 6 berührt.
+ * Sobald ein Verbraucher einen Frequenzwürfel mit 1 oder 6 berührt, wird er sofort zerstört.
  */
 function netz(s: GameState, pr: Protokoll): void {
   const zeilen: Zeile[] = []
@@ -145,6 +148,11 @@ function netz(s: GameState, pr: Protokoll): void {
     }
   }
   for (const [p, d] of zug) s.plaetze[p]!.wert = Math.max(1, Math.min(6, vorher[p] + d))
+  const nachZug = zerstoereVerbraucher(s)
+  if (nachZug) {
+    zeilen.push({ text: `${nachZug} Verbraucher ${nachZug === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf 1 oder 6.`, ton: 'schlimm' })
+    treffer.push(...verbraucher.filter((v) => s.plaetze[v] === null))
+  }
 
   const stand = s.plaetze.map((z) => (z ? z.wert : 0))
   const hoch = new Set<number>()
@@ -166,15 +174,10 @@ function netz(s: GameState, pr: Protokoll): void {
     if (d) s.plaetze[p]!.wert = Math.max(1, Math.min(6, stand[p] + d))
   }
 
-  const tot = verbraucher.filter((v) => offeneNachbarn(s.brett, v).some((q) => istFreq(s.plaetze[q]) && (s.plaetze[q]!.wert === 1 || s.plaetze[q]!.wert === 6)))
-  for (const v of tot) {
-    s.plaetze[v] = null
-    s.stats.zerstoert += 1
-    treffer.push(v)
-  }
-  if (tot.length) {
-    zeilen.push({ text: `${tot.length} Verbraucher ${tot.length === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf 1 oder 6.`, ton: 'schlimm' })
-    merke(s, `${tot.length} Verbraucher zerstört.`)
+  const nachAusgleich = zerstoereVerbraucher(s)
+  if (nachAusgleich) {
+    zeilen.push({ text: `${nachAusgleich} Verbraucher ${nachAusgleich === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf 1 oder 6.`, ton: 'schlimm' })
+    treffer.push(...verbraucher.filter((v) => s.plaetze[v] === null && !treffer.includes(v)))
   }
   if (verbunden(s) && s.stats.anfahrRunde === 0) {
     s.stats.anfahrRunde = s.runde

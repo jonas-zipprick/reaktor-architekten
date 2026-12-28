@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { antreten, aufbauFertig, darfUebergeben, mussUebergeben, neuePartie, platziere as legeHin, rundeBeenden, stilllegen, uebergeben, type Start } from '../game/partie.ts'
+import { antreten, aufbauFertig, beendeWennNetzlos, darfUebergeben, mussUebergeben, neuePartie, platziere as legeHin, rundeBeenden, stilllegen, uebergeben, type Start } from '../game/partie.ts'
 import { freieNachbarn, NATUR_GRENZE, naturRisiko } from '../game/runde.ts'
 import { sicherePartie, trageRekordEin, type Einstellungen } from '../game/storage.ts'
 import type { GameState, LogEntry, Ort, Step } from '../game/types.ts'
@@ -148,9 +148,12 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     (opt: Start) => {
       zuruecksetzen()
       setRekord(false)
-      setze({ ...neuePartie(opt), begonnen: Date.now() })
+      const start = { ...neuePartie(opt), begonnen: Date.now() }
+      setze(start)
+      const letzte = start.log.at(-1)
+      if (letzte) melde(letzte.text, letzte.ton === 'schlimm')
     },
-    [zuruecksetzen, setze],
+    [zuruecksetzen, setze, melde],
   )
 
   const lade = useCallback(
@@ -197,7 +200,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
         return false
       }
       setVerlauf((v) => [...v, s])
-      setze(r.state)
+      setze(beendeWennNetzlos(r.state))
       setHand(null)
       TON.legen()
       if (r.text) melde(r.text, false, nach)

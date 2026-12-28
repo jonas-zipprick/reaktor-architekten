@@ -14,7 +14,7 @@ export const TEIL_TEXT: Record<Teil, string> = {
     'Ein Kontrollstab, ein grauer Würfel. Er ist eine Wand mit Schwelle: Zwei Uran, die ihn berühren, verbindet er, aber nur Uran, das weniger zeigt als er, hebt durch ihn hindurch das andere. Uran direkt nebeneinander hält er nicht auf. Auf 1 lässt er nichts durch, auf 4 lässt er ein Paar bis 4 laufen. Verstellen kostet einen Handgriff. Er wird nie verseucht.',
   schwarz:
     'Ein schwarzer Chip belegt einen Platz: Kesselstein. Er darf vom Ufer aus in den Fluss, oder man trägt ihn weg, am besten ins Endlager. Mit grüner Scheibe ist er verseucht: Dann darf er nicht in den Fluss, und er verseucht alles daneben.',
-  netz: 'Ein Verbraucher, ein weißer Würfel. Er muss einen Frequenzwürfel berühren. Jede Runde würfelt er 1 bis 6, die Zahl kommt in die Schichtkasse, und er zieht jeden Frequenzwürfel, den er berührt, um 1 zu sich. Berührt er danach eine Frequenz von 1 oder 6, wird er zerstört und kommt nicht zurück. Er wird nie verseucht.',
+  netz: 'Ein Verbraucher, ein weißer Würfel. Er muss einen Frequenzwürfel berühren. Jede Runde würfelt er 1 bis 6, die Zahl kommt in die Schichtkasse, und er zieht jeden Frequenzwürfel, den er berührt, um 1 zu sich. Berührt er eine Frequenz von 1 oder 6, wird er sofort zerstört und kommt nicht zurück. Er wird nie verseucht.',
 }
 
 export const prozent = (p: number): string => (p > 0 && p < 0.01 ? 'unter 1 %' : `${Math.round(p * 100)} %`)
@@ -101,4 +101,4 @@ export function ortInfo(s: GameState, o: Ort): Info {
 }
 
 export const NETZ_TEXT =
-  'Das Netzteil hat keine Wand. Zu Beginn liegen dort zwei öffentliche Frequenzwürfel mit 3 und vier Verbraucher mit 3, und eine Lücke trennt sie vom Frequenzwürfel des Kraftwerks mit 1. Jede Runde würfeln die Verbraucher, die Summe kommt in die Schichtkasse, und jeder zieht die Frequenzwürfel, die er berührt, um 1 zu seinem Wurf. Benachbarte Frequenzwürfel gleichen sich um 1 an. Frequenz 1 oder 6 zerstört jeden Verbraucher, der den Würfel berührt. Sind alle zerstört, endet die Partie und wird normal abgerechnet. Schadensmarker gibt es, wenn Uran über 6 hinaus will und kein Wasser daneben die Wärme aufnimmt. Beim letzten schmilzt der Kern.'
+  'Das Netzteil hat keine Wand. Zu Beginn liegen dort zwei öffentliche Frequenzwürfel mit 3 und Verbraucher mit 3, und eine Lücke trennt sie vom Frequenzwürfel des Kraftwerks mit 1. Wer diese 1 berührt, ist beim Start schon zerstört. Jede Runde würfeln die übrigen Verbraucher, die Summe kommt in die Schichtkasse, und jeder zieht die Frequenzwürfel, die er berührt, um 1 zu seinem Wurf. Benachbarte Frequenzwürfel gleichen sich um 1 an. Frequenz 1 oder 6 zerstört sofort jeden Verbraucher, der den Würfel berührt. Sind alle zerstört, endet die Partie und wird normal abgerechnet. Schadensmarker gibt es, wenn Uran über 6 hinaus will und kein Wasser daneben die Wärme aufnimmt. Beim letzten schmilzt der Kern.'

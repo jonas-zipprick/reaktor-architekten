@@ -3,9 +3,9 @@ import { DEFAULT_BALANCE, LEHR_BALANCE, ZWEITE_BALANCE, mergeBalance } from './c
 import { hashSeed, nextInt } from './rng.ts'
 import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB, verbraucherOrte } from './runde.ts'
 import type { Balance, GameState, Player, Result, Step, Stueck, Szenario, TeilLage } from './types.ts'
-import { cloneState, handgriffeFuer } from './zuege.ts'
+import { cloneState, handgriffeFuer, zerstoereVerbraucher } from './zuege.ts'
 
-export const VERSION = 23
+export const VERSION = 24
 
 export type { Szenario }
 
@@ -141,7 +141,21 @@ export function neuePartie(start: Start): GameState {
     ende: null,
     begonnen: 0,
   }
-  return s
+  const tot = zerstoereVerbraucher(s)
+  if (tot) s.log.push({ runde: 1, text: `${tot} Verbraucher ${tot === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf 1 oder 6.`, ton: 'schlimm' })
+  return beendeWennNetzlos(s)
+}
+
+/** Sind alle Verbraucher zerstört, endet die Partie und wird ohne Strafe abgerechnet. */
+export function beendeWennNetzlos(s: GameState): GameState {
+  if (s.phase === 'ende' || verbraucherOrte(s).length > 0 || s.stats.zerstoert === 0) return s
+  const next = cloneState(s)
+  if (next.rundenInSchicht > 0 || next.schichtkasse !== 0) abrechnen(next)
+  next.phase = 'ende'
+  next.offen = []
+  next.ende = { art: 'netzlos', ort: -1, spieler: next.players[next.aktiv].name, verloren: 0, strafe: 0, wassili: next.wassili, kette: next.kette.slice(-6) }
+  next.log.push({ runde: next.runde, text: 'Alle Verbraucher sind zerstört. Die Partie endet und wird abgerechnet.', ton: 'info' })
+  return next
 }
 
 /** Das Lager ist angelegt, die erste Runde beginnt. */
