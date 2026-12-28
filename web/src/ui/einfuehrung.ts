@@ -106,7 +106,10 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
       return { text: 'Trag einen Stab in die Lücke. Auf 1 lässt er nichts durch. Der zweite Stab darf auf einen freien Platz, der kein Uran berührt.', von: 'kiste-stab', nach: LEHR.luecke, wert: 1 }
     }
     if (s.kiste.stab > 0) {
-      const frei = [23, 22, 11, 17].find((p) => P[p] === null && geht(s, 'kiste-stab', p)) ?? P.findIndex((z, p) => z === null && offeneNachbarn(B, p).every((q) => P[q]?.teil !== 'uran') && !B.ufer[p])
+      const kunden = P.flatMap((z, p) => (z?.teil === 'netz' ? [p] : []))
+      const freq = P.flatMap((z, p) => (z?.teil === 'elektrizitaet' ? [p] : []))
+      const aufWeg = (p: number) => freq.some((f) => kunden.some((k) => schritte(B, f, p) + schritte(B, p, k) === schritte(B, f, k)))
+      const frei = [23, 22, 11, 17, 12, 24].find((p) => P[p] === null && !aufWeg(p) && geht(s, 'kiste-stab', p)) ?? P.findIndex((z, p) => z === null && offeneNachbarn(B, p).every((q) => P[q]?.teil !== 'uran') && !B.ufer[p])
       if (frei >= 0 && geht(s, 'kiste-stab', frei)) return { text: 'Der zweite Stab kommt auf einen ruhigen Platz. Dann fährst du die Anlage an.', von: 'kiste-stab', nach: frei, wert: 1 }
     }
     return null
@@ -150,9 +153,10 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
     const sicher = (p: number) => geladen(p) && P[p]!.wert < 6
     const nah = (p: number) => Math.min(...kunden.map((k) => schritte(B, p, k)))
     const vorn = Math.min(...freq.map(nah))
-    const sperre = P.findIndex((z, p) => z?.teil === 'stab' && p !== LEHR.luecke && nah(p) < vorn)
+    const aufWeg = (p: number) => freq.some((f) => kunden.some((k) => schritte(B, f, p) + schritte(B, p, k) === schritte(B, f, k)))
+    const sperre = P.findIndex((z, p) => z?.teil === 'stab' && p !== LEHR.luecke && aufWeg(p))
     if (sperre >= 0 && s.handgriffe > 0) {
-      const weg = [23, 22, 11, 17].find((p) => P[p] === null && geht(s, sperre, p))
+      const weg = [23, 22, 11, 17, 12, 24].find((p) => P[p] === null && !aufWeg(p) && geht(s, sperre, p))
       if (weg !== undefined) return { text: 'Der zweite Stab liegt im Weg. Trag ihn auf den leuchtenden Platz, dann kann die Frequenz weiter.', von: sperre, nach: weg }
     }
     if (freq.length > 0 && freq.every((f) => P[f]!.wert >= 6) && s.handgriffe > 0) {

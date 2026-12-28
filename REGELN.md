@@ -23,7 +23,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Angeschlossene Verbraucher würfe
 | Schwarzer Chip | Kesselstein. Er belegt einen Platz, bis man ihn wegträgt. |
 | Grüne Scheibe unter einem Teil | Verseucht. Wer sie hat, behält sie. Es gibt nur sauber oder verseucht. Ein verseuchter schwarzer Chip darf nicht in den Fluss. |
 | Schwarzer Chip unter blauem Würfel | Schmutziges Wasser aus dem Fluss. |
-| Weiße Würfel | Die Verbraucher. Zu Beginn liegen vier mit 3 auf dem Brett, auf der Lehranlage im Endlager. Vier weitere liegen im Vorrat. |
+| Weiße Würfel | Die Verbraucher. Zu Beginn liegen vier mit 3 auf dem Brett, auf der Lehranlage auf 2, 7, 25 und 35. Vier weitere liegen im Vorrat. |
 | Schadensmarker | Zählen jeden Heizimpuls, den Uran am Maximum weiter bekommt. Beim 5. schmilzt der Kern. |
 
 ## Das Brett
@@ -63,13 +63,13 @@ Jede große Anlage hat 2 Reaktorkerne und 3 Turbinen. Verbraucher werden nie ver
 
 Es gibt drei Level.
 
-**Lehranlage:** 6 Teile in 2 mal 3 Feldern, 36 Plätze. Oben das Endlagerteil und das Netzteil, in der Mitte Kernteil 1 und Turbinenteil 1, unten Rohrteil 1 und 2, alle mit Lehrseite. Drei Wasser liegen am Kern und an der Turbine, ein viertes unter der Turbine. Verbraucher mit 3 liegen auf 0, 1, 2 und 6 im Endlager. Ein Frequenzwürfel mit 3 liegt auf 16 an der Turbine. Zwischen Turbine und Verbrauchern bleiben mindestens zwei freie Plätze, deshalb braucht der Anschluss eine Kette aus Frequenzwürfeln. Mehrere Wege sind möglich. 2 Uran und 2 Stäbe liegen in der Kiste. Brennstoff 8. Wassili erklärt die ersten Runden.
+**Lehranlage:** 6 Teile in 2 mal 3 Feldern, 36 Plätze. Oben das Endlagerteil und das Netzteil, in der Mitte Kernteil 1 und Turbinenteil 1, unten Rohrteil 1 und 2, alle mit Lehrseite. Drei Wasser liegen am Kern und an der Turbine, ein viertes unter der Turbine. Verbraucher mit 3 liegen auf 2 und 7 im Endlager sowie auf 25 und 35. Ein Frequenzwürfel mit 3 liegt auf 16 an der Turbine. Zwischen Turbine und Verbrauchern bleiben mindestens zwei freie Plätze, deshalb braucht der Anschluss eine Kette aus Frequenzwürfeln. Jeder Verbraucher ist über eine solche Kette erreichbar. Der Platz ganz oben links bleibt frei, damit ein Verbraucher daneben einen Frequenzwürfel berühren kann. Mehrere Wege sind möglich. 2 Uran und 2 Stäbe liegen in der Kiste. Brennstoff 8. Wassili erklärt die ersten Runden.
 
 **Zweite Anlage:** 9 Teile in 3 mal 3 Feldern, 54 Plätze, immer gleich ausgelegt. Oben Lagerhof, Netzteil und Endlager, in der Mitte Kernteil 1, Turbinenteil 1 und Turbinenteil 3, unten Rohrteil 3, 2 und 4. Der Wärmetauscher am Kern bringt die Wärme an die Turbine. Verbraucher mit 3 liegen auf 3, 4, 5 und 14. Ein Frequenzwürfel mit 3 liegt auf 22 an der Turbine. 3 Uran, 3 Stäbe, Brennstoff 8.
 
 **Fünfjahresplan:** Alle 12 Brettteile werden verdeckt gemischt und in 3 mal 4 Feldern ausgelegt, jedes mit einer zufälligen Seite nach oben. Die vier Teile mit Lehrseite liegen mit der anderen Seite oben. Das sind 72 Plätze in 8 Reihen zu 9. Vier Verbraucher liegen auf dem Netzteil. Ein Frequenzwürfel mit 3 liegt auf einem Turbinenplatz, der keinen Verbraucher berührt, wenn es einen gibt. 3 Uran, 3 Stäbe, Brennstoff 10.
 
-In jedem Level: Fluss 2 schwarze Chips, keine Schadensmarker, jeder bekommt 10 Rubel. Der erste Schichtleiter legt dann **das Lager an**: das Uran mit 1 und die Stäbe mit einem Wert seiner Wahl auf freie Plätze. Das kostet keine Handgriffe.
+In jedem Level: Fluss 2 schwarze Chips, keine Schadensmarker, jeder bekommt 10 Rubel. Der erste Schichtleiter legt dann **das Lager an**: das Uran mit 1 und die Stäbe mit einem Wert seiner Wahl auf freie Plätze. Das kostet keine Handgriffe. Einen Frequenzwürfel aus dem Vorrat darf er dabei schon auf einen freien Platz legen, ebenfalls ohne Handgriff. Wasser, Verbraucher und die Teile, die schon auf dem Brett liegen, bleiben liegen, bis die Anlage angefahren ist.
 
 ## Kontrollstäbe
 

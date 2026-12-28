@@ -59,9 +59,9 @@ function ausAblage(s: GameState, a: Ablage): { teil: Teil } | { grund: string } 
     if (a === 'kiste-uran') return s.kiste.uran > 0 ? { teil: 'uran' } : { grund: 'Alles Uran liegt schon auf dem Brett.' }
     return s.kiste.stab > 0 ? { teil: 'stab' } : { grund: 'Alle Stäbe liegen schon auf dem Brett.' }
   }
+  if (a === 'vorrat') return s.lager.frequenz.length > 0 || s.vorrat.netz > 0 ? { teil: 'elektrizitaet' } : { grund: 'Der Frequenzvorrat ist leer.' }
   if (s.phase === 'aufbau') return { grund: 'Erst das Lager anlegen: Uran und Stäbe auf das Brett.' }
   if (a === 'fluss') return { teil: 'wasser' }
-  if (a === 'vorrat') return s.lager.frequenz.length > 0 || s.vorrat.netz > 0 ? { teil: 'elektrizitaet' } : { grund: 'Der Frequenzvorrat ist leer.' }
   if (verbraucherImSpiel(s) >= s.balance.maxVerbraucher) return { grund: `Es liegen schon ${s.balance.maxVerbraucher} Verbraucher auf dem Brett.` }
   return s.lager.verbraucher.length > 0 || s.vorrat.verbraucher > 0 ? { teil: 'netz' } : { grund: 'Der Vorrat weiterer Verbraucher ist leer.' }
 }

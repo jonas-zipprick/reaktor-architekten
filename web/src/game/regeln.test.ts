@@ -512,6 +512,51 @@ describe('Partie', () => {
     for (const p of LEHR.verbraucher) expect(dist[p]).toBeGreaterThanOrEqual(3)
     const bruecke = s.plaetze.some((_, p) => s.plaetze[p] === null && offeneNachbarn(s.brett, p).some((q) => turbine.has(q)) && offeneNachbarn(s.brett, p).some((q) => LEHR.verbraucher.includes(q)))
     expect(bruecke).toBe(false)
+    expect(s.plaetze[0]).toBeNull()
+    const kette = Array(s.plaetze.length).fill(99)
+    const lauf = [LEHR.elektrizitaet]
+    kette[LEHR.elektrizitaet] = 0
+    while (lauf.length) {
+      const p = lauf.shift()!
+      for (const n of offeneNachbarn(s.brett, p)) {
+        if (kette[n] < 99 || LEHR.verbraucher.includes(n)) continue
+        kette[n] = kette[p] + 1
+        lauf.push(n)
+      }
+    }
+    const freiOderWasser = (n: number) => s.plaetze[n] === null || s.plaetze[n]?.teil === 'wasser'
+    for (const v of LEHR.verbraucher) {
+      const kontakte = offeneNachbarn(s.brett, v).filter((n) => freiOderWasser(n) && kette[n] <= 3)
+      expect(kontakte.length).toBeGreaterThan(0)
+    }
+    const erste = new Set<number>()
+    for (const v of LEHR.verbraucher) {
+      for (const ziel of offeneNachbarn(s.brett, v).filter((n) => kette[n] <= 3 && freiOderWasser(n))) {
+        let p = ziel
+        while (kette[p] > 1) {
+          const vor = offeneNachbarn(s.brett, p).find((n) => kette[n] === kette[p] - 1)
+          if (vor === undefined) break
+          p = vor
+        }
+        if (kette[p] === 1) erste.add(p)
+      }
+    }
+    expect(erste.size).toBeGreaterThan(1)
+  })
+
+  it('ein Frequenzwürfel darf schon beim Anlegen des Lagers aufs Brett', () => {
+    const s = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'aufbau-frequenz' })
+    expect(s.phase).toBe('aufbau')
+    expect(quelleGrund(s, 'vorrat')).toBeNull()
+    expect(quelleGrund(s, 'fluss')).toMatch(/Lager/)
+    expect(quelleGrund(s, 'vorrat-verbraucher')).toMatch(/Lager/)
+    expect(quelleGrund(s, LEHR.elektrizitaet)).toMatch(/Uran und Stäbe/)
+    const frei = s.plaetze.findIndex((z, p) => z === null && p !== 18 && p !== 19 && p !== 20)
+    const gelegt = ziehe(s, { von: 'vorrat', nach: frei })
+    if (!gelegt.ok) throw new Error(gelegt.grund)
+    expect(gelegt.state.plaetze[frei]?.teil).toBe('elektrizitaet')
+    expect(gelegt.state.handgriffe).toBe(s.handgriffe)
+    expect(gelegt.state.vorrat.netz).toBe(s.vorrat.netz - 1)
   })
 
   it('Verbraucher dürfen ohne Frequenz gelegt werden und werden beim Zug nicht zerstört', () => {

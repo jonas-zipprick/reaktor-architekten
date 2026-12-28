@@ -5,7 +5,7 @@ import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB, verbraucherOrte } 
 import type { Balance, GameState, Player, Result, Step, Stueck, Szenario, TeilLage } from './types.ts'
 import { cloneState, handgriffeFuer } from './zuege.ts'
 
-export const VERSION = 25
+export const VERSION = 26
 
 export type { Szenario }
 
@@ -28,8 +28,8 @@ export const LEHR = {
   /** Frequenz an der Turbine, noch nicht bei den Verbrauchern. */
   elektrizitaet: 16,
   frequenzNetz: [16],
-  /** Verbraucher im Endlager, mindestens zwei freie Plätze von der Turbine entfernt. */
-  verbraucher: [0, 1, 2, 6],
+  /** Verbraucher, jeder über eine Frequenzkette von der Turbine erreichbar, auf mehr als einem Weg. */
+  verbraucher: [2, 7, 25, 35],
   uran: [20, 18],
   luecke: 19,
 }
