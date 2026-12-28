@@ -9,7 +9,7 @@ export const TEIL_TEXT: Record<Teil, string> = {
   uran:
     'Ein Würfel, der beim Aufbau mit 1 aufs Brett kommt. Jedes Uran, das es erreicht, hebt es um 1: direkt daneben, oder über einen Stab, den beide berühren, wenn die Quelle weniger zeigt als der Stab. Ohne solchen Impuls kühlt es um 1, nicht unter 1. Was über 6 hinausginge, geht ins kälteste Wasser daneben. Nimmt kein Wasser die Wärme, gibt es einen Schadensmarker. Jedes Uran mit mindestens einem Impuls zählt für den Brennstoff. Bewegen darf man es bei jedem Wert.',
   elektrizitaet:
-    'Ein Frequenzwürfel. Ein neuer beginnt bei 1. Zurückgelegte Würfel behalten Wert und Verseuchung. Dampf an einer Turbine hebt den niedrigsten Frequenzwürfel, der die Turbine berührt. Benachbarte Frequenzwürfel gleichen sich an, wenn der Unterschied groß genug ist. Ein versorgter Verbraucher zieht einen Punkt vom höchsten Würfel daneben, der danach noch mindestens 1 zeigt. Steht ein berührter Würfel danach auf 1 oder 6, wird der Verbraucher zerstört.',
+    'Ein Frequenzwürfel. Ein neuer beginnt bei 3. Berührt er beim Legen Frequenzwürfel, übernimmt er deren höchsten Wert. Verbraucher geben keinen Frequenzwert weiter. Zurückgelegte Würfel behalten Wert und Verseuchung. Dampf an einer Turbine hebt den niedrigsten Frequenzwürfel, der die Turbine berührt. Benachbarte Frequenzwürfel gleichen sich an, wenn der Unterschied groß genug ist. Ein versorgter Verbraucher zieht einen Punkt vom höchsten Würfel daneben, der danach noch mindestens 1 zeigt. Steht ein berührter Würfel danach auf 1 oder 6, wird der Verbraucher zerstört.',
   stab:
     'Ein Kontrollstab, ein grauer Würfel. Er ist eine Wand mit Schwelle: Zwei Uran, die ihn berühren, verbindet er, aber nur Uran, das weniger zeigt als er, hebt durch ihn hindurch das andere. Uran direkt nebeneinander hält er nicht auf. Auf 1 lässt er nichts durch. Verstellen kostet einen Handgriff. Er wird nie verseucht.',
   schwarz:
@@ -22,7 +22,7 @@ export const prozent = (p: number): string => (p > 0 && p < 0.01 ? 'unter 1 %' :
 export const ABLAGE_TEXT: Record<Ablage, string> = {
   fluss:
     'Aus dem Fluss holst du Wasser, so viel du willst. Liegt dort ein schwarzer Chip, bringt das Wasser ihn mit und wird beim ersten Kochen zu Kesselstein. Liegt dort eine grüne Scheibe, ist das Wasser verseucht. Wasser und saubere schwarze Chips dürfen hinein. Der Fluss ist die Natur: Liegen dort mehr grüne Scheiben als die Umweltgrenze, wirft man sie am Rundenende wie Münzen. Zeigen mehr Kopf als die Grenze, ist die Partie verloren.',
-  vorrat: 'Ein Frequenzwürfel. Ein neuer kommt mit 1 auf einen freien Platz. Ein zurückgelegter behält seinen Wert. Das kostet einen Handgriff.',
+  vorrat: 'Ein Frequenzwürfel. Ein neuer beginnt bei 3. Berührt er beim Legen Frequenzwürfel, übernimmt er deren höchsten Wert. Ein zurückgelegter behält seinen Wert. Das kostet einen Handgriff.',
   'vorrat-verbraucher': 'Ein weiterer Verbraucher. Er kommt mit 3 auf einen freien Platz. Er muss keinen Frequenzwürfel berühren. Höchstens so viele Verbraucher, wie das Büro erlaubt, liegen zugleich auf dem Brett. Zerstörte kommen nicht zurück. Zurückgelegte behalten ihren Wert.',
   'kiste-uran': 'Beim Aufbau kommt alles Uran der Partie aufs Brett, mit 1. Mehr gibt es nicht. Wo es liegt, entscheidest du. Zwei Uran, die sich erreichen, heben sich.',
   'kiste-stab': 'Beim Aufbau kommen die Kontrollstäbe aufs Brett, mit einem Wert deiner Wahl. Ein Stab auf 1 verbindet nichts.',

@@ -19,7 +19,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Angeschlossene Verbraucher würfe
 | Blauer Würfel | Wasser. Es kommt mit 1 aus dem Fluss. Ab 2 ist es Dampf, der Würfel bleibt liegen. |
 | Grüner Würfel | Uran. Es liegt ab dem Aufbau auf dem Brett. Bewegen darf man es bei jedem Wert. |
 | Grauer Würfel | Kontrollstab. Seine Zahl ist seine Schwelle. Er heizt nichts und wird nie verseucht. |
-| Gelber Würfel | Netzfrequenz. Seine Zahl ist die Frequenz von 1 bis 6. Ein neuer Würfel beginnt bei 1. |
+| Gelber Würfel | Netzfrequenz. Seine Zahl ist die Frequenz von 1 bis 6. Ein neuer Würfel beginnt bei 3. Berührt er beim Legen Frequenzwürfel, übernimmt er deren höchsten Wert. |
 | Schwarzer Chip | Kesselstein. Er belegt einen Platz, bis man ihn wegträgt. |
 | Grüne Scheibe unter einem Teil | Verseucht. Wer sie hat, behält sie. Es gibt nur sauber oder verseucht. Ein verseuchter schwarzer Chip darf nicht in den Fluss. |
 | Schwarzer Chip unter blauem Würfel | Schmutziges Wasser aus dem Fluss. |
@@ -90,7 +90,7 @@ Ein Stab ist eine **Wand mit Schwelle**.
    - einen Frequenzwürfel oder einen Verbraucher legen, tragen oder in seinen Vorrat zurücknehmen,
    - einen Stab verstellen.
 
-   Ein neuer Frequenzwürfel beginnt bei 1. Ein zurückgelegter behält Wert und Verseuchung. Ein neuer Verbraucher beginnt bei 3 und darf auf jeden freien Platz. Ein verseuchter Frequenzwürfel kommt nicht in den Vorrat zurück. Höchstens 8 Verbraucher liegen zugleich auf dem Brett. Zerstörte kommen nicht zurück.
+   Ein neuer Frequenzwürfel beginnt bei 3. Berührt er beim Legen einen oder mehrere Frequenzwürfel über eine offene Kante, übernimmt er deren höchsten Wert. Verbraucher geben keinen Frequenzwert weiter. Ein zurückgelegter behält Wert und Verseuchung. Ein neuer Verbraucher beginnt bei 3 und darf auf jeden freien Platz. Ein verseuchter Frequenzwürfel kommt nicht in den Vorrat zurück. Höchstens 8 Verbraucher liegen zugleich auf dem Brett. Zerstörte kommen nicht zurück.
 
    Was nicht geht: einen verseuchten Chip in den Fluss kippen, Wasser, Uran, Stäbe oder Chips durch eine Wand tragen.
 3. **Runde beenden.** Das Rundenende läuft in fester Reihenfolge. Jeder Schritt geht vom Stand vor diesem Schritt aus. Innerhalb eines Schritts gelten alle Änderungen gleichzeitig.

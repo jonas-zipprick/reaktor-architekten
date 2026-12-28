@@ -89,8 +89,7 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
   }
 
   const turbineFreq = P.findIndex((z, p) => z?.teil === 'elektrizitaet' && B.turbinen.some((e) => e.includes(p) || offeneNachbarn(B, p).some((q) => e.includes(q))))
-  const dampfDa = B.turbinen.some((e) => e.some((p) => P[p]?.teil === 'wasser' && P[p]!.wert >= 2))
-  if (!verbunden(s) && dampfDa && turbineFreq >= 0) {
+  if (!verbunden(s) && turbineFreq >= 0) {
     const kunden = P.flatMap((z, p) => (z?.teil === 'netz' ? [p] : []))
     const freq = P.flatMap((z, p) => (z?.teil === 'elektrizitaet' ? [p] : []))
     const geladen = (p: number) => P[p]?.teil === 'elektrizitaet' && P[p]!.wert >= 2
@@ -102,6 +101,17 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
       const weg = [23, 22, 11, 17].find((p) => P[p] === null && geht(s, sperre, p))
       if (weg !== undefined) return { text: 'Der zweite Stab liegt im Weg. Trag ihn auf den leuchtenden Platz, dann kann die Frequenz weiter.', von: sperre, nach: weg }
     }
+    if (freq.length > 0 && freq.every((f) => P[f]!.wert >= 6) && s.handgriffe > 0) {
+      const allein = freq.find((f) => P[f]!.wert <= 5 && freq.every((g) => g === f || !offeneNachbarn(B, f).includes(g)))
+      if (allein !== undefined) {
+        const an = P.findIndex((z, p) => z === null && freq.some((g) => g !== allein && offeneNachbarn(B, p).includes(g)) && geht(s, allein, p))
+        if (an >= 0) return { text: 'Die Kette steht auf 6. Trag den Würfel mit 3 daneben, dann gleichen sich die Werte an. Ein neuer Würfel direkt daneben würde die 6 übernehmen.', von: allein, nach: an }
+      }
+      const frei = P.findIndex((z, p) => z === null && freq.every((g) => !offeneNachbarn(B, p).includes(g)) && !kunden.some((k) => offeneNachbarn(B, p).includes(k)))
+      if (allein === undefined && frei >= 0 && s.vorrat.netz + s.lager.frequenz.length > 0 && geht(s, 'vorrat', frei)) {
+        return { text: 'Die Frequenz steht auf 6. Leg einen neuen Würfel abseits der Kette. Er beginnt bei 3. Direkt daneben würde er die 6 übernehmen.', von: 'vorrat', nach: frei }
+      }
+    }
     const halten = (von: number, nach: number) => freq.some((g) => g !== von && offeneNachbarn(B, nach).includes(g)) && freq.some((g) => g !== von && anTurbinePlatz(B, g))
     const ziel = P.findIndex((z, p) => z === null && nah(p) < vorn && freq.some((f) => sicher(f) && geht(s, f, p) && halten(f, p)))
     if (ziel >= 0) {
@@ -110,10 +120,10 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
     }
     const frei = freq.some((f) => P[f]!.wert < 2)
       ? []
-      : P.flatMap((z, p) => (z === null && !kunden.some((k) => offeneNachbarn(B, p).includes(k)) && (nah(p) <= vorn || freq.some((f) => nah(f) === vorn && offeneNachbarn(B, p).includes(f))) && freq.some((f) => geladen(f) && offeneNachbarn(B, p).includes(f)) ? [p] : []))
+      : P.flatMap((z, p) => (z === null && !kunden.some((k) => offeneNachbarn(B, p).includes(k)) && (nah(p) <= vorn || freq.some((f) => nah(f) === vorn && offeneNachbarn(B, p).includes(f))) && freq.some((f) => sicher(f) && offeneNachbarn(B, p).includes(f)) && freq.every((f) => !offeneNachbarn(B, p).includes(f) || P[f]!.wert < 6) ? [p] : []))
     const naechster = frei.sort((a, c) => nah(a) - nah(c) || a - c)[0]
     if (naechster !== undefined && s.vorrat.netz + s.lager.frequenz.length > 0 && geht(s, 'vorrat', naechster)) {
-      return { text: 'Die Verbraucher sind weiter weg als ein Würfel. Leg einen neuen Frequenzwürfel an die Kette, aber noch nicht neben einen Verbraucher: Er beginnt bei 1 und würde ihn zerstören. Der leuchtende Platz ist ein möglicher Weg, andere freie Plätze gehen auch.', von: 'vorrat', nach: naechster }
+      return { text: 'Die Verbraucher sind weiter weg als ein Würfel. Leg einen neuen Frequenzwürfel an die Kette. Er übernimmt den höchsten Frequenzwert daneben, sonst beginnt er bei 3. Neben einen Verbraucher darf er, solange er dadurch nicht 1 oder 6 zeigt. Der leuchtende Platz ist ein möglicher Weg, andere freie Plätze gehen auch.', von: 'vorrat', nach: naechster }
     }
     return { text: 'Beende die Runde, bis die Frequenzwürfel sich angeglichen haben. Neben einen Verbraucher darf nur ein Würfel von 2 bis 5.', knopf: 'runde' }
   }
@@ -123,7 +133,7 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
     const zurueck = P.findIndex((z, p) => z === null && anTurbinePlatz(B, p))
     const von = freq.find((f) => P[f]!.wert >= 2 && P[f]!.wert < 6 && zurueck >= 0 && geht(s, f, zurueck) && freq.some((g) => g !== f && offeneNachbarn(B, zurueck).includes(g)))
     if (von !== undefined && zurueck >= 0) return { text: 'An der Turbine fehlt ein Frequenzwürfel. Trag einen Würfel von 2 bis 5 zurück, damit der Dampf die Kette wieder hebt.', von, nach: zurueck }
-    if (zurueck >= 0 && s.vorrat.netz + s.lager.frequenz.length > 0 && geht(s, 'vorrat', zurueck)) return { text: 'Leg einen Frequenzwürfel zurück an die Turbine. Er beginnt bei 1 und gleicht sich mit der Kette an.', von: 'vorrat', nach: zurueck }
+    if (zurueck >= 0 && s.vorrat.netz + s.lager.frequenz.length > 0 && geht(s, 'vorrat', zurueck)) return { text: 'Leg einen Frequenzwürfel zurück an die Turbine. Berührt er die Kette, übernimmt er deren höchsten Wert, sonst beginnt er bei 3.', von: 'vorrat', nach: zurueck }
   }
 
   if (s.stats.lieferungen > 0 && s.rundenInSchicht >= 3 && s.stats.schichtBuch.length === 0 && darfUebergeben(s).ok) {

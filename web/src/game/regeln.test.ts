@@ -438,6 +438,43 @@ describe('Partie', () => {
     expect(r.state.plaetze[7]?.teil).toBe('netz')
   })
 
+  it('ein neuer Frequenzwürfel übernimmt den höchsten berührten Frequenzwert', () => {
+    const s = leer()
+    s.vorrat.netz = 2
+    s.plaetze[7] = st('elektrizitaet', 2)
+    s.plaetze[8] = st('elektrizitaet', 5)
+    s.plaetze[15] = st('netz', 3)
+    const r = ziehe(s, { von: 'vorrat', nach: 14 })
+    if (!r.ok) throw new Error(r.grund)
+    expect(r.state.plaetze[14]!.wert).toBe(5)
+    const allein = leer()
+    allein.vorrat.netz = 2
+    allein.plaetze[8] = st('netz', 6)
+    const n = ziehe(allein, { von: 'vorrat', nach: 7 })
+    if (!n.ok) throw new Error(n.grund)
+    expect(n.state.plaetze[7]!.wert).toBe(3)
+    const frei = ziehe(n.state, { von: 'vorrat', nach: 0 })
+    if (!frei.ok) throw new Error(frei.grund)
+    expect(frei.state.plaetze[0]!.wert).toBe(3)
+  })
+
+  it('eine Wand und ein zurückgelegter Würfel ändern den neuen Wert nicht', () => {
+    const hinterWand = leer({ balken: { [kante(7, 8)]: 'dicht' } })
+    hinterWand.vorrat.netz = 1
+    hinterWand.plaetze[8] = st('elektrizitaet', 5)
+    const wand = ziehe(hinterWand, { von: 'vorrat', nach: 7 })
+    if (!wand.ok) throw new Error(wand.grund)
+    expect(wand.state.plaetze[7]!.wert).toBe(3)
+    const s = leer()
+    s.plaetze[7] = st('elektrizitaet', 4)
+    s.plaetze[8] = st('elektrizitaet', 5)
+    const a = ziehe(s, { von: 7, nach: 'vorrat' })
+    if (!a.ok) throw new Error(a.grund)
+    const b = ziehe(a.state, { von: 'vorrat', nach: 7 })
+    if (!b.ok) throw new Error(b.grund)
+    expect(b.state.plaetze[7]!.wert).toBe(4)
+  })
+
   it('zurückgelegte Frequenz behält ihren Wert', () => {
     const s = leer()
     s.plaetze[7] = st('elektrizitaet', 4)
