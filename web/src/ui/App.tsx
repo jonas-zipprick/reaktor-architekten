@@ -177,8 +177,9 @@ export function App() {
   return (
     <div className={`tisch ${alarm ? 'alarm' : ''} ${film?.steps[film.i]?.titel === 'Kernschmelze' ? 'schmilzt' : ''}`}>
       <Kopf s={kopfstand} onMenue={() => setOffen('menue')} />
-      <Spielflaeche spiel={spiel} zeige={zeige} zeigt={{ von: tipp?.von, nach: tipp?.nach }} onInfo={(o) => setOffen({ info: o })} />
-      <Fuss spiel={spiel} tipp={tipp} onLog={() => setOffen('log')} />
+      <Spielflaeche spiel={spiel} zeige={zeige} zeigt={{ von: tipp?.von, nach: tipp?.nach }} onInfo={(o) => setOffen({ info: o })}>
+        <Fuss spiel={spiel} tipp={tipp} onLog={() => setOffen('log')} />
+      </Spielflaeche>
       {s.phase === 'uebergabe' && !film && <Uebergabe s={s} onAntritt={spiel.antritt} />}
       {blaetter}
     </div>

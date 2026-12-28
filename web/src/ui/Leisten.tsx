@@ -197,15 +197,18 @@ export function Ansage({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null
     )
   }
   const vorher = zuletzt.flatMap((x) => x.zeilen).filter((z) => z.ton === 'schlimm' || z.ton === 'warn').slice(-2)
+  if (!blick?.schmilzt && wichtig.length === 0 && vorher.length === 0) return null
   return (
     <div className={`ansage gleich ${blick?.schmilzt ? 'alarm' : ''}`}>
-      <span className="gleich-zeile">
-        <span className="kopfwort">Gleich</span>
-        <span className="satz">{blick?.schmilzt ? 'Kernschmelze, wenn du nichts tust. ' : ''}{wichtig.length ? wichtig.map((z) => z.text).join(' ') : 'Nichts Besonderes.'}</span>
-      </span>
-      {zuletzt.length > 0 && (
+      {(blick?.schmilzt || wichtig.length > 0) && (
+        <span className="gleich-zeile">
+          <span className="kopfwort">Gleich</span>
+          <span className="satz">{blick?.schmilzt ? 'Kernschmelze, wenn du nichts tust. ' : ''}{wichtig.map((z) => z.text).join(' ')}</span>
+        </span>
+      )}
+      {vorher.length > 0 && (
         <button className="zuletzt" onClick={onLog}>
-          <span className="kopfwort">Zuletzt</span> {vorher.length > 0 ? vorher.map((z) => z.text).join(' ') : 'Keine besonderen Vorkommnisse.'}
+          <span className="kopfwort">Zuletzt</span> {vorher.map((z) => z.text).join(' ')}
         </button>
       )}
     </div>
@@ -222,28 +225,25 @@ export function Fuss({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; 
   const fertig = aufbau && s.kiste.uran === 0 && s.kiste.stab === 0
   return (
     <footer className="fuss">
-      <div className="mitte">
-        <Ansage spiel={spiel} tipp={tipp} onLog={onLog} />
-        <div className="werkzeug">
-          <Handgriffe s={s} />
-          <button className="textknopf zurueck" onClick={spiel.zurueck} disabled={!spiel.kannZurueck}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3" transform="translate(0 -1.5)" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Rückgängig
-          </button>
-        </div>
-      </div>
-      <div className="hebel">
+      <Ansage spiel={spiel} tipp={tipp} onLog={onLog} />
+      <div className="werkzeug">
+        <Handgriffe s={s} />
+        <button className="textknopf zurueck" onClick={spiel.zurueck} disabled={!spiel.kannZurueck} aria-label="Rückgängig">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3" transform="translate(0 -1.5)" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span className="wort">Rückgängig</span>
+        </button>
         <button className={`knopf uebergabe ${tipp?.knopf === 'uebergabe' ? 'zeigt' : ''} ${muss ? 'haupt' : ''} ${darf.ok ? '' : 'matt'}`} disabled={gesperrt || aufbau} onClick={spiel.uebergib}>
-          Schicht übergeben
+          <span className="lang">Schicht übergeben</span>
+          <span className="kurz">Übergeben</span>
         </button>
         {aufbau ? (
-          <button className={`knopf rund ${fertig ? 'zeigt' : 'matt'}`} disabled={Boolean(spiel.film)} onClick={spiel.fertigAufbau}>
+          <button className={`knopf haupt ende-knopf ${fertig ? 'zeigt' : 'matt'}`} disabled={Boolean(spiel.film)} onClick={spiel.fertigAufbau}>
             Anlage anfahren
           </button>
         ) : (
-          <button className={`knopf rund ${muss ? 'matt' : ''} ${(tipp?.knopf === 'runde' || leer) && !gesperrt ? 'zeigt' : ''}`} disabled={gesperrt} onClick={spiel.beendeRunde}>
+          <button className={`knopf haupt ende-knopf ${muss ? 'matt' : ''} ${(tipp?.knopf === 'runde' || leer) && !gesperrt ? 'zeigt' : ''}`} disabled={gesperrt} onClick={spiel.beendeRunde}>
             Runde beenden
           </button>
         )}

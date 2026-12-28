@@ -170,7 +170,7 @@ p {
 .tisch {
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
   overflow: clip;
   position: relative;
@@ -218,8 +218,8 @@ p {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 8px 14px 4px;
+  gap: 8px;
+  padding: 4px 10px 2px;
   color: var(--papier);
 }
 
@@ -315,14 +315,15 @@ p {
   height: 22px;
 }
 
-/* Spielfläche: Brett mit Fluss, daneben Netz und Ablagen */
+/* Spielfläche: Brett mit Fluss, darunter eine schmale Leiste aus Netz, Ablagen und Brennstoff */
 
 .spielflaeche {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(220px, 21vw, 280px);
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 4px 10px;
   min-height: 0;
-  padding: 2px 14px 6px;
+  padding: 0 8px 6px;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -334,9 +335,14 @@ p {
 }
 
 .brett-svg {
+  grid-column: 1 / -1;
+  grid-row: 1;
   width: 100%;
-  height: 100%;
+  height: auto;
+  max-height: 100%;
   min-height: 0;
+  align-self: end;
+  justify-self: center;
   display: block;
   overflow: visible;
   filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.35));
@@ -598,67 +604,66 @@ p {
 }
 
 .seitenleiste {
+  grid-column: 1;
+  grid-row: 3;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: stretch;
+  gap: 4px;
   min-height: 0;
-  overflow: auto;
+  min-width: 0;
 }
 
 .netz {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  padding: 8px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  flex: 0 0 auto;
+  min-width: 92px;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 7px;
   background: #2b2420;
   color: var(--papier);
   text-align: left;
-  box-shadow: 0 3px 0 #120f0d, 0 6px 12px rgb(0 0 0 / 0.3);
 }
 
 .netz-kopf {
   display: flex;
-  justify-content: space-between;
   align-items: baseline;
-  gap: 8px;
-  font-size: 13.5px;
+  gap: 6px;
+  font-size: 12px;
 }
 
 .netz-kopf b {
-  font: 400 16px var(--titel);
+  font: 400 14px var(--titel);
   color: var(--senf);
 }
 
-.netz-kopf .schaden {
+.netz .schaden {
   color: #ff9a85;
   font-weight: 700;
-}
-
-.netz-satz {
-  font-size: 14px;
-}
-
-.netz-satz b {
-  color: var(--senf);
+  font-size: 12px;
 }
 
 .ablagen {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: 8px;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
 }
 
 .ablage {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  min-height: 66px;
-  padding: 6px 8px;
-  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 2px 8px;
+  border-radius: 7px;
   background: var(--papier);
-  box-shadow: 0 3px 0 #b5a27c, 0 5px 10px rgb(0 0 0 / 0.25);
+  box-shadow: 0 2px 0 #b5a27c;
   transition: box-shadow 0.15s, opacity 0.15s, background 0.15s;
 }
 
@@ -700,26 +705,35 @@ p {
 
 .ablage-kopf {
   display: flex;
-  justify-content: space-between;
-  gap: 6px;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
   font-size: 13px;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .ablage-kopf b {
   font-family: var(--schmal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ablage-kopf .kurz {
+  display: none;
 }
 
 .ablage-inhalt {
   display: flex;
-  min-height: 26px;
+  min-height: 0;
   align-items: center;
+  flex: 0 0 auto;
 }
 
 .stapel {
-  height: 26px;
+  height: 18px;
   width: auto;
-  max-width: 100%;
+  max-width: 52px;
 }
 
 
@@ -738,23 +752,25 @@ p {
 }
 
 .brennstoff {
-  display: grid;
-  gap: 3px;
-  padding: 6px 10px 7px;
-  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 7px;
   background: rgb(0 0 0 / 0.22);
   color: var(--papier);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .brennstoff b {
-  font: 400 14px var(--titel);
+  font: 400 13px var(--titel);
 }
 
 .brennstoff-leiste {
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
+  flex-wrap: nowrap;
+  gap: 2px;
 }
 
 .brennstoff-leiste i {
@@ -767,7 +783,8 @@ p {
 }
 
 .brennstoff small {
-  opacity: 0.8;
+  opacity: 0.85;
+  white-space: nowrap;
 }
 
 .lieferliste li {
@@ -783,37 +800,31 @@ p {
 .blatt-inhalt p + p {
   margin-top: 8px;
 }
-/* Unterer Rand: Beziehungen, Ansage, Hebel */
+/* Unterer Rand: Ansage nur bei Bedarf, darunter eine Zeile mit Handgriffen und Knöpfen */
 
 .fuss {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: end;
-  padding: 0 14px 12px;
-  z-index: 10;
+  display: contents;
 }
 
-/* Feste Höhe, damit das Brett nicht springt, wenn die Ansage wechselt. */
-.mitte {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: max-content;
-  align-content: end;
-  gap: 6px;
-  min-width: 0;
-  height: 138px;
+.fuss .ansage {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.werkzeug {
+  grid-column: 2;
+  grid-row: 3;
 }
 
 .ansage {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 54px;
-  padding: 8px 14px 9px;
-  border-radius: 8px;
+  gap: 8px;
+  min-height: 0;
+  padding: 5px 10px 6px;
+  border-radius: 7px;
   background: var(--papier);
-  box-shadow: 0 3px 0 #b5a27c, 0 6px 14px rgb(0 0 0 / 0.3);
+  box-shadow: 0 2px 0 #b5a27c, 0 4px 10px rgb(0 0 0 / 0.25);
 }
 
 .ansage .satz {
@@ -824,9 +835,18 @@ p {
 
 .ansage.tipp {
   background: #fff3b8;
-  box-shadow: 0 3px 0 #cdb55a, 0 6px 14px rgb(0 0 0 / 0.3);
-  font-size: 17px;
-  line-height: 1.3;
+  box-shadow: 0 2px 0 #cdb55a, 0 4px 10px rgb(0 0 0 / 0.25);
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.ansage.tipp .satz,
+.ansage.meldung .satz,
+.ansage.gleich .satz {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .ansage.tipp .wer {
@@ -845,7 +865,7 @@ p {
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
-  min-height: 96px;
+  min-height: 0;
   cursor: pointer;
 }
 
@@ -908,8 +928,8 @@ li.gut {
 
 .ansage.gleich {
   flex-wrap: wrap;
-  gap: 4px 16px;
-  padding: 6px 10px 7px 8px;
+  gap: 2px 12px;
+  padding: 4px 8px 5px;
 }
 
 .gleich-zeile {
@@ -946,10 +966,19 @@ li.gut {
 
 .werkzeug {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
+  gap: 8px;
   color: var(--papier);
-  min-height: 36px;
+  min-height: 40px;
+}
+
+.werkzeug .ende-knopf {
+  margin-left: auto;
+}
+
+.knopf.uebergabe .kurz {
+  display: none;
 }
 
 .werkzeug .textknopf {
@@ -992,36 +1021,18 @@ li.gut {
   margin-left: 4px;
 }
 
-.hebel {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
 .knopf.uebergabe {
-  max-width: 122px;
+  max-width: 148px;
+  padding: 8px 12px 9px;
 }
 
-.knopf.rund {
-  width: 104px;
-  height: 104px;
-  border-radius: 50%;
-  padding: 10px;
-  font: 400 17px/1.15 var(--titel);
-  background: radial-gradient(circle at 38% 28%, #e8614b, var(--rot) 55%, #a5301f);
-  box-shadow: 0 0 0 7px #d8d2c0, 0 0 0 9px #26211d, 0 7px 0 9px #26211d, 0 14px 16px 8px rgb(0 0 0 / 0.32);
+.knopf.ende-knopf {
+  min-height: 44px;
+  padding: 8px 14px 9px;
+  font: 400 16px/1.15 var(--titel);
 }
 
-.knopf.rund:hover:not(:disabled) {
-  background: radial-gradient(circle at 38% 28%, #f0735e, #d34c38 55%, #b03624);
-}
-
-.knopf.rund:active:not(:disabled) {
-  transform: translateY(4px);
-  box-shadow: 0 0 0 7px #d8d2c0, 0 0 0 9px #26211d, 0 3px 0 9px #26211d, 0 6px 10px 8px rgb(0 0 0 / 0.32);
-}
-
-.knopf.rund.zeigt {
+.knopf.ende-knopf.zeigt {
   animation: knopfzeigt 0.8s ease-in-out infinite alternate;
 }
 
@@ -1734,52 +1745,28 @@ td {
   font-size: 13px;
 }
 
-/* Foldable aufgeklappt und kleinere Fenster */
-
-@media (max-aspect-ratio: 6/5) {
-  /* Hochformat: Das Brett füllt alles über einer flachen Leiste aus Netz, Ablage und Brennstoff. */
+/* Schmaler als der Laptop: Vorräte und Knöpfe untereinander, damit das Brett die Breite behält. */
+@media (max-width: 1200px) {
   .spielflaeche {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    gap: 6px;
-  }
-
-  .brett-svg {
-    height: 100%;
+    grid-template-rows: minmax(0, 1fr) auto auto auto;
   }
 
   .seitenleiste {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
-    overflow: visible;
+    grid-column: 1;
+    grid-row: 3;
   }
 
-  .seitenleiste .ablagen {
-    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  }
-
-  .seitenleiste .ablage {
-    min-height: 0;
+  .werkzeug {
+    grid-column: 1;
+    grid-row: 4;
+    justify-content: space-between;
   }
 }
 
+/* Foldable aufgeklappt und kleinere Fenster */
+
 @media (max-width: 1040px) and (max-aspect-ratio: 5/4) {
-  .fuss {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px 16px;
-  }
-
-  .hebel {
-    padding-right: 10px;
-  }
-
-  .knopf.rund {
-    width: 88px;
-    height: 88px;
-    font-size: 15px;
-  }
-
   .start {
     grid-template-columns: 1fr;
     grid-template-rows: auto auto;
@@ -1800,11 +1787,6 @@ td {
 /* Quer gehaltenes Telefon und flache Fenster */
 
 @media (max-width: 1040px) and (min-aspect-ratio: 5/4) {
-  .fuss {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px;
-  }
-
   .start {
     grid-template-columns: minmax(0, 0.7fr) minmax(360px, 1fr);
   }
@@ -1817,15 +1799,7 @@ td {
   }
 
   .fuss {
-    padding-bottom: 8px;
-  }
-
-  .knopf.rund {
-    width: 70px;
-    height: 70px;
-    font-size: 13px;
-    padding: 4px;
-    box-shadow: 0 0 0 4px #d8d2c0, 0 0 0 6px #26211d, 0 5px 0 6px #26211d;
+    padding-bottom: 4px;
   }
 }
 
@@ -1870,70 +1844,103 @@ td {
   }
 
   .spielflaeche {
-    padding: 0 6px 4px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto auto;
+    padding: 0 4px 6px;
+  }
+
+  .brett-svg {
+    align-self: start;
+  }
+
+  .ablage-kopf .lang {
+    display: none;
+  }
+
+  .ablage-kopf .kurz {
+    display: inline;
   }
 
   .seitenleiste {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 6px;
+    grid-column: 1;
+    grid-row: 3;
+    flex-wrap: wrap;
   }
 
-  .seitenleiste .brennstoff {
-    grid-column: 1 / -1;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 10px;
+  .ablagen {
+    flex: 1 1 100%;
+    order: 3;
   }
 
-  .seitenleiste .ablagen {
-    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
-    gap: 6px;
+  .ablage {
+    flex: 1 1 0;
+    padding: 2px 6px;
+    gap: 4px;
   }
 
-  .brennstoff-leiste {
-    flex-wrap: nowrap;
-    gap: 2px;
+  .werkzeug .zurueck .wort {
+    display: none;
   }
 
-  .brennstoff-leiste i {
-    width: 10px;
-    height: 10px;
+  .ablage-kopf b {
+    font-size: 11px;
   }
 
   .netz {
-    padding: 6px 8px 7px;
+    min-width: 0;
+    padding: 3px 6px;
   }
 
-  .netz-kopf {
-    font-size: 12px;
+  .brennstoff {
+    padding: 3px 6px;
+    gap: 4px;
+  }
+
+  .werkzeug {
+    grid-column: 1;
+    grid-row: 4;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .werkzeug .ende-knopf {
+    margin-left: 0;
+  }
+
+  .netz {
+    min-width: 0;
+    flex: 0 0 auto;
+  }
+
+  .ablagen {
+    flex: 1 1 auto;
+  }
+
+  .brennstoff b {
+    display: none;
+  }
+
+  .brennstoff-leiste i {
+    width: 9px;
+    height: 9px;
+  }
+
+  .ablage-kopf b {
+    font-size: 11px;
   }
 
   .fuss {
-    padding: 0 8px 10px;
-    gap: 4px 8px;
-  }
-
-  .mitte {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-
-  .hebel {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
+    padding: 2px 6px 8px;
   }
 
   .ansage {
-    padding: 6px 10px 7px;
-    gap: 8px;
-    min-height: 48px;
-    font-size: 15px;
+    padding: 4px 8px 5px;
+    font-size: 14px;
     line-height: 1.25;
   }
 
   .ansage.tipp {
-    font-size: 15.5px;
+    font-size: 14.5px;
   }
 
   .stabwahl-wort {
@@ -1945,27 +1952,27 @@ td {
     min-height: 34px;
   }
 
-  .mitte {
-    height: 152px;
-  }
-
-  .hebel {
-    gap: 12px;
-    padding-right: 8px;
+  .werkzeug {
+    flex-wrap: nowrap;
   }
 
   .knopf.uebergabe {
     font-size: 14px;
-    padding: 8px 10px 9px;
-    max-width: 96px;
+    padding: 7px 10px 8px;
+    max-width: none;
   }
 
-  .knopf.rund {
-    width: 72px;
-    height: 72px;
-    font-size: 13px;
-    padding: 4px;
-    box-shadow: 0 0 0 4px #d8d2c0, 0 0 0 6px #26211d, 0 5px 0 6px #26211d;
+  .knopf.uebergabe .lang {
+    display: none;
+  }
+
+  .knopf.uebergabe .kurz {
+    display: inline;
+  }
+
+  .knopf.ende-knopf {
+    font-size: 15px;
+    padding: 7px 12px 8px;
   }
 
   .handgriffe .handschuh {

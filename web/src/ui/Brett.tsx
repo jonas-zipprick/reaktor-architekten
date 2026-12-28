@@ -29,7 +29,7 @@ function teilVon(b: BrettT, p: number): number {
 }
 
 /** Fläche für Brett und Ablagen. Tippen, Ziehen, langes Drücken und Rechtsklick laufen hier zusammen. */
-export function Spielflaeche({ spiel, zeige, zeigt, onInfo }: Props) {
+export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & { children?: ReactNode }) {
   const { s, hand, film, ziele } = spiel
   const druck = useRef<{ ort: Ort; x: number; y: number; aufgenommen: boolean; lang?: ReturnType<typeof setTimeout>; fertig?: boolean } | null>(null)
 
@@ -118,7 +118,10 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo }: Props) {
   return (
     <div
       className={`spielflaeche ${hand !== null ? 'traegt' : ''} ${s.phase === 'platzieren' && !film ? 'legt' : ''}`}
-      onPointerDown={runter}
+      onPointerDown={(e) => {
+        if ((e.target as HTMLElement).closest('button, .fuss, .werkzeug')) return
+        runter(e)
+      }}
       onPointerMove={bewegt}
       onPointerUp={hoch}
       onPointerCancel={() => {
@@ -143,6 +146,7 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo }: Props) {
     >
       <BrettSvg spiel={spiel} zeige={zeige} zeigt={zeigt} />
       <Seitenleiste spiel={spiel} zeige={zeige} zeigt={zeigt} onInfo={onInfo} />
+      {children}
     </div>
   )
 }
@@ -164,7 +168,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
   for (let p = 0; p < n; p++) for (const q of nachbarn(b, p)) if (p < q) kanten.push({ p, q })
 
   return (
-    <svg className="brett-svg" viewBox={`-0.15 -0.15 ${w + 0.3} ${h + FLUSS_HOEHE + 0.4}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label="Spielbrett">
+    <svg className="brett-svg" viewBox={`-0.15 -0.15 ${w + 0.3} ${h + FLUSS_HOEHE + 0.4}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label="Spielbrett" style={{ aspectRatio: `${w + 0.3} / ${h + FLUSS_HOEHE + 0.4}` }}>
       <defs>
         <pattern id="wellen" width="0.6" height="0.32" patternUnits="userSpaceOnUse">
           <path d="M0 .2q.15-.1.3 0t.3 0" fill="none" stroke="#9cc9e6" strokeWidth=".04" />
@@ -334,7 +338,7 @@ function Fluss({ zeige, spiel, zeigt, y, w }: { zeige: GameState; spiel: Spiel; 
   )
 }
 
-function Ablagefeld({ spiel, zeigt, ort, titel, zahl, children, voll }: { spiel: Spiel; zeigt: Zeigt; ort: Ablage; titel: string; zahl: string; children: ReactNode; voll?: boolean }) {
+function Ablagefeld({ spiel, zeigt, ort, titel, kurz, zahl, children, voll }: { spiel: Spiel; zeigt: Zeigt; ort: Ablage; titel: string; kurz: string; zahl: string; children: ReactNode; voll?: boolean }) {
   const { hand, ziele, film, meldung } = spiel
   const istZiel = ziele.has(ort)
   const k = [
@@ -349,11 +353,14 @@ function Ablagefeld({ spiel, zeigt, ort, titel, zahl, children, voll }: { spiel:
   ].join(' ')
   return (
     <div data-ort={ort} className={k} role="button" tabIndex={film ? -1 : 0} aria-label={`${titel}, ${zahl}`}>
+      <span className="ablage-inhalt">{children}</span>
       <span className="ablage-kopf">
-        <b>{titel}</b>
+        <b>
+          <span className="lang">{kurz}</span>
+          <span className="kurz">{kurz === 'Verbraucher' ? 'Verbr.' : kurz}</span>
+        </b>
         <span>{zahl}</span>
       </span>
-      <span className="ablage-inhalt">{children}</span>
     </div>
   )
 }
@@ -379,23 +386,23 @@ function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: Ga
       <div className="ablagen">
         {zeige.phase === 'aufbau' ? (
           <>
-            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="kiste-uran" titel={ABLAGE_TITEL['kiste-uran']} zahl={`${zeige.kiste.uran} Uran`}>
-              <Stapel n={zeige.kiste.uran} max={6} bild={<Wuerfel art="uran" wert={1} s={0.7} />} />
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="kiste-uran" titel={ABLAGE_TITEL['kiste-uran']} kurz="Uran" zahl={`${zeige.kiste.uran}`}>
+              <Stapel n={zeige.kiste.uran} max={4} bild={<Wuerfel art="uran" wert={1} s={0.62} />} />
             </Ablagefeld>
-            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="kiste-stab" titel={ABLAGE_TITEL['kiste-stab']} zahl={`${zeige.kiste.stab} Stäbe`}>
-              <Stapel n={zeige.kiste.stab} max={6} bild={<Wuerfel art="stab" wert={spiel.stabWert} s={0.7} />} />
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="kiste-stab" titel={ABLAGE_TITEL['kiste-stab']} kurz="Stäbe" zahl={`${zeige.kiste.stab}`}>
+              <Stapel n={zeige.kiste.stab} max={4} bild={<Wuerfel art="stab" wert={spiel.stabWert} s={0.62} />} />
             </Ablagefeld>
           </>
         ) : (
           <>
-            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} zahl={`${zeige.vorrat.netz} im Vorrat`} voll={zeige.vorrat.netz === 0}>
-              <Stapel n={zeige.vorrat.netz} max={6} bild={<Wuerfel art="elektrizitaet" wert={3} s={0.7} />} />
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} kurz="Öffentlich" zahl={`${zeige.vorrat.netz}`} voll={zeige.vorrat.netz === 0}>
+              <Stapel n={zeige.vorrat.netz} max={4} bild={<Wuerfel art="elektrizitaet" wert={3} s={0.62} />} />
             </Ablagefeld>
-            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-werk" titel={ABLAGE_TITEL['vorrat-werk']} zahl={`${zeige.vorrat.werk} im Vorrat`} voll={zeige.vorrat.werk === 0}>
-              <Stapel n={zeige.vorrat.werk} max={6} bild={<Wuerfel art="elektrizitaet" wert={1} s={0.7} />} />
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-werk" titel={ABLAGE_TITEL['vorrat-werk']} kurz="Werk" zahl={`${zeige.vorrat.werk}`} voll={zeige.vorrat.werk === 0}>
+              <Stapel n={zeige.vorrat.werk} max={4} bild={<Wuerfel art="elektrizitaet" wert={1} s={0.62} />} />
             </Ablagefeld>
-            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-verbraucher" titel={ABLAGE_TITEL['vorrat-verbraucher']} zahl={`${zeige.vorrat.verbraucher} im Vorrat`} voll={zeige.vorrat.verbraucher === 0}>
-              <Stapel n={zeige.vorrat.verbraucher} max={6} bild={<Wuerfel art="verbraucher" wert={3} s={0.7} />} />
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-verbraucher" titel={ABLAGE_TITEL['vorrat-verbraucher']} kurz="Verbraucher" zahl={`${zeige.vorrat.verbraucher}`} voll={zeige.vorrat.verbraucher === 0}>
+              <Stapel n={zeige.vorrat.verbraucher} max={4} bild={<Wuerfel art="verbraucher" wert={3} s={0.62} />} />
             </Ablagefeld>
           </>
         )}
@@ -407,7 +414,7 @@ function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: Ga
             <i key={i} className={i < rest ? 'da' : ''} />
           ))}
         </span>
-        <small>noch {rest} von {b.brennstoff}</small>
+        <small>{rest}/{b.brennstoff}</small>
       </div>
     </aside>
   )
@@ -419,12 +426,10 @@ function Netz({ zeige, onInfo }: { zeige: GameState; onInfo: () => void }) {
     <button className="netz" onClick={onInfo} onPointerDown={(e) => e.stopPropagation()} aria-label="Netz erklären">
       <span className="netz-kopf">
         <b>Netz</b>
-        <span className={zeige.schaden > 0 ? 'schaden' : ''}>
-          Schaden {zeige.schaden} von {grenze}
-        </span>
+        <span>{verbunden(zeige) ? 'verbunden' : 'Lücke'}</span>
       </span>
-      <span className="netz-satz">
-        {verbunden(zeige) ? 'Verbunden.' : 'Noch eine Lücke.'} Die Summe der Würfe zahlt. 1 oder 6 zerstört sofort.
+      <span className={zeige.schaden > 0 ? 'schaden' : ''}>
+        Schaden {zeige.schaden}/{grenze}
       </span>
     </button>
   )
