@@ -245,7 +245,7 @@ describe('Simulation', () => {
     s.plaetze[3] = st('elektrizitaet', 1)
     const lauf = simulationsTakt(s, { leise: false, wurf: false })
     const turbine = lauf.steps.find((schritt) => schritt.titel === 'Turbinen')
-    expect(turbine?.nachher.plaetze[2]?.wert).toBe(4)
+    expect(turbine?.nachher.plaetze[2]?.wert).toBe(3)
     expect(turbine?.nachher.plaetze[3]?.wert).toBe(2)
     expect(lauf.steps.findIndex((schritt) => schritt.titel === 'Turbinen')).toBeLessThan(lauf.steps.findIndex((schritt) => schritt.titel === 'Verbraucher an der Frequenz'))
   })
@@ -290,7 +290,7 @@ describe('Simulation', () => {
     s.plaetze[8] = st('elektrizitaet', 4)
     s.plaetze[9] = st('elektrizitaet', 2)
     const n = takt(s)
-    expect(n.plaetze[8]!.wert).toBe(3)
+    expect(n.plaetze[8]!.wert).toBe(2)
     expect(n.plaetze[9]!.wert).toBe(3)
   })
 
@@ -423,6 +423,45 @@ describe('Simulation', () => {
     expect(takt(voll).plaetze[8]!.wert).toBe(6)
   })
 
+  it('Frequenz 4 neben Frequenz 1 wird in der Welle 3 und 2', () => {
+    const s = leer({ turbinen: [[1, 2, 8]] })
+    s.plaetze[1] = st('wasser', 3)
+    s.plaetze[2] = st('elektrizitaet', 3)
+    s.plaetze[3] = st('elektrizitaet', 1)
+    const lauf = simulationsTakt(s, { leise: false, wurf: false })
+    const turbine = lauf.steps.find((schritt) => schritt.titel === 'Turbinen')
+    expect(turbine?.nachher.plaetze[2]?.wert).toBe(3)
+    expect(turbine?.nachher.plaetze[3]?.wert).toBe(2)
+    expect(lauf.state.plaetze[2]!.wert + lauf.state.plaetze[3]!.wert).toBe(5)
+  })
+
+  it('bei mehreren Frequenznachbarn sinkt der gebende Würfel um die Summe der Anstiege', () => {
+    const s = leer()
+    s.plaetze[7] = st('netz', 1)
+    s.plaetze[8] = st('elektrizitaet', 5)
+    const nachbarn = offeneNachbarn(s.brett, 8).filter((p) => p !== 7)
+    expect(nachbarn.length).toBeGreaterThanOrEqual(2)
+    s.plaetze[nachbarn[0]] = st('elektrizitaet', 1)
+    s.plaetze[nachbarn[1]] = st('elektrizitaet', 1)
+    const n = takt(s)
+    expect(n.plaetze[8]!.wert).toBe(2)
+    expect(n.plaetze[nachbarn[0]]!.wert).toBe(2)
+    expect(n.plaetze[nachbarn[1]]!.wert).toBe(2)
+  })
+
+  it('gebende Frequenz fällt in der Welle nicht unter 1', () => {
+    const s = leer()
+    s.plaetze[7] = st('netz', 1)
+    s.plaetze[8] = st('elektrizitaet', 3)
+    const nachbarn = offeneNachbarn(s.brett, 8).filter((p) => p !== 7)
+    expect(nachbarn.length).toBeGreaterThanOrEqual(2)
+    s.plaetze[nachbarn[0]] = st('elektrizitaet', 1)
+    s.plaetze[nachbarn[1]] = st('elektrizitaet', 1)
+    const n = takt(s)
+    expect(n.plaetze[8]!.wert).toBe(1)
+    expect([n.plaetze[nachbarn[0]]!.wert, n.plaetze[nachbarn[1]]!.wert].filter((w) => w === 2)).toHaveLength(1)
+  })
+
   it('die Frequenzwelle dreht jeden erreichbaren Würfel einmal, auch bei Unterschied 1', () => {
     const s = leer()
     s.plaetze[7] = st('netz', 2)
@@ -442,8 +481,8 @@ describe('Simulation', () => {
     s.plaetze[9] = st('elektrizitaet', 3)
     s.plaetze[10] = st('elektrizitaet', 1)
     const n = takt(s)
-    expect(n.plaetze[8]!.wert).toBe(5)
-    expect(n.plaetze[9]!.wert).toBe(4)
+    expect(n.plaetze[8]!.wert).toBe(4)
+    expect(n.plaetze[9]!.wert).toBe(3)
     expect(n.plaetze[10]!.wert).toBe(2)
   })
 
@@ -535,8 +574,8 @@ describe('Simulation', () => {
     s.plaetze[7] = st('elektrizitaet', 2)
     const n = takt(s)
     expect(n.plaetze[1]!.wert).toBe(3)
-    expect(n.plaetze[2]!.wert + n.plaetze[7]!.wert).toBe(6)
-    expect(wertSumme(n, 'elektrizitaet')).toBe(6)
+    expect(n.plaetze[2]!.wert + n.plaetze[7]!.wert).toBe(5)
+    expect(wertSumme(n, 'elektrizitaet')).toBe(5)
   })
 
   it('zwei Verbraucher an einem Frequenzwürfel: der kleinere Platz zieht zuerst, der Würfel nur einmal', () => {

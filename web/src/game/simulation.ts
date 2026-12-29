@@ -536,7 +536,7 @@ function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaend
 
 /** Geänderte Frequenzwürfel ziehen unveränderte Nachbarn um 1, bis jeder erreichbare Frequenzwürfel einmal dran war. */
 function phaseFrequenzWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
-  welle(s, buch, geaendert, istFreq, (p) => offeneNachbarn(s.brett, p), 'frequenz', 'Die Änderung läuft weiter, bis jeder erreichbare Frequenzwürfel einmal dran war.')
+  welle(s, buch, geaendert, istFreq, (p) => offeneNachbarn(s.brett, p), 'frequenz', 'Die Änderung läuft weiter, bis jeder erreichbare Frequenzwürfel einmal dran war. Erhöht ein Frequenzwürfel dabei einen Nachbarn, sinkt er selbst um die Stufen, um die der Nachbar wirklich steigt.', true)
 }
 
 function phaseZerstoerung(s: GameState, buch: Laufbuch): void {
