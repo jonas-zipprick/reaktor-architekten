@@ -14,7 +14,7 @@ export const TEIL_TEXT: Record<Teil, string> = {
     'Ein Kontrollstab, ein grauer Würfel. Er ist eine Wand mit Schwelle: Zwei Uran, die ihn berühren, verbindet er, aber nur Uran, das weniger zeigt als er, hebt durch ihn hindurch das andere. Uran direkt nebeneinander hält er nicht auf. Auf 1 lässt er nichts durch. Verstellen kostet einen Handgriff. Er wird nie verseucht.',
   schwarz:
     'Ein schwarzer Chip belegt einen Platz: Kesselstein. Er darf vom Ufer aus in den Fluss, oder man trägt ihn weg. Mit grüner Scheibe ist er verseucht: Dann darf er nicht in den Fluss, und er verseucht alles daneben.',
-  netz: 'Ein Verbraucher, ein weißer Würfel. Er darf überall stehen. Nur wenn er einen Frequenzwürfel berührt, würfelt er 1 bis 6. Danach senkt er einen berührten Frequenzwürfel um 1, aber nur wenn er mindestens eins niedriger ist als der Würfel. Gleiche Werte ändern nichts. Er hebt ihn nie. Wer mindestens einen Würfel senkt, legt seinen Wurf in die Schichtkasse. Sonst zahlt er nichts. Berührt er nach der Frequenzwelle eine Frequenz von 1 oder 6, wird er zerstört. Er wird nie verseucht.',
+  netz: 'Ein Verbraucher, ein weißer Würfel. Er darf überall stehen. Nur wenn er einen Frequenzwürfel berührt, würfelt er 1 bis 6. Direkt danach senkt er einen berührten Frequenzwürfel um 1, aber nur wenn er mindestens eins niedriger ist als der Würfel. Gleiche Werte ändern nichts. Er hebt ihn nie. Wer mindestens einen Würfel senkt, legt seinen Wurf in die Schichtkasse. Sonst zahlt er nichts. Berührt er nach der Frequenzwelle eine Frequenz von 1 oder 6, wird er zerstört. Er wird nie verseucht.',
 }
 
 export const prozent = (p: number): string => (p > 0 && p < 0.01 ? 'unter 1 %' : `${Math.round(p * 100)} %`)

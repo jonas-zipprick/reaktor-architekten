@@ -38,9 +38,9 @@ export interface Blick {
 }
 
 const DAUER = {
-  ruhig: { schritt: 1700, zeile: 280, deckel: 2800 },
-  flott: { schritt: 800, zeile: 120, deckel: 1200 },
-  aus: { schritt: 0, zeile: 0, deckel: 0 },
+  ruhig: { schritt: 1700, zeile: 280, deckel: 2800, wurf: 700 },
+  flott: { schritt: 800, zeile: 120, deckel: 1200, wurf: 420 },
+  aus: { schritt: 0, zeile: 0, deckel: 0, wurf: 0 },
 } as const
 
 export const ortKey = (o: Ort): string => String(o)
@@ -160,7 +160,9 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     else if (schritt.treffer.length > 0) TON.rost()
     else if (schritt.zeilen.some((z) => z.text.includes('Rubel') && z.ton === 'gut')) TON.geld()
     const d = DAUER[einst.tempo]
-    const t = setTimeout(weiter, schritt.muenzen && d.deckel > 0 ? d.deckel * 2 : Math.min(d.deckel, d.schritt + d.zeile * schritt.zeilen.length))
+    // Der Wurf bleibt nur kurz stehen. Danach wirkt genau dieser Wert auf die Frequenz.
+    const wurf = schritt.titel === 'Verbraucherbedarf' && d.deckel > 0
+    const t = setTimeout(weiter, schritt.muenzen && d.deckel > 0 ? d.deckel * 2 : wurf ? d.wurf : Math.min(d.deckel, d.schritt + d.zeile * schritt.zeilen.length))
     return () => clearTimeout(t)
   }, [film, einst.tempo, fertig, weiter])
 

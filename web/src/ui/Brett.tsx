@@ -177,7 +177,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
   const n = b.breite * b.hoehe
   const schritt = film ? film.steps[Math.min(film.i, film.steps.length - 1)] : undefined
   const vorherFilm = film ? (film.i > 0 ? film.steps[film.i - 1].nachher : spiel.s) : null
-  const dreh = film ? (spiel.tempo === 'flott' ? 420 : 900) : 0
+  const dreh = film ? (schritt?.titel === 'Verbraucherbedarf' ? (spiel.tempo === 'flott' ? 280 : 480) : spiel.tempo === 'flott' ? 420 : 900) : 0
   const orte = new Set(schritt?.orte ?? [])
   const treffer = new Set(schritt?.treffer ?? [])
   const warn = new Set(!film && hand === null && s?.phase === 'spiel' ? (blick?.treffer ?? []) : [])

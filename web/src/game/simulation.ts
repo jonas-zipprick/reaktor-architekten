@@ -540,13 +540,13 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
   })
   if (!opt.abVerseuchung) {
     s.offen = []
-    phaseBedarf(s, buch, wurf)
     const impulse = phaseUran(s, buch)
     phaseUeberschuss(s, buch, impulse)
     const wasserGeaendert = new Set<number>()
     phaseWasserUran(s, buch, wasserGeaendert)
     phaseWasserWelle(s, buch, wasserGeaendert)
     phaseTurbine(s, buch)
+    phaseBedarf(s, buch, wurf)
     const geaendert = new Set<number>()
     phaseVerbraucherZug(s, buch, wurf, geaendert)
     phaseFrequenzWelle(s, buch, geaendert)

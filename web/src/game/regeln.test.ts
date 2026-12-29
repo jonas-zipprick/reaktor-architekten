@@ -162,6 +162,18 @@ describe('Simulation', () => {
     expect([n.plaetze[0]!.wert, n.plaetze[1]!.wert, n.plaetze[2]!.wert]).toEqual([6, 3, 1])
   })
 
+  it('nach dem Verbraucherwurf folgt sofort die Frequenzänderung', () => {
+    const s = leer({ turbinen: [[1, 2, 8]] })
+    s.plaetze[1] = st('wasser', 3)
+    s.plaetze[2] = st('elektrizitaet', 4)
+    s.plaetze[7] = st('netz', 2)
+    const titel = simulationsTakt(s, { leise: false, wurf: false }).steps.map((schritt) => schritt.titel)
+    const wurf = titel.indexOf('Verbraucherbedarf')
+    expect(wurf).toBeGreaterThan(titel.indexOf('Turbinen'))
+    expect(titel[wurf + 1]).toBe('Verbraucher an der Frequenz')
+    expect(titel[wurf + 2]).toBe('Frequenzwelle')
+  })
+
   it('ein Verbraucher senkt die Frequenz nur, wenn er mindestens eins niedriger ist', () => {
     const hoch = leer()
     hoch.plaetze[7] = st('netz', 6)
