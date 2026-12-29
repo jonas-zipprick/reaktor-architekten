@@ -155,22 +155,52 @@ describe('Stoffe', () => {
     expect(geheizt.state.plaetze[1]?.teil).toBe('wasser')
   })
 
-  it('zwei Uran direkt nebeneinander steigen, auch wenn ein Stab daneben liegt', () => {
-    const s = brettMit(3, 1, [null, null, null])
-    s.plaetze = [st('uran', 2), st('uran', 2), st('stab', 1)]
+  it('zwei Uran in gewürfelter Richtung: nur das getroffene steigt', () => {
+    const s = brettMit(2, 1, [null, null])
+    s.plaetze = [st('uran', 2), st('uran', 2)]
     s.balance = { ...s.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
-    expect(lauf.state.plaetze[0]?.wert).toBe(3)
-    expect(lauf.state.plaetze[1]?.wert).toBe(3)
+    const ost = simulationsTakt(s, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
+    expect(ost.state.plaetze.map((z) => z?.wert)).toEqual([2, 3])
+    expect(ost.steps.some((x) => x.titel === 'Neutron' && x.zeilen.some((z) => z.text.includes('Getroffen: Uran 2')))).toBe(true)
+    const west = simulationsTakt(s, { leise: true, wurf: false, w8: 7, nurAusbreitung: true })
+    expect(west.state.plaetze.map((z) => z?.wert)).toEqual([3, 2])
   })
 
-  it('ein blockierter Stabanstieg geht auf das andere Uran', () => {
+  it('ein Stab lässt das Neutron durch, wenn der Sender höchstens den Stabwert zeigt', () => {
     const s = brettMit(3, 1, [null, null, null])
-    s.plaetze = [st('uran', 4), st('stab', 3), st('uran', 2)]
-    s.balance = { ...s.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 1, uranWasser: 0 }
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    s.plaetze = [st('uran', 3), st('stab', 3), st('uran', 2)]
+    s.balance = { ...s.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
     expect(lauf.state.plaetze[0]?.wert).toBe(3)
     expect(lauf.state.plaetze[2]?.wert).toBe(3)
+    expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('lässt das Neutron durch')))).toBe(true)
+  })
+
+  it('ein Stab hält das Neutron auf, wenn der Sender über dem Stabwert liegt', () => {
+    const s = brettMit(3, 1, [null, null, null])
+    s.plaetze = [st('uran', 4), st('stab', 3), st('uran', 2)]
+    s.balance = { ...s.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
+    expect(lauf.state.plaetze[0]?.wert).toBe(4)
+    expect(lauf.state.plaetze[2]?.wert).toBe(2)
+    expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('hält das Neutron auf')))).toBe(true)
+  })
+
+  it('Wasser und ein leeres Feld halten das Neutron nicht auf', () => {
+    const s = brettMit(4, 1, [null, null, null, null])
+    s.plaetze = [st('uran', 2), st('wasser', 1), null, st('uran', 2)]
+    s.balance = { ...s.balance, uranUran: 1, uranWasser: 0, wasserTausch: 0, uranKuehlung: 0 }
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
+    expect(lauf.state.plaetze[0]?.wert).toBe(2)
+    expect(lauf.state.plaetze[3]?.wert).toBe(3)
+  })
+
+  it('beide W8-Richtungen treffen nacheinander', () => {
+    const s = brettMit(2, 2, [null, null, null, null])
+    s.plaetze = [st('uran', 2), st('uran', 2), st('uran', 2), null]
+    s.balance = { ...s.balance, uranUran: 1, uranWasser: 0, uranKuehlung: 0 }
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
+    expect(lauf.state.plaetze.map((z) => z?.wert ?? null)).toEqual([2, 3, 3, null])
   })
 
   it('eine Turbine hebt die Frequenz nur einmal je Dampf', () => {
@@ -282,8 +312,8 @@ describe('Auftrag Abschnitt 16', () => {
     const stab = brettMit(3, 1, [null, null, null])
     stab.plaetze = [st('uran', 2), st('stab', 4), st('uran', 2)]
     stab.balance = { ...stab.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
-    const einmal = simulationsTakt(stab, { leise: true, wurf: false, w8: 5 })
-    expect(einmal.state.plaetze[0]?.wert).toBe(3)
+    const einmal = simulationsTakt(stab, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
+    expect(einmal.state.plaetze[0]?.wert).toBe(2)
     expect(einmal.state.plaetze[2]?.wert).toBe(3)
   })
 

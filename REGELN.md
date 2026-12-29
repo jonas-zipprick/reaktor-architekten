@@ -23,8 +23,8 @@ Die unterste Reihe ist das Ufer. Darunter liegt der Fluss.
 | Würfel | Bedeutung |
 |---|---|
 | Wasser | Die Augenzahl ist nur die Temperatur. Jeder Wasserwürfel ist eine Einheit Wasser, egal ob er 1 oder 6 zeigt. Der Typ bleibt Wasser. Ab Temperatur 2 kann dasselbe Wasser die Turbine antreiben. Die Turbinenregel nennt dieses Wasser Dampf. Neues Wasser kommt mit 1 aus dem Fluss. |
-| Uran | Wärmequelle. Es beginnt bei 1. |
-| Kontrollstab | Obergrenze für Uran, das nur über ihn verbunden ist. Auf 1 verbindet er nichts. |
+| Uran | Wärmequelle. Es beginnt bei 1. In jeder gewürfelten Richtung sendet es ein Neutron. |
+| Kontrollstab | Hält ein Neutron auf, wenn das sendende Uran mehr zeigt als der Stab. Zeigt das Uran höchstens den Stabwert, fliegt das Neutron weiter. |
 | Frequenz | Netzfrequenz von 1 bis 6. Neu gelegt startet sie bei 1, außer ein Verbraucher daneben gibt seine Zahl vor. |
 | Verbraucher | Weißer Würfel. Sein Wurf ist der Bedarf dieser Runde. |
 
@@ -88,13 +88,13 @@ Dasselbe von Süd nach Nord: zuerst bleibt 6, 3, 2, am Ende 5, 4, 2.
 
 ## Uran, Stab und Turbine
 
-Wenn die Kante zweier Uran drankommt, steigt jedes um 1, höchstens bis 6. Steht Uran schon auf 6, gibt der Impuls einen Schadensmarker. Beim 5. Marker schmilzt der Kern.
+In jeder der beiden gewürfelten Richtungen sendet jedes Uran ein Neutron in diese Richtung. Die Uranwürfel kommen in der W8-Reihenfolge dran. Das Neutron fliegt geradeaus. Das erste Uran auf dem Weg steigt um 1, höchstens bis 6. Steht es schon auf 6, gibt der Treffer einen Schadensmarker. Beim 5. Marker schmilzt der Kern. Das sendende Uran ändert sich durch sein eigenes Neutron nicht. Leere Felder, Wasser, Frequenz und Verbraucher halten das Neutron nicht auf. Es trifft das erste Uran dahinter.
 
-Zwei Uran, die denselben Stab über 1 berühren, sind über ihn verbunden. Sie steigen höchstens bis zum Stabwert. Kann eines deshalb nicht steigen, geht dieser Anstieg auf das andere, höchstens bis zum Stabwert. Uran direkt nebeneinander begrenzt der Stab nicht. Jedes verbundene Paar steigt in einer Runde einmal.
+Fliegt das Neutron durch einen Kontrollstab und zeigt das sendende Uran höchstens den Stabwert, fliegt es weiter. Zeigt das sendende Uran mehr als der Stab, hält der Stab das Neutron auf, und dahinter wird kein Uran getroffen. Die frühere Regel, dass bei einer Uran-Uran-Kante beide steigen, und die Stab-Obergrenze mit Weitergabe eines blockierten Anstiegs gelten nicht mehr.
 
-Uran hebt kälteres Wasser, wenn die Kante drankommt, höchstens bis zum eigenen Uranwert und höchstens um die Quellenwärme. Es sinkt um die abgegebene Wärme, nicht unter 1. Uran 6 neben Wasser 1 wird Uran 1 und Wasser 6, solange die Quellenwärme mindestens 5 ist. Das Wasser bleibt vom Typ Wasser.
+Zuerst fliegen in dieser Richtung die Neutronen, danach kommen die Kanten derselben Richtung. Uran hebt kälteres Wasser weiter, wenn die Kante drankommt, höchstens bis zum eigenen Uranwert und höchstens um die Quellenwärme. Es sinkt um die abgegebene Wärme, nicht unter 1. Uran 6 neben Wasser 1 wird Uran 1 und Wasser 6, solange die Quellenwärme mindestens 5 ist. Das Wasser bleibt vom Typ Wasser.
 
-Nach beiden Richtungen kühlt Uran ohne Impuls um 1, nicht unter 1. Es kühlt nicht, wenn ein Stab daneben mindestens seinen Wert zeigt und ein zweites Uran denselben Stab berührt.
+Nach beiden Richtungen kühlt Uran um 1, nicht unter 1, wenn es in dieser Runde kein Neutron getroffen hat. Ein Stab hält diese Kühlung nicht mehr auf.
 
 Wasser ab Temperatur 2 auf der Turbine oder direkt daneben gibt 1 ab und hebt den niedrigsten Frequenzwürfel an derselben Turbine. Jeder Wasserwürfel gibt höchstens einmal je Runde ab. Verseuchtes Wasser verseucht den Würfel, den es hebt. Die Turbinenregel nennt Wasser ab 2 Dampf. Der Temperaturausgleich macht daraus keinen anderen Würfeltyp.
 
@@ -106,7 +106,7 @@ Uran und schon verseuchte Würfel verseuchen empfängliche Nachbarn, eine Kante 
 
 Liegen mehr als 4 grüne Scheiben im Fluss, werden sie geworfen. Mehr als 4 Kopf verlieren die Partie.
 
-Jedes Uran, das in dieser Runde gestiegen ist, zählt einen Brennstoffpunkt. Je 4 Punkte wird eine Einheit verbraucht.
+Jedes Uran, das in dieser Runde von einem Neutron getroffen wurde, zählt einen Brennstoffpunkt. Je 4 Punkte wird eine Einheit verbraucht.
 
 ## Übergabe und Ende
 

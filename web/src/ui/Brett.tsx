@@ -399,7 +399,7 @@ function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: Ga
           <Stapel n={zeige.vorrat.verbraucher + zeige.lager.verbraucher.length} max={4} bild={<Wuerfel art="verbraucher" wert={zeige.lager.verbraucher.at(-1)?.wert ?? 3} s={0.62} />} />
         </Ablagefeld>
       </div>
-      <div className="brennstoff" title="Uran, das mindestens einen Impuls erhalten hat, verbraucht Brennstoff. Ist er leer, endet die Partie nach dieser Runde.">
+      <div className="brennstoff" title="Uran, das ein Neutron getroffen hat, verbraucht Brennstoff. Ist er leer, endet die Partie nach dieser Runde.">
         <b>Brennstoff</b>
         <span className="brennstoff-leiste" aria-label={`Noch ${rest} Brennstoff, dann endet die Partie`}>
           {Array.from({ length: b.brennstoff }, (_, i) => (

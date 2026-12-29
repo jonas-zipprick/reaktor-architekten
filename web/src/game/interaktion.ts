@@ -1,4 +1,3 @@
-import { offeneNachbarn } from './brett.ts'
 import type { GameState, Stueck } from './types.ts'
 import { tauscheWaerme } from './waerme.ts'
 
@@ -9,7 +8,7 @@ export interface WirkungKante {
   gestiegen: number[]
 }
 
-/** Merkt Stabverbindungen, damit jedes verbundene Paar in einer Runde nur einmal steigt. */
+/** Früher für Stabpaare. Die Neutronenregel braucht keine Kantenmerkung mehr. */
 export interface KantenKontext {
   verbunden: Set<string>
 }
@@ -32,67 +31,8 @@ function setze(s: GameState, p: number, wert: number): void {
   z.wert = Math.max(s.balance.minWert, Math.min(s.balance.maxWert, wert))
 }
 
-function hebeDirekt(s: GameState, p: number, gestiegen: number[], geaendert: number[]): number {
-  const z = s.plaetze[p]
-  if (!z || z.teil !== 'uran') return 0
-  if (z.wert >= s.balance.maxWert) return 1
-  setze(s, p, z.wert + s.balance.uranSchub)
-  geaendert.push(p)
-  gestiegen.push(p)
-  return 0
-}
-
-/** Zwei Uran, die denselben Stab berühren, steigen höchstens bis zum Stabwert. Ein blockierter Anstieg geht auf das andere. */
-function verbindeStab(s: GameState, stabPlatz: number, kontext: KantenKontext): WirkungKante {
-  const stab = s.plaetze[stabPlatz]
-  if (!stab || stab.teil !== 'stab' || !s.balance.stabWirkung || stab.wert <= s.balance.minWert) return leer
-  const urane = offeneNachbarn(s.brett, stabPlatz).filter((p) => s.plaetze[p]?.teil === 'uran').sort((a, b) => a - b)
-  if (urane.length < 2) return leer
-  let schaden = 0
-  const geaendert: number[] = []
-  const gestiegen: number[] = []
-  const texte: string[] = []
-  for (let i = 0; i < urane.length; i++) {
-    for (let j = i + 1; j < urane.length; j++) {
-      const a = urane[i]
-      const b = urane[j]
-      const key = `${stabPlatz}:${a}:${b}`
-      if (kontext.verbunden.has(key)) continue
-      kontext.verbunden.add(key)
-      for (const p of [a, b]) {
-        const z = s.plaetze[p]!
-        if (z.wert >= s.balance.maxWert) {
-          schaden++
-          continue
-        }
-        if (z.wert >= stab.wert) {
-          const other = p === a ? b : a
-          const o = s.plaetze[other]!
-          if (o.wert < stab.wert && o.wert < s.balance.maxWert) {
-            setze(s, other, o.wert + s.balance.uranSchub)
-            geaendert.push(other)
-            gestiegen.push(other)
-          } else if (o.wert >= s.balance.maxWert) schaden++
-          continue
-        }
-        setze(s, p, z.wert + s.balance.uranSchub)
-        geaendert.push(p)
-        gestiegen.push(p)
-      }
-      texte.push(`Uran ${s.plaetze[a]!.wert} und Uran ${s.plaetze[b]!.wert} über Kontrollstab ${stab.wert}`)
-    }
-  }
-  if (!texte.length) return leer
-  return {
-    text: `${texte.join('. ')}.${schaden ? ` ${schaden} Schadensmarker.` : ''}`,
-    geaendert: [...new Set(geaendert)],
-    schaden,
-    gestiegen: [...new Set(gestiegen)],
-  }
-}
-
-/** Eine Kante, eine Regel. Leere Felder und abgeschaltete Stoffe tun nichts. */
-export function werteKante(s: GameState, a: number, b: number, kontext: KantenKontext = neuerKontext()): WirkungKante {
+/** Eine Kante, eine Regel. Leere Felder und abgeschaltete Stoffe tun nichts. Uran steigt nicht mehr über die Kante. */
+export function werteKante(s: GameState, a: number, b: number, _kontext: KantenKontext = neuerKontext()): WirkungKante {
   if (s.brett.balken[a < b ? `${a}-${b}` : `${b}-${a}`] === 'dicht') return leer
   const za = s.plaetze[a]
   const zb = s.plaetze[b]
@@ -150,22 +90,6 @@ export function werteKante(s: GameState, a: number, b: number, kontext: KantenKo
   }
   if (za.teil === 'uran' && zb.teil === 'wasser') return uranWasser(a, b, za, zb) ?? leer
   if (zb.teil === 'uran' && za.teil === 'wasser') return uranWasser(b, a, zb, za) ?? leer
-
-  if (za.teil === 'uran' && zb.teil === 'uran' && s.balance.uranUran) {
-    const gestiegen: number[] = []
-    const geaendert: number[] = []
-    const schaden = hebeDirekt(s, a, gestiegen, geaendert) + hebeDirekt(s, b, gestiegen, geaendert)
-    return {
-      text: `${paar}. Ergebnis: Uran ${s.plaetze[a]!.wert} ↔ Uran ${s.plaetze[b]!.wert}${schaden ? `. ${schaden} Schadensmarker.` : ''}`,
-      geaendert,
-      schaden,
-      gestiegen,
-    }
-  }
-
-  if ((za.teil === 'uran' && zb.teil === 'stab') || (za.teil === 'stab' && zb.teil === 'uran')) {
-    return verbindeStab(s, za.teil === 'stab' ? a : b, kontext)
-  }
 
   return leer
 }

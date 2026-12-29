@@ -26,7 +26,7 @@ export function tipp(s: GameState): Tipp | null {
   }
   if (s.handgriffe > 0 && s.kiste.stab > 0 && P.some((z) => z?.teil === 'uran')) {
     const platz = LEHR.staebe.find((p) => P[p] === null && geht(s, 'kiste-stab', p))
-    if (platz !== undefined) return { text: 'Leg einen Stab neben das Uran. Auf 1 hält er den Anstieg auf.', von: 'kiste-stab', nach: platz, wert: 1 }
+    if (platz !== undefined) return { text: 'Leg einen Stab in die Neutronenbahn. Ein Stab hält das Neutron auf, wenn das sendende Uran mehr zeigt als der Stab.', von: 'kiste-stab', nach: platz, wert: 1 }
   }
   if (s.handgriffe > 0 && !P.some((z) => z?.teil === 'wasser')) {
     const platz = P.findIndex((z, p) => z === null && P.some((u, q) => u?.teil === 'uran' && offeneNachbarn(s.brett, q).includes(p)))

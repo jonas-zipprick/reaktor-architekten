@@ -1,6 +1,7 @@
 import { kantenDerRichtung, RICHTUNG_TEXT, W8_PHASEN } from './ausbreitung.ts'
 import { offeneNachbarn } from './brett.ts'
 import { neuerKontext, werteKante } from './interaktion.ts'
+import { sendeNeutron, uranInRichtung } from './neutron.ts'
 import { nextInt } from './rng.ts'
 import type { GameState, Konto, LogEntry, Step, Stueck, Wirkung } from './types.ts'
 import { cloneState } from './zuege.ts'
@@ -98,6 +99,35 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
     const richtung = phasen[i]
     const kantenPhase = kantenDerRichtung(s.brett.breite, s.brett.hoehe, richtung)
     buch.schritt(schrittVon(s, RICHTUNG_TEXT[richtung], `${RICHTUNG_TEXT[richtung]}.`, [], { w8, phase: RICHTUNG_TEXT[richtung] }))
+    for (const von of uranInRichtung(s, richtung)) {
+      const zielVorher = new Map<number, number>()
+      s.plaetze.forEach((z, p) => {
+        if (z?.teil === 'uran') zielVorher.set(p, z.wert)
+      })
+      const schuss = sendeNeutron(s, von, richtung)
+      if (!schuss) continue
+      if (schuss.schaden) s.schaden += schuss.schaden
+      if (schuss.nach !== null && (schuss.gestiegen || schuss.schaden)) {
+        gestiegen.add(schuss.nach)
+        const vorherWert = zielVorher.get(schuss.nach)
+        const neu = s.plaetze[schuss.nach]?.wert
+        if (vorherWert !== undefined && neu !== undefined && neu !== vorherWert) buch.aendere(schuss.nach, schuss.text, neu - vorherWert)
+      }
+      if (schuss.nach === null && schuss.stab === null) continue
+      buch.schritt({
+        titel: 'Neutron',
+        zeilen: schuss.text.split('\n').map((text) => ({ text, ton: schuss.schaden ? 'schlimm' as const : 'info' as const })),
+        orte: schuss.linie,
+        treffer: schuss.schaden && schuss.nach !== null ? [schuss.nach] : [],
+        nachher: cloneState(s),
+        wirkungen: schuss.nach === null ? [] : [{ von, nach: schuss.nach, art: 'uran' }],
+        konten: structuredClone(buch.konten),
+        w8,
+        phase: RICHTUNG_TEXT[richtung],
+        linie: schuss.linie,
+        paar: [von, schuss.nach ?? schuss.stab ?? von],
+      })
+    }
     for (const kante of kantenPhase) {
       const key = kante.a < kante.b ? `${kante.a}-${kante.b}` : `${kante.b}-${kante.a}`
       if (gesehen.has(key)) throw new Error(`Kante ${key} doppelt.`)
@@ -136,16 +166,9 @@ function phaseUranKuehlung(s: GameState, buch: Laufbuch, gestiegen: Set<number>)
   const orte: number[] = []
   s.plaetze.forEach((z, p) => {
     if (z?.teil !== 'uran' || gestiegen.has(p) || z.wert <= s.balance.minWert) return
-    const stabHaelt = offeneNachbarn(s.brett, p).some((q) => {
-      const stab = s.plaetze[q]
-      if (stab?.teil !== 'stab') return false
-      const andere = offeneNachbarn(s.brett, q).some((r) => r !== p && s.plaetze[r]?.teil === 'uran')
-      return andere && stab.wert >= z.wert
-    })
-    if (stabHaelt) return
     z.wert -= s.balance.uranKuehlung
     if (z.wert < s.balance.minWert) z.wert = s.balance.minWert
-    buch.aendere(p, 'ohne Anstieg', -s.balance.uranKuehlung)
+    buch.aendere(p, 'ohne Treffer', -s.balance.uranKuehlung)
     orte.push(p)
   })
   if (orte.length) buch.schritt(schrittVon(s, 'Uran', `${orte.length} Uran kühlt ab.`, orte, { konten: structuredClone(buch.konten) }))
