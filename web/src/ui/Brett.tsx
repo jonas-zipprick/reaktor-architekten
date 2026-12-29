@@ -55,7 +55,7 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & 
       else spiel.melde('Tipp einen leuchtenden Platz neben dem, was gerade herabfällt.', true, o)
       return
     }
-    if (s.phase !== 'spiel' && s.phase !== 'aufbau') return
+    if (s.phase !== 'spiel') return
     if (typeof o === 'number' && s.plaetze[o]?.teil === 'netz' && hand === null) {
       onInfo('netz')
       return
@@ -76,7 +76,7 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & 
   }
 
   const darfZiehen = (o: Ort) =>
-    !!s && !film && (s.phase === 'spiel' || s.phase === 'aufbau') && hand === null && !quelleGrund(s, o) && !(typeof o === 'number' && !s.plaetze[o])
+    !!s && !film && s.phase === 'spiel' && hand === null && !quelleGrund(s, o) && !(typeof o === 'number' && !s.plaetze[o])
 
   const beginneZug = (d: NonNullable<typeof druck.current>) => {
     if (d.gezogen) return
@@ -180,7 +180,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
   const dreh = film ? (spiel.tempo === 'flott' ? 420 : 900) : 0
   const orte = new Set(schritt?.orte ?? [])
   const treffer = new Set(schritt?.treffer ?? [])
-  const warn = new Set(!film && hand === null && (s?.phase === 'spiel' || s?.phase === 'aufbau') ? (blick?.treffer ?? []) : [])
+  const warn = new Set(!film && hand === null && s?.phase === 'spiel' ? (blick?.treffer ?? []) : [])
   const offen = !film && zeige.phase === 'platzieren' ? zeige.offen[0] : undefined
 
   const kanten: { p: number; q: number }[] = []
@@ -287,7 +287,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
           </g>
         )
       })}
-      {!film && hand === null && blick && (s?.phase === 'spiel' || s?.phase === 'aufbau') && (
+      {!film && hand === null && blick && s?.phase === 'spiel' && (
         <g className="vorschau" pointerEvents="none">
           {blick.wirkungen.map((w, i) => {
             const a = mitte(b, w.von)
@@ -426,24 +426,12 @@ function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: Ga
     <aside className="seitenleiste">
       <Netz zeige={zeige} onInfo={() => onInfo('netz')} />
       <div className="ablagen">
-        {zeige.phase === 'aufbau' && (
-          <>
-            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="kiste-uran" titel={ABLAGE_TITEL['kiste-uran']} kurz="Uran" zahl={`${zeige.kiste.uran}`}>
-              <Stapel n={zeige.kiste.uran} max={4} bild={<Wuerfel art="uran" wert={1} s={0.62} />} />
-            </Ablagefeld>
-            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="kiste-stab" titel={ABLAGE_TITEL['kiste-stab']} kurz="Stäbe" zahl={`${zeige.kiste.stab}`}>
-              <Stapel n={zeige.kiste.stab} max={4} bild={<Wuerfel art="stab" wert={spiel.stabWert} s={0.62} />} />
-            </Ablagefeld>
-          </>
-        )}
         <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} kurz="Frequenz" zahl={`${zeige.vorrat.netz + zeige.lager.frequenz.length}`} voll={zeige.vorrat.netz + zeige.lager.frequenz.length === 0}>
           <Stapel n={zeige.vorrat.netz + zeige.lager.frequenz.length} max={4} bild={<Wuerfel art="elektrizitaet" wert={zeige.lager.frequenz.at(-1)?.wert ?? 1} s={0.62} />} />
         </Ablagefeld>
-        {zeige.phase !== 'aufbau' && (
-          <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-verbraucher" titel={ABLAGE_TITEL['vorrat-verbraucher']} kurz="Verbraucher" zahl={`${zeige.vorrat.verbraucher + zeige.lager.verbraucher.length}`} voll={zeige.vorrat.verbraucher + zeige.lager.verbraucher.length === 0}>
-            <Stapel n={zeige.vorrat.verbraucher + zeige.lager.verbraucher.length} max={4} bild={<Wuerfel art="verbraucher" wert={zeige.lager.verbraucher.at(-1)?.wert ?? 3} s={0.62} />} />
-          </Ablagefeld>
-        )}
+        <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-verbraucher" titel={ABLAGE_TITEL['vorrat-verbraucher']} kurz="Verbraucher" zahl={`${zeige.vorrat.verbraucher + zeige.lager.verbraucher.length}`} voll={zeige.vorrat.verbraucher + zeige.lager.verbraucher.length === 0}>
+          <Stapel n={zeige.vorrat.verbraucher + zeige.lager.verbraucher.length} max={4} bild={<Wuerfel art="verbraucher" wert={zeige.lager.verbraucher.at(-1)?.wert ?? 3} s={0.62} />} />
+        </Ablagefeld>
       </div>
       <div className="brennstoff" title="Uran, das mindestens einen Impuls erhalten hat, verbraucht Brennstoff. Ist er leer, endet die Partie nach dieser Runde.">
         <b>Brennstoff</b>

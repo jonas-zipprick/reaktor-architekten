@@ -17,7 +17,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Angeschlossene Verbraucher würfe
 | Teil | Bedeutung |
 |---|---|
 | Blauer Würfel | Wasser. Es kommt mit 1 aus dem Fluss. Ab 2 ist es Dampf, der Würfel bleibt liegen. |
-| Grüner Würfel | Uran. Es liegt ab dem Aufbau auf dem Brett. Bewegen darf man es bei jedem Wert. |
+| Grüner Würfel | Uran. Es liegt von Beginn an auf dem Brett. Bewegen darf man es bei jedem Wert. |
 | Grauer Würfel | Kontrollstab. Seine Zahl ist seine Schwelle. Er heizt nichts und wird nie verseucht. |
 | Gelber Würfel | Netzfrequenz. Seine Zahl ist die Frequenz von 1 bis 6. Ein neuer Würfel beginnt bei 1. Berührt er beim Legen einen Frequenzwürfel oder einen Verbraucher, dessen Zahl nicht 1 ist, übernimmt er diese Zahl. Treffen mehrere verschiedene Zahlen zu, gilt die höchste. |
 | Schwarzer Chip | Kesselstein. Er belegt einen Platz, bis man ihn wegträgt. |
@@ -59,17 +59,17 @@ Eine **Zone** sind alle Plätze, die man über offene Kanten erreicht. Jedes nor
 
 Jede große Anlage hat 2 Reaktorkerne und 3 Turbinen. Verbraucher werden nie verseucht. Frequenzwürfel und Verbraucher darf man bewegen. Für Endlager und Lagerhof gelten die normalen Regeln; sie sind nur gut ummauert.
 
-## Aufbau
+## Start
 
-Es gibt drei Level.
+Es gibt drei Level. Eine neue Partie beginnt direkt in der normalen Spielphase, mit der normalen Zahl an Handgriffen. Uran mit 1 und Stäbe auf 1 liegen schon auf dem Brett. Frequenzwürfel und weitere Verbraucher, die man im Spiel legt, bleiben im Vorrat.
 
-**Lehranlage:** 6 Teile in 2 mal 3 Feldern, 36 Plätze. Oben das Endlagerteil und das Netzteil, in der Mitte Kernteil 1 und Turbinenteil 1, unten Rohrteil 1 und 2, alle mit Lehrseite. Drei Wasser liegen am Kern und an der Turbine, ein viertes unter der Turbine. Verbraucher mit 3 liegen auf 2 und 7 im Endlager sowie auf 25 und 35. An der Turbine liegt kein Frequenzwürfel, auch keiner mit 3. Den ersten legt man selbst. Zwischen Turbine und Verbrauchern bleiben mindestens zwei freie Plätze, deshalb braucht der Anschluss eine Kette aus Frequenzwürfeln. Jeder Verbraucher ist über eine solche Kette erreichbar. Der Platz ganz oben links bleibt frei, damit ein Verbraucher daneben einen Frequenzwürfel berühren kann. Mehrere Wege sind möglich. Im Vorrat liegen 7 Frequenzwürfel, genug für eine Kette von der Turbine zu jedem Verbraucher. 2 Uran und 2 Stäbe liegen in der Kiste. Brennstoff 8. Wassili erklärt die ersten Runden.
+**Lehranlage:** 6 Teile in 2 mal 3 Feldern, 36 Plätze. Oben das Endlagerteil und das Netzteil, in der Mitte Kernteil 1 und Turbinenteil 1, unten Rohrteil 1 und 2, alle mit Lehrseite. Drei Wasser liegen am Kern und an der Turbine, ein viertes unter der Turbine. Verbraucher mit 3 liegen auf 2 und 7 im Endlager sowie auf 25 und 35. An der Turbine liegt kein Frequenzwürfel, auch keiner mit 3. Den ersten legt man selbst. Zwischen Turbine und Verbrauchern bleiben mindestens zwei freie Plätze, deshalb braucht der Anschluss eine Kette aus Frequenzwürfeln. Jeder Verbraucher ist über eine solche Kette erreichbar. Der Platz ganz oben links bleibt frei, damit ein Verbraucher daneben einen Frequenzwürfel berühren kann. Mehrere Wege sind möglich. Im Vorrat liegen 7 Frequenzwürfel, genug für eine Kette von der Turbine zu jedem Verbraucher. Uran mit 1 liegt auf 20 und 18, dazwischen auf 19 ein Stab auf 1. Der zweite Stab liegt auf 23, ebenfalls auf 1. Brennstoff 8. Wassili erklärt die ersten Runden.
 
-**Zweite Anlage:** 9 Teile in 3 mal 3 Feldern, 54 Plätze, immer gleich ausgelegt. Oben Lagerhof, Netzteil und Endlager, in der Mitte Kernteil 1, Turbinenteil 1 und Turbinenteil 3, unten Rohrteil 3, 2 und 4. Der Wärmetauscher am Kern bringt die Wärme an die Turbine. Verbraucher mit 3 liegen auf 3, 4, 5 und 14. Ein Frequenzwürfel mit 3 liegt auf 22 an der Turbine. 3 Uran, 3 Stäbe, Brennstoff 8.
+**Zweite Anlage:** 9 Teile in 3 mal 3 Feldern, 54 Plätze, immer gleich ausgelegt. Oben Lagerhof, Netzteil und Endlager, in der Mitte Kernteil 1, Turbinenteil 1 und Turbinenteil 3, unten Rohrteil 3, 2 und 4. Der Wärmetauscher am Kern bringt die Wärme an die Turbine. Verbraucher mit 3 liegen auf 3, 4, 5 und 14. Ein Frequenzwürfel mit 3 liegt auf 22 an der Turbine. Im Lagerhof liegt Uran mit 1 auf 0 und 10, Stäbe auf 1 liegen auf 1, 9 und 2. Das dritte Uran liegt mit 1 auf 6 im Endlager. Brennstoff 8.
 
-**Fünfjahresplan:** Alle 12 Brettteile werden verdeckt gemischt und in 3 mal 4 Feldern ausgelegt, jedes mit einer zufälligen Seite nach oben. Die vier Teile mit Lehrseite liegen mit der anderen Seite oben. Das sind 72 Plätze in 8 Reihen zu 9. Vier Verbraucher liegen auf dem Netzteil. Ein Frequenzwürfel mit 3 liegt auf einem Turbinenplatz, der keinen Verbraucher berührt, wenn es einen gibt. 3 Uran, 3 Stäbe, Brennstoff 10.
+**Fünfjahresplan:** Alle 12 Brettteile werden verdeckt gemischt und in 3 mal 4 Feldern ausgelegt, jedes mit einer zufälligen Seite nach oben. Die vier Teile mit Lehrseite liegen mit der anderen Seite oben. Das sind 72 Plätze in 8 Reihen zu 9. Vier Verbraucher liegen auf dem Netzteil. Ein Frequenzwürfel mit 3 liegt auf einem Turbinenplatz, der keinen Verbraucher berührt, wenn es einen gibt. Gibt es einen Lagerhof, liegt dort Uran mit 1 auf den Hofplätzen 0 und 4 und Stäbe auf 1 auf den Hofplätzen 1, 3 und 2, soweit sie frei sind. Was danach noch fehlt, liegt auf ruhigen Plätzen: Uran berührt kein anderes Uran, und Kern, Turbine und Ufer bleiben frei, solange ein solcher Platz da ist. 3 Uran, 3 Stäbe, Brennstoff 10.
 
-In jedem Level: Fluss 2 schwarze Chips, keine Schadensmarker, jeder bekommt 10 Rubel. Der erste Schichtleiter legt dann **das Lager an**: das Uran mit 1 und die Stäbe mit einem Wert seiner Wahl auf freie Plätze. Das kostet keine Handgriffe. Einen Frequenzwürfel aus dem Vorrat darf er dabei schon auf einen freien Platz legen, ebenfalls ohne Handgriff. Wasser, Verbraucher und die Teile, die schon auf dem Brett liegen, bleiben liegen, bis die Anlage angefahren ist.
+In jedem Level: Fluss 2 schwarze Chips, keine Schadensmarker, jeder bekommt 10 Rubel. Die erste Schicht hat die normale Zahl an Handgriffen.
 
 ## Kontrollstäbe
 

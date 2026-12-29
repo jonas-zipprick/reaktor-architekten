@@ -58,7 +58,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Das Brett.</b> Ein großes Sechseckgitter aus Brettteilen, auch Lager, Endlager und Netz liegen darauf. Auf jedem Platz liegt höchstens ein Teil. Dichte Wände schirmen ab, ein Loch in der Wand lässt alles durch, ein Wärmetauscher nur die Wasserwelle. Der Reaktorkern ist gelb, sein Rand hält die Verseuchung nicht auf. Die unterste Reihe ist das Ufer, darunter fließt der Fluss. Turbinen sitzen auf Ecken zwischen drei Plätzen. Das Netzteil hat keine Wand. Zu Beginn liegt ein Frequenzwürfel an einer Turbine, noch getrennt von den Verbrauchern. Auf der Lehranlage liegen zwei Verbraucher im Endlager und zwei weiter unten, sonst liegen die Verbraucher auf dem Netzteil. Gewöhnliche Teile lassen vier Durchgänge am Rand offen, Endlager und Lagerhof haben Löcher. Deshalb hängt jedes Brett zusammen.
         </p>
         <p>
-          <b>Aufbau.</b> Zuerst legst du das Lager an: {b.uran} Uran mit 1 und {b.staebe} Kontrollstäbe mit einem Wert deiner Wahl, auf freie Plätze. Das kostet nichts. Wo das Uran liegt, entscheidest du. Zwei Uran, die sich erreichen, heben sich. Ein Stab auf 1 dazwischen verbindet nichts. Einen Frequenzwürfel aus dem Vorrat darfst du schon jetzt auf einen freien Platz legen, ebenfalls ohne Handgriff.
+          <b>Start.</b> Die Partie beginnt in der normalen Spielphase. {b.uran} Uran mit 1 und {b.staebe} Kontrollstäbe auf 1 liegen schon auf dem Brett, so wie das Level es festlegt. Zwei Uran, die sich erreichen, heben sich. Ein Stab auf 1 dazwischen verbindet nichts. Frequenzwürfel und weitere Verbraucher bleiben im Vorrat, bis du sie legst. Jedes Legen kostet einen Handgriff.
         </p>
         <p>
           <b>Handgriffe.</b> Ein Handgriff trägt ein Teil: erst antippen, dann den Zielort antippen. Wasser, Uran, Stäbe und Chips bleiben in ihrer Zone. Wasser kommt aus dem Fluss nur ans Ufer. Ein Frequenzwürfel oder ein Verbraucher darf auf jeden freien Platz. Ein neuer Frequenzwürfel beginnt bei 1. Berührt er beim Legen einen Frequenzwürfel oder einen Verbraucher, dessen Zahl nicht 1 ist, übernimmt er diese Zahl. Treffen mehrere verschiedene Zahlen zu, gilt die höchste. Zurückgelegte Würfel behalten Wert und Verseuchung. Einen Stab verstellen kostet auch einen Handgriff. Du hast {b.handgriffe} Handgriffe je Runde, ab der vierten Runde einer Schicht einen weniger, nie unter {b.minHandgriffe}.
@@ -104,7 +104,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           </li>
         ))}
       </ul>
-      <h3>Fluss, Strom und Aufbau</h3>
+      <h3>Fluss und Strom</h3>
       <ul className="legende">
         {(Object.keys(ABLAGE_TEXT) as (keyof typeof ABLAGE_TEXT)[]).map((a) => (
           <li key={a}>
@@ -162,7 +162,7 @@ export function Lieferschein({ s, onZu }: { s: GameState; onZu: () => void }) {
         {s.szenario === 'zufall'
           ? 'Zwölf Brettteile, verdeckt gemischt und mit einer zufälligen Seite nach oben gelegt. Was wo liegt, entscheidet, wo Dampf und Strom hinkommen und wo das Lager sicher ist.'
           : 'Neun Brettteile, immer gleich gelegt. Der Wärmetauscher rechts am Kern gibt die Wärme an die Turbine weiter, ohne sie zu verseuchen.'}
-        {s.phase === 'aufbau' ? ' Leg jetzt das Lager an: Tipp eine Kiste und dann einen freien Platz.' : ''}
+        {' Uran und Stäbe liegen schon auf dem Brett.'}
       </p>
       <ul className="lieferliste">
         {s.brett.teile.map((t) => {

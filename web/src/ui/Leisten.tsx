@@ -177,25 +177,6 @@ export function Ansage({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null
     )
   }
   const wichtig = (blick?.zeilen ?? []).filter((z) => z.ton !== 'info').slice(0, 3)
-  if (s.phase === 'aufbau') {
-    const fehlt = [s.kiste.uran ? `${s.kiste.uran} Uran` : '', s.kiste.stab ? `${s.kiste.stab} ${s.kiste.stab === 1 ? 'Stab' : 'Stäbe'}` : ''].filter(Boolean).join(' und ')
-    return (
-      <div className={`ansage gleich aufbau ${blick?.schmilzt ? 'alarm' : ''}`}>
-        <span className="gleich-zeile">
-          <span className="kopfwort">Aufbau</span>
-          <span className="satz">
-            {fehlt ? `Leg das Lager an: Tipp eine Kiste und dann einen freien Platz. Noch ${fehlt}. Uran darf auf jeden freien Platz.` : 'Alles liegt. Fahr die Anlage an, oder tipp Uran und Stäbe an, um sie umzulegen.'}
-          </span>
-        </span>
-        {wichtig.length > 0 && (
-          <span className="gleich-zeile">
-            <span className="kopfwort">Gleich</span>
-            <span className="satz">{wichtig.map((z) => z.text).join(' ')}</span>
-          </span>
-        )}
-      </div>
-    )
-  }
   const vorher = zuletzt.flatMap((x) => x.zeilen).filter((z) => z.ton === 'schlimm' || z.ton === 'warn').slice(-2)
   const zeigt = Boolean(blick && (blick.schritte.length > 0 || blick.wirkungen.length > 0))
   if (!blick?.schmilzt && wichtig.length === 0 && vorher.length === 0 && !zeigt) return null
@@ -225,10 +206,8 @@ export function Fuss({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; 
   const s = spiel.s as GameState
   const muss = mussUebergeben(s)
   const darf = darfUebergeben(s)
-  const aufbau = s.phase === 'aufbau'
-  const gesperrt = Boolean(spiel.film) || (s.phase !== 'spiel' && !aufbau)
+  const gesperrt = Boolean(spiel.film) || s.phase !== 'spiel'
   const leer = s.handgriffe <= 0 && !muss
-  const fertig = aufbau && s.kiste.uran === 0 && s.kiste.stab === 0
   return (
     <footer className="fuss">
       <Ansage spiel={spiel} tipp={tipp} onLog={onLog} />
@@ -240,19 +219,13 @@ export function Fuss({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; 
           </svg>
           <span className="wort">Rückgängig</span>
         </button>
-        <button className={`knopf uebergabe ${tipp?.knopf === 'uebergabe' ? 'zeigt' : ''} ${muss ? 'haupt' : ''} ${darf.ok ? '' : 'matt'}`} disabled={gesperrt || aufbau} onClick={spiel.uebergib}>
+        <button className={`knopf uebergabe ${tipp?.knopf === 'uebergabe' ? 'zeigt' : ''} ${muss ? 'haupt' : ''} ${darf.ok ? '' : 'matt'}`} disabled={gesperrt} onClick={spiel.uebergib}>
           <span className="lang">Schicht übergeben</span>
           <span className="kurz">Übergeben</span>
         </button>
-        {aufbau ? (
-          <button className={`knopf haupt ende-knopf ${fertig ? 'zeigt' : 'matt'}`} disabled={Boolean(spiel.film)} onClick={spiel.fertigAufbau}>
-            Anlage anfahren
-          </button>
-        ) : (
-          <button className={`knopf haupt ende-knopf ${muss ? 'matt' : ''} ${(tipp?.knopf === 'runde' || leer) && !gesperrt ? 'zeigt' : ''}`} disabled={gesperrt} onClick={spiel.beendeRunde}>
-            Runde beenden
-          </button>
-        )}
+        <button className={`knopf haupt ende-knopf ${muss ? 'matt' : ''} ${(tipp?.knopf === 'runde' || leer) && !gesperrt ? 'zeigt' : ''}`} disabled={gesperrt} onClick={spiel.beendeRunde}>
+          Runde beenden
+        </button>
       </div>
     </footer>
   )

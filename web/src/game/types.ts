@@ -14,7 +14,7 @@ export interface Stueck {
 /**
  * Was nicht auf dem Brett liegt: der Fluss, der Vorrat öffentlicher Frequenzwürfel,
  * der Vorrat der Frequenzwürfel des Kraftwerks, der Vorrat weiterer Verbraucher
- * und beim Aufbau die Kisten mit Uran und Stäben.
+ * und die leeren Kisten, aus denen früher das Lager kam.
  */
 export type Ablage = 'fluss' | 'vorrat' | 'vorrat-verbraucher' | 'kiste-uran' | 'kiste-stab'
 
@@ -51,7 +51,7 @@ export interface Brett {
   teile: TeilLage[]
 }
 
-export type Phase = 'aufbau' | 'spiel' | 'platzieren' | 'uebergabe' | 'ende'
+export type Phase = 'spiel' | 'platzieren' | 'uebergabe' | 'ende'
 
 export type OffenArt = 'kesselstein'
 
@@ -73,9 +73,9 @@ export interface Balance {
   frischeRunden: number
   minHandgriffe: number
   mindestRunden: number
-  /** Uran, das beim Aufbau aufs Brett kommt. Mehr gibt es nicht. */
+  /** Uran, das zu Beginn auf dem Brett liegt. Mehr gibt es nicht. */
   uran: number
-  /** Kontrollstäbe, die beim Aufbau aufs Brett kommen. */
+  /** Kontrollstäbe, die zu Beginn auf dem Brett liegen. */
   staebe: number
   /** Frequenzwürfel, die zu Beginn auf dem Brett liegen. */
   frequenzNetz: number
@@ -162,7 +162,7 @@ export interface GameState {
   phase: Phase
   brett: Brett
   plaetze: (Stueck | null)[]
-  /** Was beim Aufbau noch aufs Brett muss. */
+  /** Leer, sobald die Partie begonnen hat. Uran und Stäbe liegen dann auf dem Brett. */
   kiste: { uran: number; stab: number }
   fluss: { schwarz: number; gruen: number }
   /** Schadensmarker: Heizimpulse, die Uran am Maximum weiter bekommen hat. */
@@ -198,7 +198,7 @@ export interface GameState {
 export interface Zug {
   von: Ort
   nach: Ort
-  /** Wert eines Stabs, der aus der Kiste gelegt oder an seinem Platz verstellt wird (dann ist von gleich nach). */
+  /** Wert eines Stabs, der an seinem Platz verstellt wird (dann ist von gleich nach). */
   wert?: number
 }
 

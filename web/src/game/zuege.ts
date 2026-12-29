@@ -54,13 +54,8 @@ export const verbraucherImSpiel = (s: GameState): number => s.plaetze.filter((z)
 
 /** Was eine Ablage hergibt, oder warum nicht. */
 function ausAblage(s: GameState, a: Ablage): { teil: Teil } | { grund: string } {
-  if (a === 'kiste-uran' || a === 'kiste-stab') {
-    if (s.phase !== 'aufbau') return { grund: 'Die Kisten sind leer, das Lager ist angelegt.' }
-    if (a === 'kiste-uran') return s.kiste.uran > 0 ? { teil: 'uran' } : { grund: 'Alles Uran liegt schon auf dem Brett.' }
-    return s.kiste.stab > 0 ? { teil: 'stab' } : { grund: 'Alle Stäbe liegen schon auf dem Brett.' }
-  }
+  if (a === 'kiste-uran' || a === 'kiste-stab') return { grund: 'Uran und Stäbe liegen schon auf dem Brett.' }
   if (a === 'vorrat') return s.lager.frequenz.length > 0 || s.vorrat.netz > 0 ? { teil: 'elektrizitaet' } : { grund: 'Der Frequenzvorrat ist leer.' }
-  if (s.phase === 'aufbau') return { grund: 'Erst das Lager anlegen: Uran und Stäbe auf das Brett.' }
   if (a === 'fluss') return { teil: 'wasser' }
   if (verbraucherImSpiel(s) >= s.balance.maxVerbraucher) return { grund: `Es liegen schon ${s.balance.maxVerbraucher} Verbraucher auf dem Brett.` }
   return s.lager.verbraucher.length > 0 || s.vorrat.verbraucher > 0 ? { teil: 'netz' } : { grund: 'Der Vorrat weiterer Verbraucher ist leer.' }
@@ -68,14 +63,13 @@ function ausAblage(s: GameState, a: Ablage): { teil: Teil } | { grund: string } 
 
 /** Kann man hier etwas aufnehmen? Gibt den Grund zurück, wenn nicht. */
 export function quelleGrund(s: GameState, von: Ort): string | null {
-  if (s.phase !== 'spiel' && s.phase !== 'aufbau') return 'Gerade nicht.'
+  if (s.phase !== 'spiel') return 'Gerade nicht.'
   if (istAblage(von)) {
     const r = ausAblage(s, von)
     return 'grund' in r ? r.grund : null
   }
   const z = s.plaetze[von]
   if (!z) return 'Hier liegt nichts.'
-  if (s.phase === 'aufbau') return z.teil === 'uran' || z.teil === 'stab' ? null : 'Beim Aufbau legt man nur Uran und Stäbe.'
   return null
 }
 
@@ -85,11 +79,6 @@ export function zielGrund(s: GameState, von: Ort, nach: Ort, zone = zonen(s.bret
   const teil = istAblage(von) ? (ausAblage(s, von) as { teil?: Teil }).teil : s.plaetze[von]?.teil
   if (!teil) return 'Hier liegt nichts.'
   if (istAblage(von) && istAblage(nach)) return 'Von Ablage zu Ablage trägt niemand etwas.'
-  if (s.phase === 'aufbau') {
-    if (istAblage(nach)) return nach === `kiste-${teil}` ? null : 'Beim Aufbau kommt alles auf das Brett.'
-    if (nach < 0 || nach >= plaetzeZahl(s.brett)) return 'Kein Platz.'
-    return s.plaetze[nach] ? 'Der Platz ist belegt.' : null
-  }
   if (!istAblage(nach)) {
     if (nach < 0 || nach >= plaetzeZahl(s.brett)) return 'Kein Platz.'
     if (s.plaetze[nach]) return 'Der Platz ist belegt.'
@@ -126,28 +115,25 @@ const stabWert = (s: GameState, w: number | undefined): number => Math.min(s.bal
 /** Ein neuer Frequenzwürfel ohne passenden Nachbarn beginnt bei 1. */
 export const neueFrequenzWert = (b: GameState['balance']): number => b.minWert
 
-/** Den Wert eines liegenden Stabs ändern. Kostet im Spiel einen Handgriff, beim Aufbau nichts. */
+/** Den Wert eines liegenden Stabs ändern. Kostet einen Handgriff. */
 export function stelleStab(s: GameState, p: number, wert: number): Result {
   const z = s.plaetze[p]
   if (z?.teil !== 'stab') return { ok: false, grund: 'Hier liegt kein Stab.' }
-  if (s.phase !== 'spiel' && s.phase !== 'aufbau') return { ok: false, grund: 'Gerade nicht.' }
+  if (s.phase !== 'spiel') return { ok: false, grund: 'Gerade nicht.' }
   const k = stabWert(s, wert)
   if (k === z.wert) return { ok: false, grund: `Der Stab steht schon auf ${k}.` }
-  if (s.phase === 'spiel' && s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Beende die Runde.' }
+  if (s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Beende die Runde.' }
   const next = cloneState(s)
   next.plaetze[p] = { ...z, wert: k }
-  if (s.phase === 'spiel') {
-    next.handgriffe -= 1
-    next.angefasst = true
-  }
+  next.handgriffe -= 1
+  next.angefasst = true
   return { ok: true, state: next, text: `Stab auf ${k} gestellt.` }
 }
 
-/** Ein Handgriff: einen Chip von einem Ort an einen anderen tragen. Beim Aufbau kostet das nichts. Ist von gleich nach und ein Wert dabei, wird ein Stab verstellt. */
+/** Ein Handgriff: einen Chip von einem Ort an einen anderen tragen. Ist von gleich nach und ein Wert dabei, wird ein Stab verstellt. */
 export function ziehe(s: GameState, zug: Zug): Result {
   if (zug.von === zug.nach && typeof zug.von === 'number' && zug.wert !== undefined) return stelleStab(s, zug.von, zug.wert)
-  const aufbau = s.phase === 'aufbau'
-  if (!aufbau && s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Beende die Runde.' }
+  if (s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Beende die Runde.' }
   const q = quelleGrund(s, zug.von)
   if (q) return { ok: false, grund: q }
   const z = zielGrund(s, zug.von, zug.nach)
@@ -167,12 +153,6 @@ export function ziehe(s: GameState, zug: Zug): Result {
         stueck.verseucht = true
         text = 'Das Wasser bringt eine grüne Scheibe aus dem Fluss mit.'
       }
-    } else if (zug.von === 'kiste-uran') {
-      next.kiste.uran -= 1
-      stueck = { teil: 'uran', wert: 1, verseucht: false }
-    } else if (zug.von === 'kiste-stab') {
-      next.kiste.stab -= 1
-      stueck = { teil: 'stab', wert: stabWert(next, zug.wert), verseucht: false }
     } else if (zug.von === 'vorrat') {
       const zurueck = next.lager.frequenz.pop()
       if (zurueck) stueck = zurueck
@@ -208,14 +188,11 @@ export function ziehe(s: GameState, zug: Zug): Result {
     if (zug.nach === 'fluss') {
       if (stueck.verseucht) next.fluss.gruen += 1
       if (stueck.schmutzig || stueck.teil === 'schwarz') next.fluss.schwarz += 1
-    } else if (zug.nach === 'kiste-uran') next.kiste.uran += 1
-    else if (zug.nach === 'kiste-stab') next.kiste.stab += 1
-    else if (zug.nach === 'vorrat') next.lager.frequenz.push(stueck)
+    } else if (zug.nach === 'vorrat') next.lager.frequenz.push(stueck)
     else if (zug.nach === 'vorrat-verbraucher') next.lager.verbraucher.push(stueck)
+    else return { ok: false, grund: 'Dorthin kommt nichts zurück.' }
   } else next.plaetze[zug.nach] = stueck
-  if (!aufbau) {
-    next.handgriffe -= 1
-    next.angefasst = true
-  }
+  next.handgriffe -= 1
+  next.angefasst = true
   return { ok: true, state: next, text }
 }

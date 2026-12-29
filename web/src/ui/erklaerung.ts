@@ -7,7 +7,7 @@ export const TEIL_TEXT: Record<Teil, string> = {
   wasser:
     'Ein Würfel. Mit 1 ist er Wasser, ab 2 ist er Dampf. Neues Wasser kommt aus dem Fluss ans Ufer. Am Rundenende hebt Uran jeden Wasserwürfel, den es berührt, um 1, aber nur wenn das Uran höher ist als das Wasser. Uran 1 hebt Wasser 1 nicht. Uran senkt Wasser nie. Danach läuft die Änderung durch das Wasser weiter, auch durch einen Wärmetauscher, bis jeder erreichbare Wasserwürfel einmal dran war. Ein Würfel ändert sich dabei höchstens einmal. Uran wirkt nur über offene Kanten, nicht durch einen Wärmetauscher. An der Turbine gibt Dampf Wärme ab und hebt die Frequenz.',
   uran:
-    'Ein Würfel, der beim Aufbau mit 1 aufs Brett kommt. Jedes Uran, das es erreicht, hebt es um 1: direkt daneben, oder über einen Stab, den beide berühren, wenn die Quelle weniger zeigt als der Stab. Ohne solchen Impuls kühlt es um 1, nicht unter 1. Auf 6 bleibt es stehen. Jeder weitere Heizimpuls gibt einen Schadensmarker. Die Wärme geht nicht ins Wasser. Jedes Uran mit mindestens einem Impuls zählt für den Brennstoff. Bewegen darf man es bei jedem Wert.',
+    'Ein Würfel, der zu Beginn mit 1 auf dem Brett liegt. Jedes Uran, das es erreicht, hebt es um 1: direkt daneben, oder über einen Stab, den beide berühren, wenn die Quelle weniger zeigt als der Stab. Ohne solchen Impuls kühlt es um 1, nicht unter 1. Auf 6 bleibt es stehen. Jeder weitere Heizimpuls gibt einen Schadensmarker. Die Wärme geht nicht ins Wasser. Jedes Uran mit mindestens einem Impuls zählt für den Brennstoff. Bewegen darf man es bei jedem Wert.',
   elektrizitaet:
     'Ein Frequenzwürfel. Ein neuer beginnt bei 1. Berührt er beim Legen einen Frequenzwürfel oder einen Verbraucher, dessen Zahl nicht 1 ist, übernimmt er diese Zahl. Treffen mehrere verschiedene Zahlen zu, gilt die höchste. Zurückgelegte Würfel behalten Wert und Verseuchung. Dampf an einer Turbine hebt den niedrigsten Frequenzwürfel, der auf einem der drei Plätze dieser Turbine liegt. Ein Würfel daneben steigt dadurch nicht. Danach senkt ein Verbraucher einen berührten Frequenzwürfel um 1, aber nur wenn der Verbraucher mindestens eins niedriger ist. Gleiche Werte ändern nichts. Er hebt ihn nie. Die Änderung läuft als Welle weiter, bis jeder erreichbare Frequenzwürfel einmal dran war. Ein Würfel ändert sich dabei höchstens einmal. Steht ein berührter Würfel danach auf 1 oder 6, wird der Verbraucher zerstört.',
   stab:
@@ -22,10 +22,10 @@ export const prozent = (p: number): string => (p > 0 && p < 0.01 ? 'unter 1 %' :
 export const ABLAGE_TEXT: Record<Ablage, string> = {
   fluss:
     'Aus dem Fluss holst du Wasser, so viel du willst. Liegt dort ein schwarzer Chip, bringt das Wasser ihn mit und wird beim ersten Kochen zu Kesselstein. Liegt dort eine grüne Scheibe, ist das Wasser verseucht. Wasser und saubere schwarze Chips dürfen hinein. Der Fluss ist die Natur: Liegen dort mehr grüne Scheiben als die Umweltgrenze, wirft man sie am Rundenende wie Münzen. Zeigen mehr Kopf als die Grenze, ist die Partie verloren.',
-  vorrat: 'Ein Frequenzwürfel. Ein neuer beginnt bei 1. Berührt er beim Legen einen Frequenzwürfel oder einen Verbraucher, dessen Zahl nicht 1 ist, übernimmt er diese Zahl. Treffen mehrere verschiedene Zahlen zu, gilt die höchste. Ein zurückgelegter behält seinen Wert. Schon beim Anlegen des Lagers darf er auf einen freien Platz, dann ohne Handgriff. Danach kostet das Legen einen Handgriff.',
+  vorrat: 'Ein Frequenzwürfel. Ein neuer beginnt bei 1. Berührt er beim Legen einen Frequenzwürfel oder einen Verbraucher, dessen Zahl nicht 1 ist, übernimmt er diese Zahl. Treffen mehrere verschiedene Zahlen zu, gilt die höchste. Ein zurückgelegter behält seinen Wert. Das Legen kostet einen Handgriff.',
   'vorrat-verbraucher': 'Ein weiterer Verbraucher. Er kommt mit 3 auf einen freien Platz. Er muss keinen Frequenzwürfel berühren. Höchstens so viele Verbraucher, wie das Büro erlaubt, liegen zugleich auf dem Brett. Zerstörte kommen nicht zurück. Zurückgelegte behalten ihren Wert.',
-  'kiste-uran': 'Beim Aufbau kommt alles Uran der Partie aufs Brett, mit 1. Mehr gibt es nicht. Wo es liegt, entscheidest du. Zwei Uran, die sich erreichen, heben sich.',
-  'kiste-stab': 'Beim Aufbau kommen die Kontrollstäbe aufs Brett, mit einem Wert deiner Wahl. Ein Stab auf 1 verbindet nichts.',
+  'kiste-uran': 'Alles Uran der Partie liegt schon zu Beginn auf dem Brett, mit 1. Mehr gibt es nicht. Zwei Uran, die sich erreichen, heben sich.',
+  'kiste-stab': 'Die Kontrollstäbe liegen schon zu Beginn auf dem Brett, auf 1. Ein Stab auf 1 verbindet nichts. Verstellen kostet einen Handgriff.',
 }
 
 export const ABLAGE_TITEL: Record<Ablage, string> = {
@@ -93,7 +93,7 @@ export function ortInfo(s: GameState, o: Ort): Info {
   }
   absaetze.push(...lage)
   const grund = z ? quelleGrund(s, o) : null
-  return { titel: z ? stueckName(z) : 'Freier Platz', hinweis: (s.phase === 'spiel' || s.phase === 'aufbau') && grund ? grund : undefined, absaetze }
+  return { titel: z ? stueckName(z) : 'Freier Platz', hinweis: s.phase === 'spiel' && grund ? grund : undefined, absaetze }
 }
 
 export const NETZ_TEXT =

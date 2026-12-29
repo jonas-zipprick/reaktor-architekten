@@ -1,8 +1,8 @@
-import { offeneNachbarn, ortVon, plaetzeZahl, seiteVon, uranWirkt, warmeNachbarn, zonen } from './brett.ts'
-import { antreten, aufbauFertig, beendeWennNetzlos, darfUebergeben, rundeBeenden, stilllegen, uebergeben } from './partie.ts'
+import { offeneNachbarn, plaetzeZahl, uranWirkt, warmeNachbarn, zonen } from './brett.ts'
+import { antreten, beendeWennNetzlos, darfUebergeben, rundeBeenden, stilllegen, uebergeben } from './partie.ts'
 import { nextInt } from './rng.ts'
 import { beruehrtTurbine, freieNachbarn, frequenzOrte, naturRisiko, verbunden, verbraucherOrte } from './runde.ts'
-import type { GameState, Ort, Stueck, Zug } from './types.ts'
+import type { GameState, Ort, Zug } from './types.ts'
 import { quelleGrund, ziehe, zielGrund } from './zuege.ts'
 
 export type BotArt = 'vorsichtig' | 'gierig' | 'wechselnd' | 'planlos'
@@ -298,44 +298,6 @@ export function plane(s: GameState, art: BotArt): GameState {
   return x
 }
 
-/**
- * Aufbau: Gibt es einen Lagerhof, kommen zwei Uran auf 0 und 4, Stäbe auf 1 dazwischen. Uran darf kein anderes Uran berühren.
- * Was übrig ist, kommt auf ruhige Plätze abseits von Kern, Turbine, Netz und Ufer.
- */
-export function botAufbau(s: GameState): GameState {
-  let x = s
-  const lege = (von: 'kiste-uran' | 'kiste-stab', nach: number) => {
-    const r = ziehe(x, { von, nach, wert: 1 })
-    if (r.ok) x = r.state
-    return r.ok
-  }
-  const hof = x.brett.teile.find((l) => seiteVon(l)?.lagerhof)
-  if (hof) {
-    const muster: [number, Stueck['teil']][] = [[0, 'uran'], [1, 'stab'], [4, 'uran'], [3, 'stab'], [2, 'stab']]
-    for (const [l, teil] of muster) {
-      const p = ortVon(x.brett.breite, hof, l)
-      if (x.plaetze[p]) continue
-      if (teil === 'uran' && x.kiste.uran > 0) lege('kiste-uran', p)
-      if (teil === 'stab' && x.kiste.stab > 0) lege('kiste-stab', p)
-    }
-  }
-  const b = x.brett
-  const ecken = new Set(b.turbinen.flat())
-  const ruhig = (p: number) => !x.plaetze[p] && !b.kern[p] && !ecken.has(p) && !b.ufer[p]
-  for (let p = 0; p < plaetzeZahl(b) && x.kiste.uran > 0; p++) {
-    if (!ruhig(p) || offeneNachbarn(b, p).some((q) => x.plaetze[q]?.teil === 'uran')) continue
-    lege('kiste-uran', p)
-  }
-  for (let p = 0; p < plaetzeZahl(b) && x.kiste.stab > 0; p++) if (ruhig(p)) lege('kiste-stab', p)
-  for (let p = 0; p < plaetzeZahl(b) && (x.kiste.uran > 0 || x.kiste.stab > 0); p++) {
-    if (x.plaetze[p]) continue
-    if (x.kiste.uran > 0) lege('kiste-uran', p)
-    else lege('kiste-stab', p)
-  }
-  const r = aufbauFertig(x)
-  return r.ok ? r.state : x
-}
-
 export function willUebergeben(s: GameState, art: BotArt): boolean {
   if (!darfUebergeben(s).ok) return false
   const st = stil(s, art)
@@ -351,7 +313,6 @@ export function botZug(s: GameState, art: BotArt): GameState {
   // Eine Anlage, die nach doppelt so vielen Runden wie üblich noch läuft, hat sich festgefahren: Bots legen sie still.
   if (s.runde > STILLLEGEN_AB && (s.phase === 'spiel' || s.phase === 'uebergabe')) return stilllegen(s)
   if (s.phase === 'uebergabe') return antreten(s)
-  if (s.phase === 'aufbau') return botAufbau(s)
   if (s.phase !== 'spiel') return s
   if (willUebergeben(s, art)) {
     const r = uebergeben(s, true)

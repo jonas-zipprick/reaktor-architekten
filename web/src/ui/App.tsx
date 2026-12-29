@@ -45,7 +45,7 @@ export function App() {
     setOffen(szenario !== 'lehre' ? 'lieferung' : null)
   }
 
-  const lehrt = Boolean(s && s.szenario === 'lehre' && !einst.einfuehrungFertig && (s.phase === 'spiel' || s.phase === 'platzieren' || s.phase === 'aufbau'))
+  const lehrt = Boolean(s && s.szenario === 'lehre' && !einst.einfuehrungFertig && (s.phase === 'spiel' || s.phase === 'platzieren'))
   const tipp = useMemo(() => (lehrt && s && !film ? naechsterTipp(s, blick?.schmilzt ?? false) : null), [lehrt, s, film, blick])
 
   const { hand, weiter, legZurueck, zurueck, beendeRunde } = spiel

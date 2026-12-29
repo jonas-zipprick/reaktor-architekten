@@ -15,7 +15,7 @@ export interface Tipp {
 /** Alles Wichtige kam einmal vor, Wassili hält sich ab jetzt heraus. */
 export const istEingefuehrt = (s: GameState): boolean => verbunden(s) && s.stats.abbrand > 0 && s.stats.schichtBuch.length > 0
 
-const geht = (s: GameState, von: Ort, nach: Ort) => (s.phase === 'aufbau' || s.handgriffe > 0) && zielGrund(s, von, nach) === null
+const geht = (s: GameState, von: Ort, nach: Ort) => s.handgriffe > 0 && zielGrund(s, von, nach) === null
 
 const anTurbinePlatz = (b: Brett, p: number) => b.turbinen.some((e) => e.includes(p))
 
@@ -94,26 +94,6 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
   }
   const B = s.brett
   const P = s.plaetze
-  if (s.phase === 'aufbau') {
-    if (s.kiste.uran === 0 && s.kiste.stab === 0) return null
-    const ziel = LEHR.uran.find((p) => P[p] === null)
-    if (ziel !== undefined && s.kiste.uran > 0 && geht(s, 'kiste-uran', ziel)) {
-      return ziel === LEHR.uran[0]
-        ? { text: 'Leg zuerst das Lager an. Trag ein Uran auf den leuchtenden Platz im Reaktorkern. Zwei Uran direkt nebeneinander würden sich jede Runde weiter hochschaukeln.', von: 'kiste-uran', nach: ziel }
-        : { text: 'Noch ein Uran, ein Platz weiter. Dazwischen bleibt die Lücke. Über die Lücke wirken die beiden nicht.', von: 'kiste-uran', nach: ziel }
-    }
-    if (P[LEHR.luecke] === null && s.kiste.stab > 0 && geht(s, 'kiste-stab', LEHR.luecke)) {
-      return { text: 'Trag einen Stab in die Lücke. Auf 1 lässt er nichts durch. Der zweite Stab darf auf einen freien Platz, der kein Uran berührt.', von: 'kiste-stab', nach: LEHR.luecke, wert: 1 }
-    }
-    if (s.kiste.stab > 0) {
-      const kunden = P.flatMap((z, p) => (z?.teil === 'netz' ? [p] : []))
-      const freq = P.flatMap((z, p) => (z?.teil === 'elektrizitaet' ? [p] : []))
-      const aufWeg = (p: number) => freq.some((f) => kunden.some((k) => schritte(B, f, p) + schritte(B, p, k) === schritte(B, f, k)))
-      const frei = [23, 22, 11, 17, 12, 24].find((p) => P[p] === null && !aufWeg(p) && geht(s, 'kiste-stab', p)) ?? P.findIndex((z, p) => z === null && offeneNachbarn(B, p).every((q) => P[q]?.teil !== 'uran') && !B.ufer[p])
-      if (frei >= 0 && geht(s, 'kiste-stab', frei)) return { text: 'Der zweite Stab kommt auf einen ruhigen Platz. Dann fährst du die Anlage an.', von: 'kiste-stab', nach: frei, wert: 1 }
-    }
-    return null
-  }
   if (s.phase !== 'spiel') return null
   const uran = P.flatMap((z, p) => (z?.teil === 'uran' ? [p] : []))
   const staebe = P.flatMap((z, p) => (z?.teil === 'stab' ? [p] : []))
@@ -125,7 +105,7 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
 
   const luecke = P[LEHR.luecke]
   if (uran.length >= 2 && luecke?.teil === 'stab' && luecke.wert === 1 && s.handgriffe > 0) {
-    return { text: 'Dreh den Stab in der Lücke auf 4: Tipp ihn an und wähl die 4. Uran unter 4 wirkt durch ihn hindurch und hebt das andere. Ohne Impuls kühlt Uran um 1. Auf 4 bleibt ein Paar deshalb im Wechsel, und jedes Uran mit Impuls zählt für den Brennstoff.', von: LEHR.luecke, nach: LEHR.luecke, wert: 4 }
+    return { text: 'Das Uran liegt schon im Kern, mit einer Lücke dazwischen. Der Stab in der Lücke steht auf 1 und lässt nichts durch. Dreh ihn auf 4: Tipp ihn an und wähl die 4. Uran unter 4 wirkt durch ihn hindurch und hebt das andere. Ohne Impuls kühlt Uran um 1. Auf 4 bleibt ein Paar deshalb im Wechsel, und jedes Uran mit Impuls zählt für den Brennstoff.', von: LEHR.luecke, nach: LEHR.luecke, wert: 4 }
   }
 
   const ecke = B.turbinen[0] ?? []
