@@ -35,6 +35,23 @@ export function uranUeberStab(s: GameState, p: number, plaetze = s.plaetze): boo
   return false
 }
 
+/**
+ * Verbundenes Uran bleibt ohne Impuls stehen, solange ein verbindender Stab nicht niedriger ist
+ * als mindestens eines der Uran, die diesen Stab berühren. Ist der Stab niedriger, kühlt das Uran.
+ */
+export function stabHaeltKuehlung(s: GameState, p: number, plaetze = s.plaetze): boolean {
+  if (!istUran(plaetze[p])) return false
+  for (const q of offeneNachbarn(s.brett, p)) {
+    if (plaetze[q]?.teil !== 'stab') continue
+    const andere = offeneNachbarn(s.brett, q).filter((r) => r !== p && istUran(plaetze[r]))
+    if (!andere.length) continue
+    const stab = plaetze[q]!.wert
+    const niedriger = stab < plaetze[p]!.wert || andere.some((r) => stab < plaetze[r]!.wert)
+    if (!niedriger) return true
+  }
+  return false
+}
+
 /** Uran, das Uran auf p in diesem Takt hebt. Jedes Quell-Uran zählt höchstens einmal. */
 export function uranQuellen(s: GameState, p: number, plaetze = s.plaetze): number[] {
   const out = new Set<number>()
@@ -224,7 +241,7 @@ function phaseUran(s: GameState, buch: Laufbuch): Map<number, number> {
         steigt++
         orte.push(p)
       }
-    } else if (z.wert > s.balance.minWert && !uranUeberStab(s, p, vorher)) {
+    } else if (z.wert > s.balance.minWert && !stabHaeltKuehlung(s, p, vorher)) {
       u.wert = Math.max(s.balance.minWert, z.wert - s.balance.uranKuehlung)
       buch.aendere(p, `−${z.wert - u.wert} ohne Impuls`, u.wert - z.wert)
       kuehlt++

@@ -4,7 +4,7 @@ import { DEFAULT_BALANCE } from './config.ts'
 import { LEHR, neuePartie, rundeBeenden, stilllegen } from './partie.ts'
 import { spielePartie } from './report.ts'
 import { naturRisiko, rundenEndeA, rundenEndeB } from './runde.ts'
-import { simulationsTakt, uranQuellen, uranUeberStab, wertSumme } from './simulation.ts'
+import { simulationsTakt, stabHaeltKuehlung, uranQuellen, uranUeberStab, wertSumme } from './simulation.ts'
 import { alsPartie } from './storage.ts'
 import type { Balken, GameState, Stueck, Teil } from './types.ts'
 import { quelleGrund, ziehe, zielGrund } from './zuege.ts'
@@ -525,31 +525,56 @@ describe('Konstruktionen', () => {
     expect(m.plaetze[8]!.wert).toBe(4)
   })
 
-  it('über einen Stab verbundenes Uran kühlt nicht, alleinstehendes schon', () => {
-    const verbunden = leer()
-    verbunden.plaetze[6] = st('uran', 4)
-    verbunden.plaetze[7] = st('stab', 4)
-    verbunden.plaetze[8] = st('uran', 4)
-    verbunden.plaetze[1] = st('wasser', 2)
-    expect(uranUeberStab(verbunden, 6)).toBe(true)
-    expect(uranUeberStab(verbunden, 8)).toBe(true)
-    expect(uranQuellen(verbunden, 6)).toEqual([])
-    const nach = takt(verbunden)
-    expect(nach.plaetze[6]!.wert).toBe(4)
-    expect(nach.plaetze[8]!.wert).toBe(4)
+  it('verbundenes Uran kühlt nur, wenn der Stab niedriger ist als eines der Uran', () => {
+    const gleich = leer()
+    gleich.plaetze[6] = st('uran', 4)
+    gleich.plaetze[7] = st('stab', 4)
+    gleich.plaetze[8] = st('uran', 4)
+    gleich.plaetze[1] = st('wasser', 2)
+    expect(uranUeberStab(gleich, 6)).toBe(true)
+    expect(uranUeberStab(gleich, 8)).toBe(true)
+    expect(stabHaeltKuehlung(gleich, 6)).toBe(true)
+    expect(uranQuellen(gleich, 6)).toEqual([])
+    const nachGleich = takt(gleich)
+    expect(nachGleich.plaetze[6]!.wert).toBe(4)
+    expect(nachGleich.plaetze[8]!.wert).toBe(4)
+
+    const niedriger = leer()
+    niedriger.plaetze[6] = st('uran', 4)
+    niedriger.plaetze[7] = st('stab', 3)
+    niedriger.plaetze[8] = st('uran', 4)
+    expect(uranUeberStab(niedriger, 6)).toBe(true)
+    expect(stabHaeltKuehlung(niedriger, 6)).toBe(false)
+    expect(uranQuellen(niedriger, 6)).toEqual([])
+    const nachNiedriger = takt(niedriger)
+    expect(nachNiedriger.plaetze[6]!.wert).toBe(3)
+    expect(nachNiedriger.plaetze[8]!.wert).toBe(3)
 
     const stabEins = leer()
     stabEins.plaetze[6] = st('uran', 4)
     stabEins.plaetze[7] = st('stab', 1)
     stabEins.plaetze[8] = st('uran', 4)
     const nachEins = takt(stabEins)
-    expect(nachEins.plaetze[6]!.wert).toBe(4)
-    expect(nachEins.plaetze[8]!.wert).toBe(4)
+    expect(nachEins.plaetze[6]!.wert).toBe(3)
+    expect(nachEins.plaetze[8]!.wert).toBe(3)
+
+    const einsHoeher = leer()
+    einsHoeher.plaetze[6] = st('uran', 4)
+    einsHoeher.plaetze[7] = st('stab', 3)
+    einsHoeher.plaetze[8] = st('uran', 3)
+    expect(uranQuellen(einsHoeher, 6)).toEqual([])
+    expect(uranQuellen(einsHoeher, 8)).toEqual([])
+    expect(stabHaeltKuehlung(einsHoeher, 6)).toBe(false)
+    expect(stabHaeltKuehlung(einsHoeher, 8)).toBe(false)
+    const nachEinsHoeher = takt(einsHoeher)
+    expect(nachEinsHoeher.plaetze[6]!.wert).toBe(3)
+    expect(nachEinsHoeher.plaetze[8]!.wert).toBe(2)
 
     const allein = leer()
     allein.plaetze[6] = st('uran', 4)
     allein.plaetze[7] = st('stab', 4)
     expect(uranUeberStab(allein, 6)).toBe(false)
+    expect(stabHaeltKuehlung(allein, 6)).toBe(false)
     expect(takt(allein).plaetze[6]!.wert).toBe(3)
 
     const ohneStab = leer()

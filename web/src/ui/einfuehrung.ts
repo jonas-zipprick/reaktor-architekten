@@ -119,12 +119,12 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
   }
   if (schmilzt) {
     const offen = staebe.find((r) => P[r]!.wert > 1 && uran.some((u) => offeneNachbarn(B, r).includes(u)))
-    if (offen !== undefined && s.handgriffe > 0) return { text: 'Ohne Eingriff schmilzt der Kern am Rundenende. Dreh den Stab auf 1, dann lässt er nichts mehr durch. Das verbundene Uran kühlt nicht ab, es steigt aber nicht weiter.', von: offen, nach: offen, wert: 1 }
+    if (offen !== undefined && s.handgriffe > 0) return { text: 'Ohne Eingriff schmilzt der Kern am Rundenende. Dreh den Stab auf 1, dann lässt er nichts mehr durch. Weil der Stab dann niedriger ist als das Uran, kühlt das verbundene Uran ab.', von: offen, nach: offen, wert: 1 }
   }
 
   const luecke = P[LEHR.luecke]
   if (uran.length >= 2 && luecke?.teil === 'stab' && luecke.wert === 1 && s.handgriffe > 0) {
-    return { text: 'Das Uran liegt im Kern, mit einer Lücke dazwischen. Der Stab in der Lücke steht auf 1 und lässt nichts durch. Dreh ihn auf 4: Tipp ihn an und wähl die 4. Uran unter 4 wirkt durch ihn hindurch und hebt das andere. Verbundenes Uran kühlt nicht ab. Auf 4 steigt das Paar deshalb bis 4 und bleibt stehen. Jedes Uran mit Impuls zählt für den Brennstoff.', von: LEHR.luecke, nach: LEHR.luecke, wert: 4 }
+    return { text: 'Das Uran liegt im Kern, mit einer Lücke dazwischen. Der Stab in der Lücke steht auf 1 und lässt nichts durch. Dreh ihn auf 4: Tipp ihn an und wähl die 4. Uran unter 4 wirkt durch ihn hindurch und hebt das andere. Steht der Stab auf 4 und das Uran auch, ist der Stab nicht niedriger, und das verbundene Uran kühlt nicht. Auf 4 steigt das Paar deshalb bis 4 und bleibt stehen. Jedes Uran mit Impuls zählt für den Brennstoff.', von: LEHR.luecke, nach: LEHR.luecke, wert: 4 }
   }
 
   const ecke = B.turbinen[0] ?? []

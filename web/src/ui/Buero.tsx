@@ -31,7 +31,7 @@ const WERTE: Record<keyof Balance, string> = {
   angleichSchwelle: 'Angleichung ab Unterschied',
   angleichMenge: 'Übertragene Punkte',
   uranSchub: 'Uranverstärkung',
-  uranKuehlung: 'Uranabkühlung ohne Impuls und ohne Stabverbindung',
+  uranKuehlung: 'Uranabkühlung ohne Impuls',
   brennstoffTeiler: 'Impulse je Brennstoff',
   turbinenLeistung: 'Turbinenleistung',
   verbraucherKosten: 'Frequenzpunkte je Verbraucher',
