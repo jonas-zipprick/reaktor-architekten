@@ -35,7 +35,7 @@ function teilVon(b: BrettT, p: number): number {
 /** Fläche für Brett und Ablagen. Tippen, Ziehen, langes Drücken und Rechtsklick laufen hier zusammen. */
 export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & { children?: ReactNode }) {
   const { s, hand, film, ziele } = spiel
-  const druck = useRef<{ ort: Ort; x: number; y: number; gezogen: boolean; aufgenommen: boolean; lang?: ReturnType<typeof setTimeout>; fertig?: boolean } | null>(null)
+  const druck = useRef<{ ort: Ort; x: number; y: number; gezogen: boolean; aufgenommen: boolean; lang?: ReturnType<typeof setTimeout>; langGedrueckt?: boolean } | null>(null)
 
   const ortBei = (x: number, y: number): Ort | null => {
     const el = document.elementFromPoint(x, y)?.closest('[data-ort]')
@@ -97,15 +97,15 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & 
     const d: NonNullable<typeof druck.current> = { ort: o, x: e.clientX, y: e.clientY, gezogen: false, aufgenommen: false }
     d.lang = setTimeout(() => {
       if (druck.current !== d || d.gezogen) return
-      d.fertig = true
-      onInfo(o)
+      // Das Blatt erst beim Loslassen öffnen. Sonst liegt es über dem Brett und ein späteres Ziehen kommt nicht mehr an.
+      d.langGedrueckt = true
     }, 550)
     druck.current = d
   }
 
   const bewegt = (e: RPointerEvent) => {
     const d = druck.current
-    if (!d || d.fertig) return
+    if (!d) return
     const weg = Math.hypot(e.clientX - d.x, e.clientY - d.y)
     if (weg > LANG_SCHWELLE) clearTimeout(d.lang)
     if (weg >= ZUG_SCHWELLE) beginneZug(d)
@@ -116,11 +116,11 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & 
     druck.current = null
     if (!d) return
     clearTimeout(d.lang)
-    if (d.fertig) return
     const weg = Math.hypot(e.clientX - d.x, e.clientY - d.y)
     // Unter der Schwelle bleibt es ein Tipp, auch wenn der Finger auf dem Nachbarfeld loslässt.
     if (!d.gezogen && weg < ZUG_SCHWELLE) {
-      tippe(d.ort)
+      if (d.langGedrueckt) onInfo(d.ort)
+      else tippe(d.ort)
       return
     }
     if (!d.gezogen) beginneZug(d)
