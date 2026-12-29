@@ -372,6 +372,7 @@ function welle(
   art: Wirkung['art'],
   satz: string,
   waermeWandert = false,
+  eigenerTitel?: string,
 ): void {
   const b = s.balance
   const wirk: Wirkung[] = []
@@ -432,11 +433,14 @@ function welle(
     }
     rand = naechste
   }
-  if (wirk.length) buch.welleDazu([{ text: satz, ton: 'info' }], orte, wirk)
+  if (!wirk.length) return
+  const zeilen = [{ text: satz, ton: 'info' as const }]
+  if (eigenerTitel) buch.schritt(eigenerTitel, zeilen, orte, [], wirk)
+  else buch.welleDazu(zeilen, orte, wirk)
 }
 
-function phaseWasserWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
-  welle(s, buch, geaendert, istWasser, (p) => warmeNachbarn(s.brett, p), 'wasser', 'Die Änderung läuft durch das Wasser weiter, auch durch einen Wärmetauscher, bis jeder erreichbare Wasserwürfel einmal dran war. Erwärmt ein Wasser dabei ein benachbartes Wasser, kühlt es selbst um die Stufen, um die der Nachbar wirklich steigt.', true)
+function phaseWasserWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>, eigenerTitel?: string): void {
+  welle(s, buch, geaendert, istWasser, (p) => warmeNachbarn(s.brett, p), 'wasser', 'Die Änderung läuft durch das Wasser weiter, auch durch einen Wärmetauscher, bis jeder erreichbare Wasserwürfel einmal dran war. Erwärmt ein Wasser dabei ein benachbartes Wasser, kühlt es selbst um die Stufen, um die der Nachbar wirklich steigt.', true, eigenerTitel)
 }
 
 function phaseTurbine(s: GameState, buch: Laufbuch): { wasser: Set<number>; frequenz: Set<number> } {
@@ -651,7 +655,7 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
     phaseUeberschuss(s, buch, impulse)
     const wasserGeaendert = new Set<number>()
     phaseWasserUran(s, buch, wasserGeaendert)
-    phaseWasserWelle(s, buch, wasserGeaendert)
+    phaseWasserWelle(s, buch, wasserGeaendert, 'Wasser gibt Wärme weiter')
     const turbine = phaseTurbine(s, buch)
     phaseWasserWelle(s, buch, turbine.wasser)
     phaseFrequenzWelle(s, buch, turbine.frequenz)

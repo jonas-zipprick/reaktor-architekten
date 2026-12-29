@@ -185,6 +185,24 @@ describe('Simulation', () => {
     expect(n.plaetze[19]!.wert).toBeGreaterThanOrEqual(1)
   })
 
+  it('nach dem Uran zeigt der Takt zuerst das erwärmte Wasser und danach die Weitergabe', () => {
+    const s = leer()
+    s.plaetze[6] = st('uran', 1)
+    s.plaetze[7] = st('uran', 1)
+    s.plaetze[8] = st('wasser', 1)
+    s.plaetze[9] = st('wasser', 1)
+    const lauf = simulationsTakt(s, { leise: false, wurf: false })
+    const titel = lauf.steps.map((schritt) => schritt.titel)
+    const heizen = lauf.steps.find((schritt) => schritt.titel === 'Wasser am Uran')
+    const weiter = lauf.steps.find((schritt) => schritt.titel === 'Wasser gibt Wärme weiter')
+    expect(titel.indexOf('Wasser gibt Wärme weiter')).toBe(titel.indexOf('Wasser am Uran') + 1)
+    expect(heizen?.nachher.plaetze[7]?.wert).toBe(1)
+    expect(heizen?.nachher.plaetze[8]?.wert).toBe(2)
+    expect(heizen?.nachher.plaetze[9]?.wert).toBe(1)
+    expect(weiter?.nachher.plaetze[8]?.wert).toBe(1)
+    expect(weiter?.nachher.plaetze[9]?.wert).toBe(2)
+  })
+
   it('die Wasserwelle dreht jeden erreichbaren Wasserwürfel einmal, auch bei Unterschied 1', () => {
     const s = leer()
     s.plaetze[7] = st('uran', 5)
