@@ -174,10 +174,38 @@ describe('Simulation', () => {
     s.plaetze[2] = st('elektrizitaet', 4)
     s.plaetze[7] = st('netz', 2)
     const titel = simulationsTakt(s, { leise: false, wurf: false }).steps.map((schritt) => schritt.titel)
+    const turbine = titel.indexOf('Turbinen')
+    expect(titel[turbine + 1]).toBe('Wasserwelle')
+    expect(titel[turbine + 2]).toBe('Frequenzwelle')
     const wurf = titel.indexOf('Verbraucherbedarf')
-    expect(wurf).toBeGreaterThan(titel.indexOf('Turbinen'))
+    expect(wurf).toBe(turbine + 3)
     expect(titel[wurf + 1]).toBe('Verbraucher an der Frequenz')
     expect(titel[wurf + 2]).toBe('Frequenzwelle')
+    expect(titel.filter((name) => name === 'Frequenzwelle')).toHaveLength(2)
+  })
+
+  it('die Turbine startet eine Frequenzwelle, bevor Verbraucher senken', () => {
+    const s = leer({ turbinen: [[1, 2, 8]] })
+    s.plaetze[1] = st('wasser', 3)
+    s.plaetze[2] = st('elektrizitaet', 3)
+    s.plaetze[3] = st('elektrizitaet', 1)
+    const lauf = simulationsTakt(s, { leise: false, wurf: false })
+    const wellen = lauf.steps.filter((schritt) => schritt.titel === 'Frequenzwelle')
+    expect(wellen).toHaveLength(2)
+    expect(wellen[0].nachher.plaetze[2]?.wert).toBe(4)
+    expect(wellen[0].nachher.plaetze[3]?.wert).toBe(2)
+    expect(lauf.steps.findIndex((schritt) => schritt.titel === 'Frequenzwelle')).toBeLessThan(lauf.steps.findIndex((schritt) => schritt.titel === 'Verbraucher an der Frequenz'))
+  })
+
+  it('nach dem Ufer läuft die Wasserwelle von den gekühlten Würfeln', () => {
+    const s = leer({ ufer: true, hoehe: 4, breite: 6 })
+    s.plaetze[19] = st('wasser', 3)
+    s.plaetze[13] = st('wasser', 3)
+    const lauf = simulationsTakt(s, { leise: false, wurf: false })
+    const titel = lauf.steps.map((schritt) => schritt.titel)
+    expect(titel[titel.indexOf('Ufer') + 1]).toBe('Wasserwelle')
+    expect(lauf.state.plaetze[19]!.wert).toBe(2)
+    expect(lauf.state.plaetze[13]!.wert).toBe(2)
   })
 
   it('ein Verbraucher senkt die Frequenz nur, wenn er mindestens eins niedriger ist', () => {
@@ -360,7 +388,8 @@ describe('Simulation', () => {
     s.plaetze[7] = st('elektrizitaet', 2)
     const n = takt(s)
     expect(n.plaetze[1]!.wert).toBe(3)
-    expect(wertSumme(n, 'elektrizitaet')).toBe(5)
+    expect(n.plaetze[2]!.wert + n.plaetze[7]!.wert).toBe(6)
+    expect(wertSumme(n, 'elektrizitaet')).toBe(6)
   })
 
   it('zwei Verbraucher an einem Frequenzwürfel: der kleinere Platz zieht zuerst, der Würfel nur einmal', () => {

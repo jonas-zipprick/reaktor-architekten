@@ -334,7 +334,7 @@ function phaseWasserWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>):
   welle(s, buch, geaendert, istWasser, (p) => warmeNachbarn(s.brett, p), 'wasser', 'Wasserwelle', 'Die Änderung läuft durch das Wasser weiter, auch durch einen Wärmetauscher, bis jeder erreichbare Wasserwürfel einmal dran war.')
 }
 
-function phaseTurbine(s: GameState, buch: Laufbuch): void {
+function phaseTurbine(s: GameState, buch: Laufbuch): { wasser: Set<number>; frequenz: Set<number> } {
   const b = s.balance
   const wasserVor = s.plaetze.map((z) => (istWasser(z) ? z.wert : null))
   const freqVor = s.plaetze.map((z) => (istFreq(z) ? z.wert : null))
@@ -353,6 +353,8 @@ function phaseTurbine(s: GameState, buch: Laufbuch): void {
   })
   angebote.sort((a, c) => (freqVor[a.freq]! - freqVor[c.freq]!) || a.freq - c.freq || a.wasser - c.wasser || a.turbine - c.turbine)
   const benutzt = new Set<number>()
+  const wasserGeaendert = new Set<number>()
+  const frequenzGeaendert = new Set<number>()
   const wirk: Wirkung[] = []
   const orte: number[] = []
   let n = 0
@@ -366,6 +368,8 @@ function phaseTurbine(s: GameState, buch: Laufbuch): void {
     const f = s.plaetze[a.freq]!
     w.wert -= b.turbinenLeistung
     f.wert += b.turbinenLeistung
+    wasserGeaendert.add(a.wasser)
+    frequenzGeaendert.add(a.freq)
     if (w.verseucht && !f.verseucht) f.verseucht = true
     buch.aendere(a.wasser, `−${b.turbinenLeistung} durch Turbine`, -b.turbinenLeistung)
     buch.aendere(a.freq, `+${b.turbinenLeistung} durch Turbine`, b.turbinenLeistung)
@@ -374,6 +378,7 @@ function phaseTurbine(s: GameState, buch: Laufbuch): void {
     n++
   }
   buch.schritt('Turbinen', n ? [{ text: `${n} Dampf ${n === 1 ? 'gibt' : 'geben'} Wärme an die Frequenz ab.`, ton: 'gut' }] : [], orte, [], wirk)
+  return { wasser: wasserGeaendert, frequenz: frequenzGeaendert }
 }
 
 /** Verbraucher senken einen berührten Frequenzwürfel um 1, nur wenn sie mindestens eins niedriger sind. Gleiche Werte bleiben. Sie heben nie. Ein Würfel ändert sich dabei höchstens einmal. */
@@ -435,12 +440,14 @@ function phaseZerstoerung(s: GameState, buch: Laufbuch): void {
   buch.schritt('Verbraucherschäden', tot.length ? [{ text: `${tot.length} Verbraucher ${tot.length === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf ${b.zerstoerungUnten} oder ${b.zerstoerungOben}.`, ton: 'schlimm' }] : [], tot, tot)
 }
 
-function phaseUfer(s: GameState, buch: Laufbuch): void {
+function phaseUfer(s: GameState, buch: Laufbuch): Set<number> {
   const orte: number[] = []
+  const geaendert = new Set<number>()
   let gruen = 0
   s.plaetze.forEach((z, p) => {
     if (!s.brett.ufer[p] || !istWasser(z) || z.wert <= s.balance.minWert) return
     z.wert -= 1
+    geaendert.add(p)
     buch.aendere(p, '−1 am Ufer', -1)
     orte.push(p)
     if (z.verseucht) {
@@ -451,6 +458,7 @@ function phaseUfer(s: GameState, buch: Laufbuch): void {
   const zeilen: Zeile[] = orte.length ? [{ text: `Am Ufer kühlen ${orte.length} Wasser um 1 ab.`, ton: 'info' }] : []
   if (gruen) zeilen.push({ text: `${gruen} grüne Scheibe${gruen === 1 ? '' : 'n'} gelangen in den Fluss.`, ton: 'warn' })
   buch.schritt('Ufer', zeilen, orte)
+  return geaendert
 }
 
 function phaseKesselstein(s: GameState, buch: Laufbuch): void {
@@ -555,13 +563,16 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
     const wasserGeaendert = new Set<number>()
     phaseWasserUran(s, buch, wasserGeaendert)
     phaseWasserWelle(s, buch, wasserGeaendert)
-    phaseTurbine(s, buch)
+    const turbine = phaseTurbine(s, buch)
+    phaseWasserWelle(s, buch, turbine.wasser)
+    phaseFrequenzWelle(s, buch, turbine.frequenz)
     phaseBedarf(s, buch, wurf)
-    const geaendert = new Set<number>()
-    phaseVerbraucherZug(s, buch, wurf, geaendert)
-    phaseFrequenzWelle(s, buch, geaendert)
+    const gesenkt = new Set<number>()
+    phaseVerbraucherZug(s, buch, wurf, gesenkt)
+    phaseFrequenzWelle(s, buch, gesenkt)
     phaseZerstoerung(s, buch)
-    phaseUfer(s, buch)
+    const ufer = phaseUfer(s, buch)
+    phaseWasserWelle(s, buch, ufer)
     phaseKesselstein(s, buch)
     if (opt.bisLegen) return { state: s, steps: buch.steps, geschmolzen: null, verseucht: false, konten: buch.konten }
   }
