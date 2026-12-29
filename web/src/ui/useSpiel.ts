@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { antreten, beendeWennNetzlos, darfUebergeben, mussUebergeben, neuePartie, rundeBeenden, stilllegen, uebergeben, type Start } from '../game/partie.ts'
 import { naturRisiko } from '../game/runde.ts'
 import { sicherePartie, trageRekordEin, type Einstellungen } from '../game/storage.ts'
+import type { Richtung } from '../game/ausbreitung.ts'
 import type { GameState, Konto, LogEntry, Ort, Step, Wirkung } from '../game/types.ts'
 import { quelleGrund, stelleStab, ziehe, ziele as zieleVon } from '../game/zuege.ts'
 import { istEingefuehrt } from './einfuehrung.ts'
@@ -72,7 +73,7 @@ export function kontenAusSchritten(steps: Step[]): Record<number, Konto> {
 export function vorschau(s: GameState): Blick {
   const scheiben = s.fluss.gruen
   const risiko = naturRisiko(scheiben, s.balance.umweltGrenze)
-  const zeilen: Blick['zeilen'] = [{ text: 'Nach den Handgriffen wird der W8 geworfen. Die Richtung ist vorher nicht bekannt.', ton: 'info' }]
+  const zeilen: Blick['zeilen'] = [{ text: 'Nach den Handgriffen wählst du eine Richtung. Neutronen, Wärmeteilchen und die Schüsse fliegen nur dorthin.', ton: 'info' }]
   if (risiko > 0) zeilen.unshift({ text: `Die Natur wirft ${scheiben} grüne Scheiben: Zeigen mehr als ${s.balance.umweltGrenze} Kopf, ist die Partie verloren (${prozent(risiko)}).`, ton: risiko >= 0.2 ? 'schlimm' : 'warn' })
   return { zeilen, schmilzt: false, treffer: [], natur: { scheiben, risiko }, schritte: [], konten: {}, wirkungen: [] }
 }
@@ -87,6 +88,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   const [verlauf, setVerlauf] = useState<GameState[]>([])
   const [runden, setRunden] = useState<GameState[]>([])
   const [rekord, setRekord] = useState(false)
+  const [richtungOffen, setRichtungOffen] = useState(false)
   /** Zuletzt gewählter Stabwert. Liegende Stäbe verstellt man direkt. */
   const [stabWert, setStabWert] = useState(1)
   const nr = useRef(0)
@@ -158,7 +160,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     else if (schritt.zeilen.some((z) => z.text.includes('Rubel') && z.ton === 'gut')) TON.geld()
     const d = DAUER[einst.tempo]
     if (einst.einzelschritt) return
-    const wurf = schritt.titel === 'W8' && d.deckel > 0
+    const wurf = schritt.titel === 'Richtung' && d.deckel > 0
     const t = setTimeout(weiter, schritt.muenzen && d.deckel > 0 ? d.deckel * 2 : wurf ? d.wurf : Math.min(d.deckel, d.schritt + d.zeile * schritt.zeilen.length))
     return () => clearTimeout(t)
   }, [film, einst.tempo, einst.einzelschritt, fertig, weiter])
@@ -174,6 +176,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     setRunden([])
     setZuletzt([])
     setFilm(null)
+    setRichtungOffen(false)
   }, [])
 
   const beginne = useCallback(
@@ -265,13 +268,30 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       melde('Keine Handgriffe mehr. Die Schicht ist vorbei, übergib.', true)
       return
     }
+    if (richtungOffen) {
+      setRichtungOffen(false)
+      return
+    }
     TON.hebel()
-    if (s.szenario === 'lehre' && !einst.einfuehrungFertig && istEingefuehrt(s)) setEinst({ ...einst, einfuehrungFertig: true })
-    const a = rundeBeenden(s)
-    setRunden((r) => [...r.slice(-60), verlauf[0] ?? s])
-    setVerlauf([])
-    starteFilm(a.state, a.steps, false)
-  }, [s, film, verlauf, einst, setEinst, melde, starteFilm])
+    setHand(null)
+    setRichtungOffen(true)
+    melde('Wähle eine Richtung. Neutronen, Wärmeteilchen, Verbraucherschüsse und Turbinenschüsse fliegen dorthin.', false)
+  }, [s, film, richtungOffen, melde])
+
+  const brichRichtung = useCallback(() => setRichtungOffen(false), [])
+
+  const waehleRundeRichtung = useCallback(
+    (richtung: Richtung) => {
+      if (!s || film || s.phase !== 'spiel' || !richtungOffen) return
+      if (s.szenario === 'lehre' && !einst.einfuehrungFertig && istEingefuehrt(s)) setEinst({ ...einst, einfuehrungFertig: true })
+      setRichtungOffen(false)
+      const a = rundeBeenden(s, false, false, true, richtung)
+      setRunden((r) => [...r.slice(-60), verlauf[0] ?? s])
+      setVerlauf([])
+      starteFilm(a.state, a.steps, false)
+    },
+    [s, film, richtungOffen, verlauf, einst, setEinst, starteFilm],
+  )
 
   const uebergib = useCallback(() => {
     if (!s || film) return
@@ -349,9 +369,9 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   }, [s, film, hand])
 
   return {
-    s, zeige, film, hand, meldung, zuletzt, ziele, blick, rekord, stabWert, tempo: einst.tempo,
+    s, zeige, film, hand, meldung, zuletzt, ziele, blick, rekord, stabWert, tempo: einst.tempo, richtungOffen,
     kannZurueck: verlauf.length > 0 && !film, kannRundeZurueck: runden.length > 0,
-    beginne, lade, nimm, legZurueck, lege, stelle, setStabWert, beendeRunde, uebergib, zurueck, rundeZurueck, antritt, beendePartie, aendere,
+    beginne, lade, nimm, legZurueck, lege, stelle, setStabWert, beendeRunde, waehleRundeRichtung, brichRichtung, uebergib, zurueck, rundeZurueck, antritt, beendePartie, aendere,
     weiter, ueberspringen, zeigeTakt, melde,
   }
 }

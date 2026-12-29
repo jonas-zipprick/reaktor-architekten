@@ -94,8 +94,8 @@ export interface Balance {
   waermeDiff: number
   /** Höchstens so viel wird bei einer Kanteninteraktion übertragen. */
   waermeMenge: number
-  /** 0 würfelt den W8, 1 bis 8 legt ihn fest. */
-  w8Fest: number
+  /** 0 lässt die Richtungswahl offen, 1 Nord nach Süd, 2 Süd nach Nord, 3 West nach Ost, 4 Ost nach West. */
+  richtungFest: number
   /** Wärme, die Uran bei einer Interaktion höchstens abgibt. */
   quellenWaerme: number
   /** Einzelne Interaktionen. 0 schaltet sie ab. */
@@ -180,8 +180,8 @@ export interface GameState {
   stats: Stats
   ende: EndInfo | null
   begonnen: number
-  /** W8 der zuletzt beendeten Runde. Vor dem Rundenende bleibt er leer. */
-  letzterW8: number | null
+  /** Richtung der zuletzt beendeten Runde. Vor dem Rundenende bleibt sie leer. */
+  letzteRichtung: 'NS' | 'SN' | 'WO' | 'OW' | null
 }
 
 export interface Zug {
@@ -215,8 +215,8 @@ export interface Step {
   muenzen?: boolean[]
   wirkungen?: Wirkung[]
   konten?: Record<number, Konto>
-  /** Gewürfelter W8, erst ab dem Wurf sichtbar. */
-  w8?: number
+  /** Gewählte Richtung, erst beim Rundenende sichtbar. */
+  richtung?: 'NS' | 'SN' | 'WO' | 'OW'
   phase?: string
   linie?: number[]
   paar?: [number, number]

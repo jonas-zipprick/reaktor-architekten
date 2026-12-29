@@ -94,7 +94,7 @@ export function alsPartie(x: unknown): GameState | null {
     balance: mergeBalance(s.balance, balanceFuer(s.szenario)),
     log: Array.isArray(s.log) ? s.log : [],
     kette: Array.isArray(s.kette) ? s.kette : [],
-    letzterW8: typeof s.letzterW8 === 'number' ? s.letzterW8 : null,
+    letzteRichtung: s.letzteRichtung === 'NS' || s.letzteRichtung === 'SN' || s.letzteRichtung === 'WO' || s.letzteRichtung === 'OW' ? s.letzteRichtung : null,
   }
   delete (sauber as { offen?: unknown }).offen
   return angehalten ? schliesseAltesLegen(sauber) : sauber

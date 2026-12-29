@@ -24,7 +24,7 @@ const WORT: Record<Richtung, string> = {
   OW: 'Westen',
 }
 
-/** Uran und Wasser in der W8-Reihenfolge. Zweite Leserichtung: West nach Ost, Nord nach Süd. */
+/** Uran und Wasser in der gewählten Richtung. Zweite Leserichtung: West nach Ost, Nord nach Süd. */
 export function waermeQuellen(s: GameState, richtung: Richtung): number[] {
   const { breite, hoehe } = s.brett
   const zelle = (r: number, c: number) => r * breite + c

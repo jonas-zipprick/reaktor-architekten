@@ -8,8 +8,8 @@ Die vollständigen Regeln stehen in [REGELN.md](REGELN.md), in der App unter „
 
 - Teil antippen, dann einen leuchtenden Platz oder eine Ablage antippen. Ziehen geht auch.
 - Langes Drücken oder Rechtsklick erklärt jeden Platz, jede Ablage und das Netz.
-- Vor dem Rundenende bleibt die W8-Richtung unbekannt. Nach „Runde beenden“ zeigt der W8 die Reihenfolge und die Flugrichtung.
-- Tasten: `E` beendet die Runde, `Strg+Z` nimmt einen Handgriff zurück, `Esc` legt das Teil zurück, Tab und Enter bedienen das Brett.
+- Nach „Runde beenden“ wählst du eine Richtung: Nord nach Süd, Süd nach Nord, West nach Ost oder Ost nach West. Neutronen, Wärmeteilchen und die Schüsse von Turbine und Verbraucher fliegen nur dorthin.
+- Tasten: `E` öffnet die Richtungswahl, `1` bis `4` oder N/S/O/W wählen die Richtung, `Esc` bricht die Wahl ab, `Strg+Z` nimmt einen Handgriff zurück, Tab und Enter bedienen das Brett.
 - Das Konstruktionsbüro im Menü enthält Balancewerte, Seeds, Testszenarien und Playtest-Berichte.
 
 ## Entwicklung

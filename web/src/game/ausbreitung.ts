@@ -1,15 +1,9 @@
 export type Richtung = 'NS' | 'SN' | 'WO' | 'OW'
 
-export const W8_PHASEN: Record<number, [Richtung, Richtung]> = {
-  1: ['NS', 'WO'],
-  2: ['NS', 'OW'],
-  3: ['SN', 'WO'],
-  4: ['SN', 'OW'],
-  5: ['WO', 'NS'],
-  6: ['WO', 'SN'],
-  7: ['OW', 'NS'],
-  8: ['OW', 'SN'],
-}
+export const RICHTUNGEN: Richtung[] = ['NS', 'SN', 'WO', 'OW']
+
+/** Bürowert 1 bis 4 legt die Richtung fest, 0 lässt die Wahl offen. */
+export const RICHTUNG_FEST: Record<number, Richtung> = { 1: 'NS', 2: 'SN', 3: 'WO', 4: 'OW' }
 
 export const RICHTUNG_TEXT: Record<Richtung, string> = {
   NS: 'Nord → Süd',
@@ -51,8 +45,6 @@ export function kantenDerRichtung(breite: number, hoehe: number, richtung: Richt
   return out
 }
 
-export function kantenDerRunde(breite: number, hoehe: number, w8: number): Kante[] {
-  const phasen = W8_PHASEN[w8]
-  if (!phasen) throw new Error(`W8 ${w8} gibt es nicht.`)
-  return [...kantenDerRichtung(breite, hoehe, phasen[0]), ...kantenDerRichtung(breite, hoehe, phasen[1])]
+export function kantenDerRunde(breite: number, hoehe: number, richtung: Richtung): Kante[] {
+  return kantenDerRichtung(breite, hoehe, richtung)
 }

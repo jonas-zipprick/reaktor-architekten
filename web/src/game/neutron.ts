@@ -26,7 +26,7 @@ const RICHTUNG_WORT: Record<Richtung, string> = {
   OW: 'Westen',
 }
 
-/** Sendereihenfolge in der gewürfelten Richtung. Zweite Leserichtung: West nach Ost, Nord nach Süd. */
+/** Sendereihenfolge in der gewählten Richtung. Zweite Leserichtung: West nach Ost, Nord nach Süd. */
 export function uranInRichtung(s: GameState, richtung: Richtung): number[] {
   const { breite, hoehe } = s.brett
   const zelle = (r: number, c: number) => r * breite + c

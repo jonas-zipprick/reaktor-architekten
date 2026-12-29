@@ -35,7 +35,7 @@ export function cloneState(s: GameState): GameState {
     lager: { frequenz: s.lager.frequenz.map((z) => ({ ...z })), verbraucher: s.lager.verbraucher.map((z) => ({ ...z })) },
     stats: { ...s.stats, schichtBuch: s.stats.schichtBuch.map((b) => ({ ...b })) },
     ende: s.ende ? { ...s.ende, kette: s.ende.kette.slice() } : null,
-    letzterW8: s.letzterW8 ?? null,
+    letzteRichtung: s.letzteRichtung ?? null,
   }
 }
 

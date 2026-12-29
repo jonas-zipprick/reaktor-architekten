@@ -334,6 +334,7 @@ p {
   cursor: grabbing;
 }
 
+.richtung-pfeil,
 .w8-zahl {
   font-family: var(--titel);
   font-size: 0.42px;
@@ -1098,6 +1099,21 @@ li.gut {
 
 .knopf.ende-knopf.zeigt {
   animation: knopfzeigt 0.8s ease-in-out infinite alternate;
+}
+
+.richtungswahl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.knopf.richtung-knopf {
+  min-height: 40px;
+  padding: 6px 10px 7px;
+  font: 400 14px/1.15 var(--titel);
 }
 
 .knopf.uebergabe.zeigt,

@@ -4,7 +4,7 @@ import { DEFAULT_BALANCE, abweichung, mergeBalance } from '../game/config.ts'
 import { balanceFuer, SZENARIO_NAME } from '../game/partie.ts'
 import { fasseZusammen, spielePartie, type PartieErgebnis } from '../game/report.ts'
 import { eineKante, simulationsTakt } from '../game/simulation.ts'
-import { RICHTUNG_TEXT, W8_PHASEN } from '../game/ausbreitung.ts'
+import { RICHTUNG_FEST, RICHTUNGEN, RICHTUNG_TEXT, type Richtung } from '../game/ausbreitung.ts'
 import { baueBrett, nachbarn } from '../game/brett.ts'
 import { cloneState } from '../game/zuege.ts'
 import type { Teil } from '../game/types.ts'
@@ -52,7 +52,7 @@ const WERTE: Record<keyof Balance, string> = {
   hoehe: 'Spielfeldhöhe',
   waermeDiff: 'Mindestunterschied für die Wärme',
   waermeMenge: 'Höchste Übertragung je Teilchen',
-  w8Fest: 'W8 fest, 0 würfelt',
+  richtungFest: 'Richtung fest, 0 frei',
   quellenWaerme: 'Wärme der Wärmequellen',
   wasserTausch: 'Wasser sendet Wärme',
   uranWasser: 'Uran heizt Wasser',
@@ -189,52 +189,62 @@ function Werte({ einst, setEinst, spiel, sag }: { einst: Einstellungen; setEinst
           Auf laufende Partie anwenden
         </button>
       </div>
-      {s && <W8Vergleich spiel={spiel} sag={sag} />}
+      {s && <RichtungVergleich spiel={spiel} sag={sag} />}
     </>
   )
 }
 
 const TEILE: Teil[] = ['wasser', 'uran', 'stab', 'elektrizitaet', 'netz']
 
-function W8Vergleich({ spiel, sag }: { spiel: Spiel; sag: (t: string) => void }) {
+function RichtungVergleich({ spiel, sag }: { spiel: Spiel; sag: (t: string) => void }) {
   const s = spiel.s
   const [platz, setPlatz] = useState(0)
   const [teil, setTeil] = useState<Teil>('wasser')
   const [wert, setWert] = useState(1)
   const [kanteA, setKanteA] = useState(0)
   const [kanteB, setKanteB] = useState(1)
+  const [richtung, setRichtung] = useState<Richtung>('NS')
   const vorher = useRef<GameState | null>(null)
   if (!s) return null
   const merken = () => {
     vorher.current = cloneState(s)
   }
+  const fest = RICHTUNG_FEST[s.balance.richtungFest]
   return (
     <>
       <h3>Ausbreitung</h3>
+      <p className="buero-hinweis">Beim Rundenende wählt der Spieler eine Richtung. Neutronen, Wärmeteilchen, Verbraucherschüsse und Turbinenschüsse fliegen nur dorthin. Eine zweite Phase gibt es nicht. Frequenzkanten laufen nur auf dieser Achse.</p>
+      <div className="reihe">
+        {RICHTUNGEN.map((r) => (
+          <button key={r} className={`knopf leise ${richtung === r ? 'haupt' : ''}`} onClick={() => setRichtung(r)}>
+            {RICHTUNG_TEXT[r]}
+          </button>
+        ))}
+      </div>
       <div className="reihe">
         <button
           className="knopf leise"
           onClick={() => {
-            const zeilen = [1, 2, 3, 4, 5, 6, 7, 8].map((w8) => {
-              const lauf = simulationsTakt(s, { leise: true, wurf: false, w8, nurAusbreitung: true })
+            const zeilen = RICHTUNGEN.map((r) => {
+              const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: r, nurAusbreitung: true })
               const werte = lauf.state.plaetze.map((z) => (z ? `${z.teil[0]}${z.wert}` : '.')).join(' ')
-              return `W8 ${w8} ${RICHTUNG_TEXT[W8_PHASEN[w8][0]]} / ${RICHTUNG_TEXT[W8_PHASEN[w8][1]]}: ${werte}`
+              return `${RICHTUNG_TEXT[r]}: ${werte}`
             })
             sag(zeilen.join(' · '))
           }}
         >
-          Alle acht W8 vergleichen
+          Alle vier Richtungen vergleichen
         </button>
         <button
           className="knopf leise"
           onClick={() => {
             merken()
-            const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: s.balance.w8Fest || 1, nurPhase: 0 })
+            const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: fest ?? richtung, nurAusbreitung: true })
             spiel.aendere(lauf.state)
-            sag('Eine Ausbreitungsphase ist gelaufen.')
+            sag(`${RICHTUNG_TEXT[fest ?? richtung]} ist gelaufen.`)
           }}
         >
-          Eine Phase
+          Diese Richtung
         </button>
         <button
           className="knopf leise"

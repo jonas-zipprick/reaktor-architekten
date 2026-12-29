@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { kantenDerRichtung, kantenDerRunde, W8_PHASEN } from './ausbreitung.ts'
+import { kantenDerRichtung, kantenDerRunde, RICHTUNGEN, type Richtung } from './ausbreitung.ts'
 import { baueBrett, nachbarn } from './brett.ts'
 import { neuePartie, rundeBeenden } from './partie.ts'
 import { simulationsTakt } from './simulation.ts'
@@ -10,11 +10,11 @@ import { ziehe } from './zuege.ts'
 const st = (teil: Teil, wert: number): Stueck => ({ teil, wert, verseucht: false })
 
 function brettMit(breite: number, hoehe: number, felder: (number | null)[]): GameState {
-  const s = neuePartie({ szenario: 'lehre', spieler: ['Test'], seed: 'test', balance: { breite, hoehe, w8Fest: 1 } })
+  const s = neuePartie({ szenario: 'lehre', spieler: ['Test'], seed: 'test', balance: { breite, hoehe, richtungFest: 1 } })
   s.brett = baueBrett(breite, hoehe)
   s.brett.ufer = s.brett.ufer.map(() => false)
   s.plaetze = felder.map((w) => (w === null ? null : st('wasser', w)))
-  s.balance = { ...s.balance, breite, hoehe, w8Fest: 1, wasserTausch: 1, uranWasser: 0, uranUran: 0, frequenzTausch: 0, turbineWirkung: 0 }
+  s.balance = { ...s.balance, breite, hoehe, richtungFest: 1, wasserTausch: 1, uranWasser: 0, uranUran: 0, frequenzTausch: 0, turbineWirkung: 0 }
   s.schaden = 0
   return s
 }
@@ -22,20 +22,19 @@ function brettMit(breite: number, hoehe: number, felder: (number | null)[]): Gam
 const werte = (s: GameState) => s.plaetze.map((z) => z?.wert ?? null)
 const summe = (s: GameState) => s.plaetze.reduce((n, z) => n + (z?.wert ?? 0), 0)
 
-describe('Quadrat und W8', () => {
+describe('Quadrat und Richtung', () => {
   it('kennt nur vier Nachbarn, keine Diagonalen', () => {
     const b = baueBrett(3, 3)
     expect(nachbarn(b, 4).sort((a, c) => a - c)).toEqual([1, 3, 5, 7])
     expect(nachbarn(b, 0).sort((a, c) => a - c)).toEqual([1, 3])
   })
 
-  it('wertet jede Kante je Runde genau einmal', () => {
-    for (let w8 = 1; w8 <= 8; w8++) {
-      const kanten = kantenDerRunde(4, 3, w8)
+  it('wertet jede Kante der gewählten Achse genau einmal', () => {
+    for (const richtung of RICHTUNGEN) {
+      const kanten = kantenDerRunde(4, 3, richtung)
       const keys = kanten.map((k) => (k.a < k.b ? `${k.a}-${k.b}` : `${k.b}-${k.a}`))
       expect(new Set(keys).size).toBe(keys.length)
-      expect(keys.length).toBe(4 * 2 + 3 * 3)
-      expect(W8_PHASEN[w8]).toHaveLength(2)
+      expect(keys.length).toBe(richtung === 'NS' || richtung === 'SN' ? 4 * 2 : 3 * 3)
     }
     expect(kantenDerRichtung(2, 2, 'NS').map((k) => [k.a, k.b])).toEqual([[0, 2], [1, 3]])
   })
@@ -64,7 +63,7 @@ describe('Wärmetausch', () => {
 describe('Beispiele', () => {
   it('A Nord nach Süd ergibt 5, 3, 3', () => {
     const s = brettMit(1, 3, [6, 3, 2])
-    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 1, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'NS', nurAusbreitung: true })
     const erste = lauf.steps.find((x) => x.titel === 'Wärme')
     expect(erste?.nachher.plaetze.map((z) => z?.wert)).toEqual([5, 4, 2])
     expect(werte(lauf.state)).toEqual([5, 3, 3])
@@ -73,7 +72,7 @@ describe('Beispiele', () => {
 
   it('B Süd nach Nord lässt 6, 3, 2 stehen', () => {
     const s = brettMit(1, 3, [6, 3, 2])
-    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 3, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'SN', nurAusbreitung: true })
     const erste = lauf.steps.find((x) => x.titel === 'Wärme')
     expect(erste?.nachher.plaetze.map((z) => z?.wert)).toEqual([6, 3, 2])
     expect(werte(lauf.state)).toEqual([6, 3, 2])
@@ -81,17 +80,17 @@ describe('Beispiele', () => {
     expect(summe(lauf.state)).toBe(11)
   })
 
-  it('C W8 1 ergibt 4 2 / 3 4 und erhält 13', () => {
+  it('C Nord nach Süd ergibt 5 1 / 3 4 und erhält 13', () => {
     const s = brettMit(2, 2, [6, 1, 2, 4])
-    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 1, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'NS', nurAusbreitung: true })
     const nachNS = lauf.steps.filter((x) => x.phase === 'Nord → Süd' && x.titel === 'Wärme').at(-1)
     expect(nachNS?.nachher.plaetze.map((z) => z?.wert)).toEqual([5, 1, 3, 4])
-    expect(werte(lauf.state)).toEqual([4, 2, 3, 4])
+    expect(werte(lauf.state)).toEqual([5, 1, 3, 4])
     expect(summe(s)).toBe(13)
     expect(summe(lauf.state)).toBe(13)
   })
 
-  it('D bleibt für jedes W8 erhalten, begrenzt und wiederholbar', () => {
+  it('D bleibt für jede Richtung erhalten, begrenzt und wiederholbar', () => {
     const bild = ['    6', '    1     4', '2 5 4 1 1', '    1     6', '    2']
     const felder: (number | null)[] = []
     for (const zeile of bild) {
@@ -106,23 +105,19 @@ describe('Beispiele', () => {
     expect(werte(start)).toEqual([null, null, 6, null, null, null, null, null, 1, null, null, 4, 2, 5, 4, 1, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null])
     const vorher = summe(start)
     expect(vorher).toBe(33)
-    const ende: Record<number, (number | null)[]> = {
-      1: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 2, 4, 3, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      2: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 3, 4, 3, 1, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      3: [null, null, 6, null, null, null, null, null, 2, null, null, 4, 2, 4, 3, 2, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
-      4: [null, null, 6, null, null, null, null, null, 2, null, null, 4, 3, 4, 3, 1, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
-      5: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 2, 5, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      6: [null, null, 6, null, null, null, null, null, 2, null, null, 4, 2, 5, 2, 2, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
-      7: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 3, 4, 3, 1, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      8: [null, null, 6, null, null, null, null, null, 2, null, null, 4, 3, 4, 3, 1, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
+    const ende: Record<Richtung, (number | null)[]> = {
+      NS: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 2, 5, 3, 1, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      SN: [null, null, 6, null, null, null, null, null, 2, null, null, 4, 2, 5, 3, 1, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
+      WO: [null, null, 6, null, null, null, null, null, 1, null, null, 4, 2, 5, 3, 2, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
+      OW: [null, null, 6, null, null, null, null, null, 1, null, null, 4, 3, 4, 4, 1, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
     }
-    for (let w8 = 1; w8 <= 8; w8++) {
-      const a = simulationsTakt(start, { leise: true, wurf: false, w8, nurAusbreitung: true })
-      const b = simulationsTakt(start, { leise: true, wurf: false, w8, nurAusbreitung: true })
-      expect(werte(a.state)).toEqual(ende[w8])
+    for (const richtung of RICHTUNGEN) {
+      const a = simulationsTakt(start, { leise: true, wurf: false, richtung, nurAusbreitung: true })
+      const b = simulationsTakt(start, { leise: true, wurf: false, richtung, nurAusbreitung: true })
+      expect(werte(a.state)).toEqual(ende[richtung])
       expect(summe(a.state)).toBe(vorher)
       expect(werte(a.state)).toEqual(werte(b.state))
-      expect(a.kanten).toBe(6 * 4 + 5 * 5)
+      expect(a.kanten).toBe(richtung === 'NS' || richtung === 'SN' ? 6 * 4 : 5 * 5)
       for (const z of a.state.plaetze) if (z) expect(z.wert).toBeGreaterThanOrEqual(1)
       for (const z of a.state.plaetze) if (z) expect(z.wert).toBeLessThanOrEqual(6)
     }
@@ -130,20 +125,20 @@ describe('Beispiele', () => {
 
   it('ein leeres Feld wird nicht übersprungen', () => {
     const s = brettMit(1, 3, [6, null, 1])
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 1, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'NS', nurAusbreitung: true })
     expect(werte(lauf.state)).toEqual([6, null, 1])
   })
 
   it('Wasser 6 nördlich von Wasser 1 wird bei Nord nach Süd 5 und 2', () => {
     const s = brettMit(1, 2, [6, 1])
-    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 1, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'NS', nurAusbreitung: true })
     expect(werte(lauf.state)).toEqual([5, 2])
     expect(lauf.steps.some((x) => x.titel === 'Wärme' && x.linie?.[0] === 0 && x.linie?.[1] === 1)).toBe(true)
   })
 
   it('bei Süd nach Nord fliegt das nördliche Wasser nicht nach Süden', () => {
     const s = brettMit(1, 2, [6, 1])
-    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 3, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'SN', nurAusbreitung: true })
     expect(werte(lauf.state)).toEqual([6, 1])
     expect(lauf.steps.some((x) => x.titel === 'Wärme' && x.linie?.[0] === 0)).toBe(false)
     expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('Wasser 1 sendet nach Norden')))).toBe(true)
@@ -154,26 +149,26 @@ describe('Beispiele', () => {
     const leer = brettMit(2, 1, [null, null])
     leer.plaetze = [st('netz', 2), null]
     leer.balance = { ...leer.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
-    const ohneTreffer = simulationsTakt(leer, { leise: false, wurf: false, w8: 5 })
+    const ohneTreffer = simulationsTakt(leer, { leise: false, wurf: false, richtung: 'WO' })
     expect(ohneTreffer.steps.some((x) => x.titel === 'Verbraucher' && !x.linie)).toBe(true)
 
     const eins = brettMit(2, 1, [null, null])
     eins.plaetze = [st('netz', 2), st('elektrizitaet', 1)]
     eins.balance = { ...eins.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
-    const ohneEffekt = simulationsTakt(eins, { leise: false, wurf: false, w8: 5 })
+    const ohneEffekt = simulationsTakt(eins, { leise: false, wurf: false, richtung: 'WO' })
     expect(ohneEffekt.state.plaetze[1]?.wert).toBe(1)
     expect(ohneEffekt.steps.some((x) => x.titel === 'Verbraucher' && x.zeilen.some((z) => z.text.includes('Frequenz bleibt 1')) && !x.linie)).toBe(true)
 
     const treffer = brettMit(2, 1, [null, null])
     treffer.plaetze = [st('netz', 2), st('elektrizitaet', 4)]
     treffer.balance = { ...treffer.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
-    const wirksam = simulationsTakt(treffer, { leise: false, wurf: false, w8: 5 })
+    const wirksam = simulationsTakt(treffer, { leise: false, wurf: false, richtung: 'WO' })
     expect(wirksam.steps.some((x) => x.titel === 'Verbraucher' && x.linie?.[0] === 0 && x.linie?.[1] === 1)).toBe(true)
 
     const neutron = brettMit(2, 1, [null, null])
     neutron.plaetze = [st('uran', 2), null]
     neutron.balance = { ...neutron.balance, uranUran: 1, uranWasser: 0, uranKuehlung: 0 }
-    const daneben = simulationsTakt(neutron, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
+    const daneben = simulationsTakt(neutron, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(daneben.steps.some((x) => x.titel === 'Neutron' && !x.linie)).toBe(true)
   })
 
@@ -187,36 +182,36 @@ describe('Stoffe', () => {
     const s = brettMit(2, 1, [null, null])
     s.plaetze = [st('uran', 6), st('wasser', 1)]
     s.balance = { ...s.balance, uranWasser: 1, quellenWaerme: 1, uranKuehlung: 0 }
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO' })
     expect(lauf.state.plaetze[0]?.wert).toBe(5)
     expect(lauf.state.plaetze[1]?.wert).toBe(2)
     const voll = brettMit(2, 1, [null, null])
     voll.plaetze = [st('uran', 6), st('wasser', 1)]
     voll.balance = { ...voll.balance, uranWasser: 1, quellenWaerme: 6, uranKuehlung: 0 }
-    const geheizt = simulationsTakt(voll, { leise: true, wurf: false, w8: 5 })
+    const geheizt = simulationsTakt(voll, { leise: true, wurf: false, richtung: 'WO' })
     expect(geheizt.state.plaetze[0]?.wert).toBe(1)
     expect(geheizt.state.plaetze[1]?.wert).toBe(6)
     expect(geheizt.state.plaetze[1]?.teil).toBe('wasser')
     const gegen = brettMit(2, 1, [null, null])
     gegen.plaetze = [st('wasser', 1), st('uran', 6)]
     gegen.balance = { ...gegen.balance, uranWasser: 1, quellenWaerme: 6, uranKuehlung: 0, uranUran: 0 }
-    const west = simulationsTakt(gegen, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
+    const west = simulationsTakt(gegen, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(west.state.plaetze[0]?.wert).toBe(1)
     expect(west.state.plaetze[1]?.wert).toBe(6)
-    const ost = simulationsTakt(gegen, { leise: true, wurf: false, w8: 7, nurAusbreitung: true })
+    const ost = simulationsTakt(gegen, { leise: true, wurf: false, richtung: 'OW', nurAusbreitung: true })
     expect(ost.state.plaetze[0]?.wert).toBe(6)
     expect(ost.state.plaetze[1]?.wert).toBe(1)
     expect(ost.state.plaetze[0]?.teil).toBe('wasser')
   })
 
-  it('zwei Uran in gewürfelter Richtung: nur das getroffene steigt', () => {
+  it('zwei Uran in gewählter Richtung: nur das getroffene steigt', () => {
     const s = brettMit(2, 1, [null, null])
     s.plaetze = [st('uran', 2), st('uran', 2)]
     s.balance = { ...s.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
-    const ost = simulationsTakt(s, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
+    const ost = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(ost.state.plaetze.map((z) => z?.wert)).toEqual([2, 3])
     expect(ost.steps.some((x) => x.titel === 'Neutron' && x.zeilen.some((z) => z.text.includes('Getroffen: Uran 2')))).toBe(true)
-    const west = simulationsTakt(s, { leise: true, wurf: false, w8: 7, nurAusbreitung: true })
+    const west = simulationsTakt(s, { leise: true, wurf: false, richtung: 'OW', nurAusbreitung: true })
     expect(west.state.plaetze.map((z) => z?.wert)).toEqual([3, 2])
   })
 
@@ -224,7 +219,7 @@ describe('Stoffe', () => {
     const s = brettMit(3, 1, [null, null, null])
     s.plaetze = [st('uran', 3), st('stab', 3), st('uran', 2)]
     s.balance = { ...s.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
-    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(lauf.state.plaetze[0]?.wert).toBe(3)
     expect(lauf.state.plaetze[2]?.wert).toBe(3)
     expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('lässt das Neutron durch')))).toBe(true)
@@ -234,7 +229,7 @@ describe('Stoffe', () => {
     const s = brettMit(3, 1, [null, null, null])
     s.plaetze = [st('uran', 4), st('stab', 3), st('uran', 2)]
     s.balance = { ...s.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
-    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(lauf.state.plaetze[0]?.wert).toBe(4)
     expect(lauf.state.plaetze[2]?.wert).toBe(2)
     expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('hält das Neutron auf')))).toBe(true)
@@ -244,24 +239,26 @@ describe('Stoffe', () => {
     const s = brettMit(4, 1, [null, null, null, null])
     s.plaetze = [st('uran', 2), st('wasser', 1), null, st('uran', 2)]
     s.balance = { ...s.balance, uranUran: 1, uranWasser: 0, wasserTausch: 0, uranKuehlung: 0 }
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(lauf.state.plaetze[0]?.wert).toBe(2)
     expect(lauf.state.plaetze[3]?.wert).toBe(3)
   })
 
-  it('beide W8-Richtungen treffen nacheinander', () => {
+  it('eine gewählte Richtung trifft nur auf ihrer Achse', () => {
     const s = brettMit(2, 2, [null, null, null, null])
     s.plaetze = [st('uran', 2), st('uran', 2), st('uran', 2), null]
     s.balance = { ...s.balance, uranUran: 1, uranWasser: 0, uranKuehlung: 0 }
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
-    expect(lauf.state.plaetze.map((z) => z?.wert ?? null)).toEqual([2, 3, 3, null])
+    const ost = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
+    expect(ost.state.plaetze.map((z) => z?.wert ?? null)).toEqual([2, 3, 2, null])
+    const sued = simulationsTakt(s, { leise: true, wurf: false, richtung: 'NS', nurAusbreitung: true })
+    expect(sued.state.plaetze.map((z) => z?.wert ?? null)).toEqual([2, 2, 3, null])
   })
 
   it('Uran ohne Wassertreffer kühlt nicht', () => {
     const s = brettMit(2, 1, [null, null])
     s.plaetze = [st('uran', 4), null]
     s.balance = { ...s.balance, uranUran: 1, uranWasser: 1, uranKuehlung: 1, wasserTausch: 0 }
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO' })
     expect(lauf.state.plaetze[0]?.wert).toBe(4)
   })
 
@@ -269,7 +266,7 @@ describe('Stoffe', () => {
     const s = brettMit(2, 1, [null, null])
     s.plaetze = [st('uran', 4), st('wasser', 1)]
     s.balance = { ...s.balance, uranUran: 0, uranWasser: 1, quellenWaerme: 1, uranKuehlung: 1, wasserTausch: 0, turbineWirkung: 0 }
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO' })
     expect(lauf.state.plaetze[0]?.wert).toBe(2)
     expect(lauf.state.plaetze[1]?.wert).toBe(2)
     expect(lauf.state.plaetze[1]?.teil).toBe('wasser')
@@ -280,7 +277,7 @@ describe('Stoffe', () => {
     s.brett.turbinen = [0, 1]
     s.plaetze = [st('wasser', 3), st('elektrizitaet', 1)]
     s.balance = { ...s.balance, turbineWirkung: 1, turbinenLeistung: 1, wasserTausch: 0, frequenzTausch: 0, uranWasser: 0 }
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO' })
     expect(lauf.state.plaetze[0]?.wert).toBe(2)
     expect(lauf.state.plaetze[1]?.wert).toBe(2)
   })
@@ -290,10 +287,10 @@ describe('Stoffe', () => {
     s.brett.turbinen = [1]
     s.plaetze = [st('elektrizitaet', 1), st('wasser', 3), st('elektrizitaet', 1)]
     s.balance = { ...s.balance, turbineWirkung: 1, turbinenLeistung: 1, wasserTausch: 0, frequenzTausch: 0, uranWasser: 0, uranUran: 0 }
-    const ost = simulationsTakt(s, { leise: false, wurf: false, w8: 5 })
+    const ost = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO' })
     expect(ost.state.plaetze.map((z) => z?.wert)).toEqual([1, 2, 2])
     expect(ost.steps.some((x) => x.titel === 'Turbine' && x.linie?.[0] === 1 && x.linie?.[1] === 2)).toBe(true)
-    const west = simulationsTakt(s, { leise: true, wurf: false, w8: 7 })
+    const west = simulationsTakt(s, { leise: true, wurf: false, richtung: 'OW' })
     expect(west.state.plaetze.map((z) => z?.wert)).toEqual([2, 2, 1])
   })
 
@@ -302,10 +299,10 @@ describe('Stoffe', () => {
     s.plaetze = [st('elektrizitaet', 4), st('netz', 2)]
     s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, uranWasser: 0, uranUran: 0, turbineWirkung: 0 }
     s.schichtkasse = 0
-    const ost = simulationsTakt(s, { leise: false, wurf: false, w8: 5 })
+    const ost = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO' })
     expect(ost.state.plaetze[0]?.wert).toBe(4)
     expect(ost.state.schichtkasse).toBe(0)
-    const west = simulationsTakt(s, { leise: false, wurf: false, w8: 7 })
+    const west = simulationsTakt(s, { leise: false, wurf: false, richtung: 'OW' })
     expect(west.state.plaetze[0]?.wert).toBe(3)
     expect(west.state.plaetze[1]?.teil).toBe('netz')
     expect(west.state.schichtkasse).toBe(2)
@@ -317,7 +314,7 @@ describe('Stoffe', () => {
     s.plaetze = [st('netz', 2), null, st('elektrizitaet', 4)]
     s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
     s.schichtkasse = 0
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO' })
     expect(lauf.state.plaetze[2]?.wert).toBe(4)
     expect(lauf.state.schichtkasse).toBe(0)
   })
@@ -327,24 +324,24 @@ describe('Stoffe', () => {
     s.plaetze = [st('netz', 5), st('elektrizitaet', 3)]
     s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
     s.schichtkasse = 0
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO' })
     expect(lauf.state.plaetze[1]?.wert).toBe(2)
     expect(lauf.state.schichtkasse).toBe(5)
   })
 })
 
 describe('Partie', () => {
-  it('startet auf dem Quadrat, würfelt den Bedarf und zeigt den W8 erst nach dem Rundenende', () => {
+  it('startet auf dem Quadrat, würfelt den Bedarf und zeigt die Richtung erst nach dem Rundenende', () => {
     const s = neuePartie({ szenario: 'lehre', spieler: ['Jonas'], seed: 'runde' })
     expect(s.brett.breite).toBe(6)
-    expect(s.letzterW8).toBeNull()
+    expect(s.letzteRichtung).toBeNull()
     expect(s.plaetze.filter((z) => z?.teil === 'netz')).toHaveLength(4)
     const wasser = ziehe(s, { von: 'fluss', nach: 8 })
     expect(wasser.ok).toBe(true)
     if (!wasser.ok) return
-    const lauf = rundeBeenden(wasser.state, false, false, false, 1)
-    expect(lauf.steps.some((x) => x.titel === 'W8' && x.w8 === 1)).toBe(true)
-    expect(lauf.state.letzterW8).toBeNull()
+    const lauf = rundeBeenden(wasser.state, false, false, false, 'NS')
+    expect(lauf.steps.some((x) => x.titel === 'Richtung' && x.richtung === 'NS')).toBe(true)
+    expect(lauf.state.letzteRichtung).toBeNull()
     expect(lauf.state.brett.breite * lauf.state.brett.hoehe).toBe(36)
   })
 })
@@ -352,7 +349,7 @@ describe('Partie', () => {
 describe('Auftrag Abschnitt 16', () => {
   it('hält die Ränder und lässt Wärme nicht um die Ecke laufen', () => {
     const s = brettMit(2, 2, [6, null, null, 1])
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 1, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'NS', nurAusbreitung: true })
     expect(werte(lauf.state)).toEqual([6, null, null, 1])
     expect(nachbarn(s.brett, 0)).toEqual([1, 2])
   })
@@ -361,7 +358,7 @@ describe('Auftrag Abschnitt 16', () => {
     const s = brettMit(3, 1, [null, null, null])
     s.plaetze = [st('wasser', 6), st('uran', 1), st('elektrizitaet', 1)]
     s.balance = { ...s.balance, uranWasser: 1, quellenWaerme: 6, frequenzTausch: 1, uranUran: 0, uranKuehlung: 0 }
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(lauf.state.plaetze.map((z) => z?.teil)).toEqual(['wasser', 'uran', 'elektrizitaet'])
     expect(lauf.state.plaetze[2]?.wert).toBe(1)
   })
@@ -370,7 +367,7 @@ describe('Auftrag Abschnitt 16', () => {
     const s = brettMit(3, 1, [null, null, null])
     s.plaetze = [st('uran', 6), st('wasser', 1), st('wasser', 1)]
     s.balance = { ...s.balance, uranWasser: 1, quellenWaerme: 6, wasserTausch: 1, uranKuehlung: 0, uranUran: 0 }
-    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(lauf.state.plaetze[0]?.teil).toBe('uran')
     expect(lauf.state.plaetze[1]?.teil).toBe('wasser')
     expect(lauf.state.plaetze[2]?.teil).toBe('wasser')
@@ -381,11 +378,11 @@ describe('Auftrag Abschnitt 16', () => {
   it('wiederholt denselben Wurf aus dem gespeicherten Zufall', () => {
     const a = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'zufall-1' })
     const b = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'zufall-1' })
-    a.balance.w8Fest = 0
-    b.balance.w8Fest = 0
+    a.balance.richtungFest = 0
+    b.balance.richtungFest = 0
     const links = simulationsTakt(a, { leise: true, wurf: false })
     const rechts = simulationsTakt(b, { leise: true, wurf: false })
-    expect(links.state.letzterW8).toBe(rechts.state.letzterW8)
+    expect(links.state.letzteRichtung).toBe(rechts.state.letzteRichtung)
     expect(links.state.rng).toBe(rechts.state.rng)
     expect(links.state.plaetze).toEqual(rechts.state.plaetze)
   })
@@ -403,8 +400,8 @@ describe('Auftrag Abschnitt 16', () => {
     if (!wiederholt.ok) return
     expect(wiederholt.state.plaetze).toEqual(zug.state.plaetze)
     expect(wiederholt.state.rng).toBe(zug.state.rng)
-    const lauf = simulationsTakt(zug.state, { leise: true, wurf: false, w8: 1, nurAusbreitung: true })
-    const nochmal = simulationsTakt(wiederholt.state, { leise: true, wurf: false, w8: 1, nurAusbreitung: true })
+    const lauf = simulationsTakt(zug.state, { leise: true, wurf: false, richtung: 'NS', nurAusbreitung: true })
+    const nochmal = simulationsTakt(wiederholt.state, { leise: true, wurf: false, richtung: 'NS', nurAusbreitung: true })
     expect(nochmal.state.plaetze).toEqual(lauf.state.plaetze)
   })
 
@@ -412,7 +409,7 @@ describe('Auftrag Abschnitt 16', () => {
     const s = brettMit(2, 1, [null, null])
     s.plaetze = [st('elektrizitaet', 4), st('elektrizitaet', 1)]
     s.balance = { ...s.balance, frequenzTausch: 1, wasserTausch: 0, uranWasser: 0 }
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(lauf.state.plaetze.map((z) => z?.wert)).toEqual([3, 2])
     expect(lauf.state.plaetze.every((z) => z?.teil === 'elektrizitaet')).toBe(true)
   })
@@ -423,7 +420,7 @@ describe('Auftrag Abschnitt 16', () => {
     s.plaetze = [st('wasser', 4), st('elektrizitaet', 1), st('stab', 3)]
     s.balance = { ...s.balance, turbineWirkung: 1, turbinenLeistung: 1, wasserTausch: 0, frequenzTausch: 0 }
     const start = Date.now()
-    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO' })
     expect(Date.now() - start).toBeLessThan(1000)
     expect(lauf.kanten).toBe(2)
     expect(lauf.state.plaetze[0]?.wert).toBe(3)
@@ -431,14 +428,14 @@ describe('Auftrag Abschnitt 16', () => {
     const stab = brettMit(3, 1, [null, null, null])
     stab.plaetze = [st('uran', 2), st('stab', 4), st('uran', 2)]
     stab.balance = { ...stab.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
-    const einmal = simulationsTakt(stab, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
+    const einmal = simulationsTakt(stab, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(einmal.state.plaetze[0]?.wert).toBe(2)
     expect(einmal.state.plaetze[2]?.wert).toBe(3)
   })
 
   it('nennt den Ausgleich Wasser 6 und Wasser 1 als Wasser 5 und Wasser 2', () => {
     const s = brettMit(2, 1, [6, 1])
-    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
     const text = lauf.steps.flatMap((x) => x.zeilen.map((z) => z.text)).join('\n')
     expect(text).toContain('Wasser 6 sendet nach Osten auf Wasser 1')
     expect(text).toContain('Temperaturdifferenz: 5')

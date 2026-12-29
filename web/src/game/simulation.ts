@@ -1,4 +1,4 @@
-import { kantenDerRichtung, RICHTUNG_TEXT, W8_PHASEN } from './ausbreitung.ts'
+import { kantenDerRichtung, RICHTUNG_FEST, RICHTUNGEN, RICHTUNG_TEXT, type Richtung } from './ausbreitung.ts'
 import { offeneNachbarn } from './brett.ts'
 import { neuerKontext, werteKante } from './interaktion.ts'
 import { sendeNeutron, uranInRichtung } from './neutron.ts'
@@ -20,11 +20,9 @@ export interface Lauf {
 export interface TaktOpt {
   leise?: boolean
   wurf?: boolean
-  /** Festes W8, sonst gilt der Bürowert oder der Wurf. */
-  w8?: number
-  /** Nur eine Achse, für das Büro. */
-  nurPhase?: 0 | 1
-  /** Nur die beiden Ausbreitungsphasen, ohne Turbine, Ufer und Abrechnung. */
+  /** Gewählte Richtung. Fehlt sie, gilt die Bürorichtung oder eine Richtung aus dem gespeicherten Zufall. */
+  richtung?: Richtung
+  /** Nur die eine Ausbreitungsrichtung, ohne Kühlung, Ufer und Abrechnung. */
   nurAusbreitung?: boolean
   abVerseuchung?: boolean
 }
@@ -67,9 +65,11 @@ class Laufbuch {
   }
 }
 
-export function wuerfleW8(s: GameState): number {
-  if (s.balance.w8Fest >= 1 && s.balance.w8Fest <= 8) return s.balance.w8Fest
-  return 1 + nextInt(s, 8)
+export function waehleRichtung(s: GameState, vorgabe?: Richtung): Richtung {
+  if (vorgabe) return vorgabe
+  const fest = RICHTUNG_FEST[s.balance.richtungFest]
+  if (fest) return fest
+  return RICHTUNGEN[nextInt(s, RICHTUNGEN.length)]
 }
 
 /** Angeschlossene Verbraucher würfeln zu Rundenbeginn, vor den Spieleraktionen. */
@@ -91,16 +91,13 @@ function schrittVon(s: GameState, titel: string, text: string, orte: number[], e
   }
 }
 
-function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: Set<number>, wasserTreffer: Set<number>, bezogen: Set<number>, gegeben: Set<number>, nurPhase?: 0 | 1): number {
-  const phasen = W8_PHASEN[w8]
-  const liste = nurPhase === undefined ? [0, 1] : [nurPhase]
+function phaseAusbreitung(s: GameState, buch: Laufbuch, richtung: Richtung, gestiegen: Set<number>, wasserTreffer: Set<number>, bezogen: Set<number>, gegeben: Set<number>): number {
   let kanten = 0
   const gesehen = new Set<string>()
   const kontext = neuerKontext()
-  for (const i of liste) {
-    const richtung = phasen[i]
+  {
     const kantenPhase = kantenDerRichtung(s.brett.breite, s.brett.hoehe, richtung)
-    buch.schritt(schrittVon(s, RICHTUNG_TEXT[richtung], `${RICHTUNG_TEXT[richtung]}.`, [], { w8, phase: RICHTUNG_TEXT[richtung] }))
+    buch.schritt(schrittVon(s, RICHTUNG_TEXT[richtung], `${RICHTUNG_TEXT[richtung]}.`, [], { richtung, phase: RICHTUNG_TEXT[richtung] }))
     for (const von of uranInRichtung(s, richtung)) {
       const zielVorher = new Map<number, number>()
       s.plaetze.forEach((z, p) => {
@@ -123,7 +120,7 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         nachher: cloneState(s),
         wirkungen: schuss.nach === null ? [] : [{ von, nach: schuss.nach, art: 'uran' }],
         konten: structuredClone(buch.konten),
-        w8,
+        richtung,
         phase: RICHTUNG_TEXT[richtung],
         linie: schuss.nach !== null || schuss.text.includes('hält das Neutron auf') ? schuss.linie : undefined,
         paar: [von, schuss.nach ?? schuss.stab ?? von],
@@ -147,7 +144,7 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         nachher: cloneState(s),
         wirkungen: [{ von: flug.von, nach: flug.nach, art: 'wasser' }],
         konten: structuredClone(buch.konten),
-        w8,
+        richtung,
         phase: RICHTUNG_TEXT[richtung],
         linie: flug.menge > 0 ? [flug.von, flug.nach] : undefined,
         paar: [flug.von, flug.nach],
@@ -177,7 +174,7 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         nachher: cloneState(s),
         wirkungen: [{ von: kante.a, nach: kante.b, art: 'wasser' }],
         konten: structuredClone(buch.konten),
-        w8,
+        richtung,
         phase: RICHTUNG_TEXT[richtung],
         linie: kante.linie,
         paar: [kante.a, kante.b],
@@ -201,7 +198,7 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         nachher: cloneState(s),
         wirkungen: [{ von: schuss.von, nach: schuss.nach, art: 'turbine' }],
         konten: structuredClone(buch.konten),
-        w8,
+        richtung,
         phase: RICHTUNG_TEXT[richtung],
         linie: schuss.gehoben ? [schuss.von, schuss.nach] : undefined,
         paar: [schuss.von, schuss.nach],
@@ -228,7 +225,7 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         nachher: cloneState(s),
         wirkungen: [{ von: schuss.von, nach: schuss.nach, art: 'verbrauch' }],
         konten: structuredClone(buch.konten),
-        w8,
+        richtung,
         phase: RICHTUNG_TEXT[richtung],
         linie: schuss.gesenkt ? [schuss.von, schuss.nach] : undefined,
         paar: [schuss.von, schuss.nach],
@@ -344,25 +341,24 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
   let kanten = 0
   const gestiegen = new Set<number>()
   if (!opt.abVerseuchung) {
-    const w8 = opt.w8 ?? wuerfleW8(s)
-    s.letzterW8 = w8
-    const phasen = W8_PHASEN[w8]
-    buch.schritt(schrittVon(s, 'W8', `W8 zeigt ${w8}: zuerst ${RICHTUNG_TEXT[phasen[0]]}, dann ${RICHTUNG_TEXT[phasen[1]]}.`, [], { w8, phase: RICHTUNG_TEXT[phasen[0]] }))
+    const richtung = waehleRichtung(s, opt.richtung)
+    s.letzteRichtung = richtung
+    buch.schritt(schrittVon(s, 'Richtung', `Richtung: ${RICHTUNG_TEXT[richtung]}.`, [], { richtung, phase: RICHTUNG_TEXT[richtung] }))
     const vorherUran = s.plaetze.map((z) => (z?.teil === 'uran' ? z.wert : null))
     const bezogen = new Set<number>()
     const gegeben = new Set<number>()
     const wasserTreffer = new Set<number>()
-    kanten = phaseAusbreitung(s, buch, w8, gestiegen, wasserTreffer, bezogen, gegeben, opt.nurPhase)
+    kanten = phaseAusbreitung(s, buch, richtung, gestiegen, wasserTreffer, bezogen, gegeben)
     s.plaetze.forEach((z, p) => {
       if (z?.teil === 'uran' && vorherUran[p] !== null && z.wert > vorherUran[p]!) gestiegen.add(p)
     })
-    if (opt.nurPhase === undefined && !opt.nurAusbreitung) {
+    if (!opt.nurAusbreitung) {
       phaseUranKuehlung(s, buch, gestiegen, wasserTreffer)
       phaseVerbraucherSchaden(s, buch)
       phaseUfer(s, buch)
     }
   }
-  if (opt.nurPhase !== undefined || opt.nurAusbreitung) return { state: s, steps: buch.steps, geschmolzen: null, verseucht: false, konten: buch.konten, kanten }
+  if (opt.nurAusbreitung) return { state: s, steps: buch.steps, geschmolzen: null, verseucht: false, konten: buch.konten, kanten }
   phaseVerseuchung(s, buch)
   const verseucht = phaseNatur(s, buch, wurf)
   const geschmolzen = phaseBrennstoff(s, buch, gestiegen)
@@ -374,7 +370,7 @@ export function eineKante(s0: GameState, a: number, b: number): { state: GameSta
   const s = cloneState(s0)
   const wirk = werteKante(s, a, b)
   if (wirk.schaden) s.schaden += wirk.schaden
-  return { state: s, text: wirk.text || 'Wärme fliegt nur in der gewürfelten Richtung, nicht über die Kante.' }
+  return { state: s, text: wirk.text || 'Wärme fliegt nur in der gewählten Richtung, nicht über die Kante.' }
 }
 
 export function wertSumme(s: GameState, teil: Stueck['teil']): number {

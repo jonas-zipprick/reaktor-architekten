@@ -23,7 +23,7 @@ Die unterste Reihe ist das Ufer. Darunter liegt der Fluss.
 | Würfel | Bedeutung |
 |---|---|
 | Wasser | Die Augenzahl ist nur die Temperatur. Jeder Wasserwürfel ist eine Einheit Wasser, egal ob er 1 oder 6 zeigt. Der Typ bleibt Wasser. Ab Temperatur 2 kann dasselbe Wasser die Turbine antreiben. Die Turbinenregel nennt dieses Wasser Dampf. Neues Wasser kommt mit 1 aus dem Fluss. |
-| Uran | Wärmequelle. Es beginnt bei 1. In jeder gewürfelten Richtung sendet es ein Neutron. |
+| Uran | Wärmequelle. Es beginnt bei 1. In der gewählten Richtung sendet es ein Neutron. |
 | Kontrollstab | Hält ein Neutron auf, wenn das sendende Uran mehr zeigt als der Stab. Zeigt das Uran höchstens den Stabwert, fliegt das Neutron weiter. |
 | Frequenz | Netzfrequenz von 1 bis 6. Neu gelegt startet sie bei 1, außer ein Verbraucher daneben gibt seine Zahl vor. |
 | Verbraucher | Weißer Würfel. Sein Wurf ist der Bedarf dieser Runde. |
@@ -32,7 +32,7 @@ Eine grüne Scheibe unter einem Würfel heißt verseucht. Uran, Stäbe und Verbr
 
 ## Start
 
-Eine neue Partie beginnt in der Spielphase. Angeschlossene Verbraucher haben schon gewürfelt. Der W8 ist noch nicht geworfen.
+Eine neue Partie beginnt in der Spielphase. Angeschlossene Verbraucher haben schon gewürfelt. Die Richtung ist noch nicht gewählt.
 
 **Lehranlage:** Nur die vier Verbraucher liegen auf dem Brett, in den Ecken, mit 3. Zwei Uran und zwei Stäbe liegen in der Kiste. Wasser kommt aus dem Fluss, Frequenzwürfel aus dem Vorrat. Die Turbine liegt unter der Brettmitte. Brennstoff 8. Wassili erklärt die ersten Runden.
 
@@ -45,11 +45,10 @@ Jeder bekommt 10 Rubel. Es gibt keine Schadensmarker.
 1. Angeschlossene Verbraucher haben ihren Bedarf schon. Wer keinen Frequenzwürfel berührt, würfelt nicht und zahlt nichts.
 2. Der aktive Spieler macht seine Handgriffe in beliebiger Reihenfolge.
 3. Der Spieler beendet die Runde freiwillig.
-4. Der W8 wird geworfen. Jedes Ergebnis ist gleich wahrscheinlich. Vorher ist die Richtung unbekannt.
-5. Die erste gewürfelte Richtung läuft vollständig.
-6. Die zweite gewürfelte Richtung läuft auf dem schon geänderten Brett.
-7. Uran, das Wasser getroffen und kein Neutron abbekommen hat, kühlt. Das Ufer kühlt. Verseuchung, Natur und Brennstoff folgen. Turbine und Verbraucher haben schon in den beiden Richtungen geschossen.
-8. Die Schichtkasse steht. Der Spieler darf in der nächsten Runde weitermachen oder, vor dem ersten Handgriff, die Schicht übergeben.
+4. Der Spieler wählt eine Richtung: Nord nach Süd, Süd nach Nord, West nach Ost oder Ost nach West. Vorher ist die Richtung offen. Eine zweite Richtung gibt es nicht.
+5. Die gewählte Richtung läuft vollständig. Neutronen, Wärmeteilchen, Verbraucherschüsse und Turbinenschüsse fliegen nur in diese Richtung.
+6. Uran, das Wasser getroffen und kein Neutron abbekommen hat, kühlt. Das Ufer kühlt. Verseuchung, Natur und Brennstoff folgen. Turbine und Verbraucher haben schon in der gewählten Richtung geschossen.
+7. Die Schichtkasse steht. Der Spieler darf in der nächsten Runde weitermachen oder, vor dem ersten Handgriff, die Schicht übergeben.
 
 ### Handgriffe
 
@@ -59,9 +58,9 @@ Jeder freie Platz ist erlaubt. Eine ungünstige Lage bleibt ungünstig. Wasser k
 
 Ein Frequenzwürfel startet bei 1. Berührt er beim Legen direkt einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht.
 
-## Wärme und der W8
+## Wärme und die Richtung
 
-In jeder gewürfelten Richtung fliegt von jedem Uran und von jedem Wasser ein Wärmeteilchen in diese Richtung auf das nächste Feld. Die Reichweite ist 1. Ein leeres Feld wird nicht übersprungen. Liegt dort kein Wasser, trifft das Teilchen nichts.
+In der gewählten Richtung fliegt von jedem Uran und von jedem Wasser ein Wärmeteilchen in diese Richtung auf das nächste Feld. Die Reichweite ist 1. Ein leeres Feld wird nicht übersprungen. Liegt dort kein Wasser, trifft das Teilchen nichts.
 
 Wasser gibt 1 an das Wasser in Flugrichtung, wenn es mindestens 2 wärmer ist, und kühlt um 1. Sonst keine Übertragung. Der Typ bleibt Wasser. Wasser 6 nördlich von Wasser 1 wird bei Nord nach Süd 5 und 2. Bei Süd nach Nord fliegt vom nördlichen Wasser kein Teilchen nach Süden.
 
@@ -69,22 +68,18 @@ Uran heizt das Wasser in Flugrichtung, wenn das Wasser kälter ist, höchstens b
 
 Zwei benachbarte Frequenzwürfel geben 1 weiter, wenn ihre Kante drankommt und ihre Werte sich unterscheiden. Der höhere sinkt um 1, der niedrigere steigt um 1. Das gilt auch bei Unterschied 1.
 
-Der W8 bestimmt die Reihenfolge und die Flugrichtung der Wärme:
+Die gewählte Richtung bestimmt die Flugrichtung der Wärme:
 
-| W8 | Zuerst | Danach |
-|---|---|---|
-| 1 | Nord nach Süd | West nach Ost |
-| 2 | Nord nach Süd | Ost nach West |
-| 3 | Süd nach Nord | West nach Ost |
-| 4 | Süd nach Nord | Ost nach West |
-| 5 | West nach Ost | Nord nach Süd |
-| 6 | West nach Ost | Süd nach Nord |
-| 7 | Ost nach West | Nord nach Süd |
-| 8 | Ost nach West | Süd nach Nord |
+| Richtung | Flug |
+|---|---|
+| Nord nach Süd | von oben nach unten |
+| Süd nach Nord | von unten nach oben |
+| West nach Ost | von links nach rechts |
+| Ost nach West | von rechts nach links |
 
 Nord nach Süd beginnt in der obersten Reihe und geht mit jeder Reihe nach Süden. Süd nach Nord beginnt unten. West nach Ost beginnt links, Ost nach West rechts. Innerhalb einer Reihe geht es von West nach Ost, innerhalb einer Spalte von Nord nach Süd.
 
-Zuerst fliegen in der Richtung die Neutronen, dann die Wärmeteilchen, dann die Frequenzkanten, dann die Turbinenschüsse, dann die Verbraucherschüsse. Änderungen gelten sofort. Die zweite Richtung sieht schon das Ergebnis der ersten. Jede Frequenzkante kommt einmal dran.
+Zuerst fliegen in der Richtung die Neutronen, dann die Wärmeteilchen, dann die Frequenzkanten, dann die Turbinenschüsse, dann die Verbraucherschüsse. Änderungen gelten sofort. Frequenzkanten kommen nur auf der gewählten Achse dran: bei Nord nach Süd und Süd nach Nord die senkrechten Kanten, bei West nach Ost und Ost nach West die waagerechten. Die andere Achse bleibt in dieser Runde stehen.
 
 Beispiel, Nord nach Süd, drei Wasser untereinander 6, 3, 2: zuerst 5, 4, 2, am Ende 5, 3, 3.
 
@@ -92,17 +87,17 @@ Dasselbe von Süd nach Nord: kein Wasser ist in Flugrichtung mindestens 2 wärme
 
 ## Uran, Stab und Turbine
 
-In jeder der beiden gewürfelten Richtungen sendet jedes Uran ein Neutron in diese Richtung. Die Uranwürfel kommen in der W8-Reihenfolge dran. Das Neutron fliegt geradeaus. Das erste Uran auf dem Weg steigt um 1, höchstens bis 6. Steht es schon auf 6, gibt der Treffer einen Schadensmarker. Beim 5. Marker schmilzt der Kern. Das sendende Uran ändert sich durch sein eigenes Neutron nicht. Leere Felder, Wasser, Frequenz und Verbraucher halten das Neutron nicht auf. Es trifft das erste Uran dahinter.
+In der gewählten Richtung sendet jedes Uran ein Neutron in diese Richtung. Die Uranwürfel kommen in dieser Reihenfolge dran. Das Neutron fliegt geradeaus. Das erste Uran auf dem Weg steigt um 1, höchstens bis 6. Steht es schon auf 6, gibt der Treffer einen Schadensmarker. Beim 5. Marker schmilzt der Kern. Das sendende Uran ändert sich durch sein eigenes Neutron nicht. Leere Felder, Wasser, Frequenz und Verbraucher halten das Neutron nicht auf. Es trifft das erste Uran dahinter.
 
 Fliegt das Neutron durch einen Kontrollstab und zeigt das sendende Uran höchstens den Stabwert, fliegt es weiter. Zeigt das sendende Uran mehr als der Stab, hält der Stab das Neutron auf, und dahinter wird kein Uran getroffen. Die frühere Regel, dass bei einer Uran-Uran-Kante beide steigen, und die Stab-Obergrenze mit Weitergabe eines blockierten Anstiegs gelten nicht mehr.
 
 Uran heizt nur das Wasser in Flugrichtung, wie oben beschrieben. Uran 6 mit Wasser 1 in Flugrichtung wird Uran 1 und Wasser 6, solange die Quellenwärme mindestens 5 ist.
 
-Uran sinkt, wenn es Wasser in Flugrichtung trifft und das Wasser kälter ist: es gibt Wärme ab und sinkt um dieselbe Zahl, nicht unter 1. Trifft es kein Wasser, kühlt es nicht. Nach beiden Richtungen kühlt Uran zusätzlich um 1, nicht unter 1, nur wenn es in dieser Runde Wasser getroffen und kein Neutron abbekommen hat. Ein Stab hält diese Kühlung nicht auf.
+Uran sinkt, wenn es Wasser in Flugrichtung trifft und das Wasser kälter ist: es gibt Wärme ab und sinkt um dieselbe Zahl, nicht unter 1. Trifft es kein Wasser, kühlt es nicht. Nach der gewählten Richtung kühlt Uran zusätzlich um 1, nicht unter 1, nur wenn es in dieser Runde Wasser getroffen und kein Neutron abbekommen hat. Ein Stab hält diese Kühlung nicht auf.
 
-Wasser ab Temperatur 2 an der Turbine schießt in jeder gewürfelten Richtung ein Feld weit auf einen Frequenzwürfel. Wasser und Frequenzwürfel müssen beide das Turbinensymbol berühren. Trifft der Schuss, gibt das Wasser 1 ab und der Frequenzwürfel steigt um 1. Jeder Wasserwürfel gibt höchstens einmal je Runde ab. Ein leeres Feld wird nicht übersprungen. Verseuchtes Wasser verseucht den Würfel, den es hebt. Die Turbinenregel nennt Wasser ab 2 Dampf. Der Temperaturausgleich macht daraus keinen anderen Würfeltyp.
+Wasser ab Temperatur 2 an der Turbine schießt in der gewählten Richtung ein Feld weit auf einen Frequenzwürfel. Wasser und Frequenzwürfel müssen beide das Turbinensymbol berühren. Trifft der Schuss, gibt das Wasser 1 ab und der Frequenzwürfel steigt um 1. Jeder Wasserwürfel gibt höchstens einmal je Runde ab. Ein leeres Feld wird nicht übersprungen. Verseuchtes Wasser verseucht den Würfel, den es hebt. Die Turbinenregel nennt Wasser ab 2 Dampf. Der Temperaturausgleich macht daraus keinen anderen Würfeltyp.
 
-In jeder der beiden gewürfelten Richtungen schießt jeder Verbraucher ein Feld weit. Trifft der Schuss einen Frequenzwürfel, sinkt dieser um 1, nicht unter 1. Ein leeres Feld wird nicht übersprungen. Der Verbraucher muss nicht niedriger sein als der Frequenzwürfel. Wer in dieser Runde mindestens einen Frequenzwürfel senkt, bezieht Leistung und zahlt seinen schon gewürfelten Bedarf, einmal je Runde. Wer keinen Würfel senkt, zahlt nichts. Danach zerstört eine Frequenz von 1 oder 6 jeden Verbraucher, der sie berührt.
+In der gewählten Richtung schießt jeder Verbraucher ein Feld weit. Trifft der Schuss einen Frequenzwürfel, sinkt dieser um 1, nicht unter 1. Ein leeres Feld wird nicht übersprungen. Der Verbraucher muss nicht niedriger sein als der Frequenzwürfel. Wer in dieser Runde mindestens einen Frequenzwürfel senkt, bezieht Leistung und zahlt seinen schon gewürfelten Bedarf, einmal je Runde. Wer keinen Würfel senkt, zahlt nichts. Danach zerstört eine Frequenz von 1 oder 6 jeden Verbraucher, der sie berührt.
 
 Wasser am Ufer kühlt um 1. Verseuchtes Wasser bringt eine grüne Scheibe in den Fluss.
 

@@ -30,7 +30,7 @@ export const DEFAULT_BALANCE: Balance = {
   hoehe: 6,
   waermeDiff: 2,
   waermeMenge: 1,
-  w8Fest: 0,
+  richtungFest: 0,
   quellenWaerme: 6,
   wasserTausch: 1,
   uranWasser: 1,

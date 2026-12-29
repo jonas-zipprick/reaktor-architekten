@@ -105,7 +105,7 @@ export function neuePartie(start: Start): GameState {
     stats: { strom: 0, lieferungen: 0, abbrand: 0, zerstoert: 0, anfahrRunde: 0, schichten: 1, verseucht: 0, schichtBuch: [] },
     ende: null,
     begonnen: 0,
-    letzterW8: null,
+    letzteRichtung: null,
   }
   wuerfleBedarf(s)
   return s
@@ -192,13 +192,13 @@ function abschliessen(b: { state: GameState; steps: Step[]; verseucht: boolean; 
   }
   next.runde += 1
   next.angefasst = false
-  next.letzterW8 = null
+  next.letzteRichtung = null
   wuerfleBedarf(next)
   return { state: next, steps: [...steps, ...b.steps] }
 }
 
-export function rundeBeenden(s: GameState, leise = false, _auto = false, wurf = true, w8?: number): Ablauf {
-  const b = simulationsTakt(s, { leise, wurf, w8 })
+export function rundeBeenden(s: GameState, leise = false, _auto = false, wurf = true, richtung?: 'NS' | 'SN' | 'WO' | 'OW'): Ablauf {
+  const b = simulationsTakt(s, { leise, wurf, richtung })
   return abschliessen(b, leise, [])
 }
 

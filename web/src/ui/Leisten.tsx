@@ -1,3 +1,4 @@
+import { RICHTUNGEN, RICHTUNG_TEXT } from '../game/ausbreitung.ts'
 import { darfUebergeben, mussUebergeben } from '../game/partie.ts'
 import type { GameState } from '../game/types.ts'
 import { ABLAGE_TITEL, stueckName } from './erklaerung.ts'
@@ -219,9 +220,22 @@ export function Fuss({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; 
           <span className="lang">Schicht übergeben</span>
           <span className="kurz">Übergeben</span>
         </button>
-        <button className={`knopf haupt ende-knopf ${muss ? 'matt' : ''} ${leer && !gesperrt ? 'zeigt' : ''}`} disabled={gesperrt} onClick={spiel.beendeRunde}>
-          Runde beenden
-        </button>
+        {spiel.richtungOffen ? (
+          <div className="richtungswahl" role="group" aria-label="Richtung wählen">
+            {RICHTUNGEN.map((richtung) => (
+              <button key={richtung} className="knopf haupt richtung-knopf" onClick={() => spiel.waehleRundeRichtung(richtung)}>
+                {RICHTUNG_TEXT[richtung]}
+              </button>
+            ))}
+            <button className="textknopf" onClick={spiel.brichRichtung}>
+              Abbrechen
+            </button>
+          </div>
+        ) : (
+          <button className={`knopf haupt ende-knopf ${muss ? 'matt' : ''} ${leer && !gesperrt ? 'zeigt' : ''}`} disabled={gesperrt} onClick={spiel.beendeRunde}>
+            Runde beenden
+          </button>
+        )}
       </div>
     </footer>
   )

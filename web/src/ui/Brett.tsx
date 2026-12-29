@@ -1,5 +1,5 @@
 import { useEffect, useRef, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
-import { RICHTUNG_TEXT, W8_PHASEN } from '../game/ausbreitung.ts'
+import { RICHTUNG_TEXT } from '../game/ausbreitung.ts'
 import { nachbarn } from '../game/brett.ts'
 import type { Ablage, GameState, Ort } from '../game/types.ts'
 import { verbunden } from '../game/runde.ts'
@@ -50,7 +50,6 @@ function Flug({ brett, linie, art, dauer }: { brett: { breite: number }; linie: 
 }
 
 const FLUSS_HOEHE = 1.2
-const W8_TEXT: Record<number, [string, string]> = Object.fromEntries(Object.entries(W8_PHASEN).map(([w8, phasen]) => [w8, [RICHTUNG_TEXT[phasen[0]], RICHTUNG_TEXT[phasen[1]]]]))
 /** Ab dieser Fingerbewegung gilt die Geste als Ziehen, darunter als Tippen. */
 const ZUG_SCHWELLE = 28
 /** Ab hier bricht langes Drücken ab, noch bevor gezogen wird. */
@@ -302,17 +301,10 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
       {film && schritt && (schritt.titel === 'Neutron' || schritt.titel === 'Wärme' || schritt.titel === 'Turbine' || schritt.titel === 'Verbraucher') && (schritt.linie?.length ?? 0) >= 2 && (
         <Flug key={film.i} brett={b} linie={schritt.linie!} art={schritt.titel === 'Neutron' ? 'neutron' : schritt.titel === 'Wärme' ? 'waerme' : schritt.titel === 'Turbine' ? 'turbine' : 'verbrauch'} dauer={spiel.tempo === 'flott' ? 280 : 520} />
       )}
-      {film && schritt?.w8 && (
-        <g className="w8" pointerEvents="none">
+      {film && schritt?.richtung && (
+        <g className="richtung" pointerEvents="none">
           <rect x={-0.1} y={-1.08} width={w + 0.2} height={0.95} rx={0.12} fill="#1d3330" />
-          <g transform="translate(0.55 -0.62)">
-          <g className="w8-wurf">
-            <rect x={-0.42} y={-0.42} width={0.84} height={0.84} rx={0.12} fill="#f4efe4" stroke="#3a312b" strokeWidth={0.05} />
-            <text textAnchor="middle" dominantBaseline="central" className="w8-zahl">{schritt.w8}</text>
-          </g>
-          </g>
-          <Pfeil x={1.25} y={-0.82} text={`zuerst ${W8_TEXT[schritt.w8]?.[0] ?? ''}`} richtung={W8_PHASEN[schritt.w8]?.[0]} />
-          <Pfeil x={1.25} y={-0.42} text={`dann ${W8_TEXT[schritt.w8]?.[1] ?? ''}`} richtung={W8_PHASEN[schritt.w8]?.[1]} />
+          <Pfeil x={0.35} y={-0.62} text={RICHTUNG_TEXT[schritt.richtung]} richtung={schritt.richtung} />
         </g>
       )}
       <Fluss zeige={zeige} spiel={spiel} zeigt={zeigt} y={h + 0.15} w={w} />
