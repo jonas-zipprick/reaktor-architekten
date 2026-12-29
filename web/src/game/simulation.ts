@@ -313,7 +313,7 @@ function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>): 
   buch.schritt('Wasser am Uran', zeilen, orte, [], wirk)
 }
 
-/** Ein geänderter Würfel zieht nur seine direkten Nachbarn um 1 zu sich. Der gebende Würfel sinkt um die Stufen, um die die Nachbarn wirklich steigen, nicht unter 1. Die Änderung wandert einen Platz je Zug und entsteht nicht zusätzlich. */
+/** Ein erhöhter Würfel zieht nur seine direkten Nachbarn um 1 zu sich. Eine Senkung startet keine Welle. Der gebende Würfel sinkt um die Stufen, um die die Nachbarn wirklich steigen, nicht unter 1. Die Änderung wandert einen Platz je Zug und entsteht nicht zusätzlich. */
 function welle(
   s: GameState,
   buch: Laufbuch,
@@ -359,7 +359,7 @@ function welle(
     buch.aendere(nach, d > 0 ? `+1 von ${zug.von}` : `−1 zu ${zug.von}`, d)
     wirk.push({ von: zug.von, nach, art })
     orte.push(zug.von, nach)
-    erreicht.push(nach)
+    if (d > 0) erreicht.push(nach)
   }
   for (const [von, summe] of [...gaben.entries()].sort((a, c) => a[0] - c[0])) {
     const z = s.plaetze[von]
@@ -379,8 +379,8 @@ function welle(
   return erreicht
 }
 
-const WASSER_WELLE = 'Die Änderung geht in diesem Zug nur zu den direkt angrenzenden Wasserwürfeln, auch durch einen Wärmetauscher. Erwärmt ein Wasser dabei ein benachbartes Wasser, kühlt es selbst um die Stufen, um die der Nachbar wirklich steigt. Im nächsten Zug kann der neu erwärmte Würfel einen Platz weitergeben.'
-const FREQUENZ_WELLE = 'Die Änderung geht in diesem Zug nur zu den direkt angrenzenden Frequenzwürfeln. Erhöht ein Frequenzwürfel dabei einen Nachbarn, sinkt er selbst um die Stufen, um die der Nachbar wirklich steigt. Im nächsten Zug kann der neu erhöhte Würfel einen Platz weitergeben.'
+const WASSER_WELLE = 'Nur ein erhöhter Wasserwürfel gibt die Änderung weiter, in diesem Zug nur zu den direkt angrenzenden Wasserwürfeln, auch durch einen Wärmetauscher. Eine Senkung startet keine Welle. Erwärmt ein Wasser dabei ein benachbartes Wasser, kühlt es selbst um die Stufen, um die der Nachbar wirklich steigt. Im nächsten Zug kann der neu erwärmte Würfel einen Platz weitergeben.'
+const FREQUENZ_WELLE = 'Nur ein erhöhter Frequenzwürfel gibt die Änderung weiter, in diesem Zug nur zu den direkt angrenzenden Frequenzwürfeln. Eine Senkung startet keine Welle. Erhöht ein Frequenzwürfel dabei einen Nachbarn, sinkt er selbst um die Stufen, um die der Nachbar wirklich steigt. Im nächsten Zug kann der neu erhöhte Würfel einen Platz weitergeben.'
 
 function phaseWelle(s: GameState, buch: Laufbuch, art: 'wasser' | 'frequenz', geaendert: Set<number>, eigenerTitel?: string): void {
   const wasser = art === 'wasser'
@@ -613,17 +613,14 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
     nimmWeiter(s, wasserGeaendert, weiter.wasser, istWasser)
     phaseWelle(s, buch, 'wasser', wasserGeaendert, 'Wasser gibt Wärme weiter')
     const turbine = phaseTurbine(s, buch)
-    phaseWelle(s, buch, 'wasser', turbine.wasser)
     const frequenzGeaendert = new Set(turbine.frequenz)
     nimmWeiter(s, frequenzGeaendert, weiter.frequenz, istFreq)
     phaseWelle(s, buch, 'frequenz', frequenzGeaendert)
     phaseBedarf(s, buch, wurf)
     const gesenkt = new Set<number>()
     phaseVerbraucherZug(s, buch, wurf, gesenkt)
-    phaseWelle(s, buch, 'frequenz', gesenkt)
     phaseZerstoerung(s, buch)
-    const ufer = phaseUfer(s, buch)
-    phaseWelle(s, buch, 'wasser', ufer)
+    phaseUfer(s, buch)
   }
   phaseVerseuchung(s, buch)
   const verseucht = phaseNatur(s, buch, wurf)

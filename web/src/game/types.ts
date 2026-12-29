@@ -174,7 +174,7 @@ export interface GameState {
   stats: Stats
   ende: EndInfo | null
   begonnen: number
-  /** Würfel, die die letzte Welle erreicht hat. Im nächsten Zug geben sie einen Platz weiter. */
+  /** Würfel, die die letzte Welle erhöht hat. Im nächsten Zug geben sie einen Platz weiter. */
   welleWeiter: { wasser: number[]; frequenz: number[] }
 }
 
