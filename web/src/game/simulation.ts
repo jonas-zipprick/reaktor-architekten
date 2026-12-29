@@ -74,6 +74,19 @@ class Laufbuch {
     k.ende = z.wert
   }
 
+  /** Die Welle gehört zur vorherigen Änderung und bekommt keinen eigenen Schritt. */
+  welleDazu(zeilen: Zeile[], orte: number[], wirkungen: Wirkung[]): void {
+    for (const z of zeilen) this.log(z.text, z.ton)
+    if (this.leise) return
+    const letzt = this.steps.at(-1)
+    if (!letzt) return
+    letzt.zeilen.push(...zeilen)
+    letzt.orte = [...new Set([...letzt.orte, ...orte])]
+    letzt.wirkungen = [...(letzt.wirkungen ?? []), ...wirkungen]
+    letzt.nachher = cloneState(this.s)
+    letzt.konten = structuredClone(this.konten)
+  }
+
   schritt(titel: string, zeilen: Zeile[], orte: number[], treffer: number[] = [], wirkungen: Wirkung[] = [], muenzen?: boolean[]): void {
     if (zeilen.length === 0) zeilen = [{ text: 'Nichts geschehen.', ton: 'info' }]
     for (const z of zeilen) this.log(z.text, z.ton)
@@ -281,7 +294,6 @@ function welle(
   passt: (z: Stueck | null | undefined) => boolean,
   nachbarnVon: (p: number) => number[],
   art: Wirkung['art'],
-  titel: string,
   satz: string,
 ): void {
   const b = s.balance
@@ -327,11 +339,11 @@ function welle(
     }
     rand = naechste
   }
-  buch.schritt(titel, wirk.length ? [{ text: satz, ton: 'info' }] : [], orte, [], wirk)
+  if (wirk.length) buch.welleDazu([{ text: satz, ton: 'info' }], orte, wirk)
 }
 
 function phaseWasserWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
-  welle(s, buch, geaendert, istWasser, (p) => warmeNachbarn(s.brett, p), 'wasser', 'Wasserwelle', 'Die Änderung läuft durch das Wasser weiter, auch durch einen Wärmetauscher, bis jeder erreichbare Wasserwürfel einmal dran war.')
+  welle(s, buch, geaendert, istWasser, (p) => warmeNachbarn(s.brett, p), 'wasser', 'Die Änderung läuft durch das Wasser weiter, auch durch einen Wärmetauscher, bis jeder erreichbare Wasserwürfel einmal dran war.')
 }
 
 function phaseTurbine(s: GameState, buch: Laufbuch): { wasser: Set<number>; frequenz: Set<number> } {
@@ -427,7 +439,7 @@ function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaend
 
 /** Geänderte Frequenzwürfel ziehen unveränderte Nachbarn um 1, bis jeder erreichbare Frequenzwürfel einmal dran war. */
 function phaseFrequenzWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
-  welle(s, buch, geaendert, istFreq, (p) => offeneNachbarn(s.brett, p), 'frequenz', 'Frequenzwelle', 'Die Änderung läuft weiter, bis jeder erreichbare Frequenzwürfel einmal dran war.')
+  welle(s, buch, geaendert, istFreq, (p) => offeneNachbarn(s.brett, p), 'frequenz', 'Die Änderung läuft weiter, bis jeder erreichbare Frequenzwürfel einmal dran war.')
 }
 
 function phaseZerstoerung(s: GameState, buch: Laufbuch): void {
