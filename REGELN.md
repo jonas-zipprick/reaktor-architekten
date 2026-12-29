@@ -77,7 +77,7 @@ Ein Stab ist eine **Wand mit Schwelle**.
 
 - **Dazwischen:** Zwei Uran, die denselben Stab berühren, sind über ihn verbunden. Durch den Stab hebt nur Uran, das weniger zeigt als der Stab. Das gilt überall auf dem Brett, auch um die Ecke, aber nur über offene Kanten.
 - **Nur durch den Stab:** Zwei Uran, die direkt nebeneinander liegen, heben sich immer, auch wenn ein Stab daneben liegt. Der Stab trennt nur, was er trennt.
-- **Stab auf 1** lässt nichts durch. **Stab auf 4** lässt ein Paar laufen, solange das hebende Uran weniger als 4 zeigt. Ohne Impuls kühlt Uran um 1, statt sofort auf 1 zu fallen.
+- **Stab auf 1** lässt nichts durch. **Stab auf 4** lässt ein Paar laufen, solange das hebende Uran weniger als 4 zeigt. Uran, das über einen Stab mit anderem Uran verbunden ist, kühlt nicht ab. Das gilt auch, wenn der Stab auf 1 steht. Sonst kühlt Uran ohne Impuls um 1, statt sofort auf 1 zu fallen.
 - **Verstellen:** Den Wert eines liegenden Stabs zu ändern kostet einen Handgriff. Trägt man ihn weg, behält er seinen Wert.
 
 ## Eine Runde
@@ -97,7 +97,7 @@ Ein Stab ist eine **Wand mit Schwelle**.
 
 ### Das Rundenende
 
-1. **Uranreaktion.** Jedes Uran, das ein anderes erreicht, hebt es um 1. Erreichen heißt: direkt daneben, oder über einen Stab, den beide berühren, wenn das hebende Uran weniger zeigt als der Stab. Jedes geordnete Paar zählt höchstens einmal. Ohne Impuls kühlt Uran um 1, nicht unter 1.
+1. **Uranreaktion.** Jedes Uran, das ein anderes erreicht, hebt es um 1. Erreichen heißt: direkt daneben, oder über einen Stab, den beide berühren, wenn das hebende Uran weniger zeigt als der Stab. Jedes geordnete Paar zählt höchstens einmal. Ohne Impuls kühlt Uran um 1, nicht unter 1. Uran, das über einen Stab mit anderem Uran verbunden ist, kühlt nicht ab, auch wenn der Stab nichts durchlässt.
 2. **Uran am Maximum.** Uran auf 6 bleibt auf 6. Jeder weitere Heizimpuls, den es bekommt, gibt einen **Schadensmarker**. Die Wärme geht nicht ins Wasser. Beim 5. Schadensmarker schmilzt der Kern.
 3. **Wasser am Uran.** Jedes Uran hebt jeden Wasserwürfel, den es über eine offene Kante berührt, um 1, höchstens bis 6, aber nur wenn das Uran höher ist als das Wasser. Uran 1 hebt Wasser 1 nicht. Uran 2 hebt Wasser 1 und nicht Wasser 2. Uran 3 hebt Wasser 2. Uran senkt Wasser nie und verliert dabei nichts. Berühren mehrere Uran denselben Wasserwürfel, steigt er trotzdem nur um 1, und nur wenn mindestens eines höher ist als das Wasser. Ein Wärmetauscher trägt diese Änderung nicht. Ein Wasserwürfel ändert sich dabei höchstens einmal. Steht das Wasser schon auf 6, bleibt es stehen.
 4. **Wasserwelle.** Ein Wasserwürfel, der sich gerade geändert hat, zieht jeden noch unveränderten Wassernachbarn um 1 zu sich, auch durch einen Wärmetauscher. Zeigen beide gleich, bleibt der Nachbar stehen und die Welle läuft durch ihn weiter. Das geht so weiter, bis jeder erreichbare Wasserwürfel einmal dran war. Ein Würfel ändert sich dabei höchstens einmal. Ohne eine Änderung durch Uran startet keine Welle. Die frühere Angleichung ab Unterschied 2 gilt für Wasser nicht mehr.
@@ -130,7 +130,7 @@ Wer am meisten Rubel hat, gewinnt. Allein zählt die Bestleistung.
 
 ## Wie man spielt
 
-- Zwei Uran direkt nebeneinander heben sich jede Runde gegenseitig, bis 6, und kein Stab hält sie auf. Steht Uran schon auf 6 und wird weiter erhitzt, bleibt es auf 6 und jeder weitere Impuls gibt einen Schadensmarker. Zwei Uran mit einer Lücke dazwischen tun nichts, bis ein Stab in der Lücke sie verbindet: Auf 1 lässt er nichts durch, auf 4 bleibt ein Paar im Wechsel, weil Uran ohne Impuls nur um 1 kühlt.
+- Zwei Uran direkt nebeneinander heben sich jede Runde gegenseitig, bis 6, und kein Stab hält sie auf. Steht Uran schon auf 6 und wird weiter erhitzt, bleibt es auf 6 und jeder weitere Impuls gibt einen Schadensmarker. Zwei Uran mit einer Lücke dazwischen tun nichts, bis ein Stab in der Lücke sie verbindet: Auf 1 lässt er nichts durch. Verbundenes Uran kühlt nicht ab. Auf 4 steigt ein Paar deshalb bis 4 und bleibt dort stehen, solange keines einen Impuls von woanders bekommt.
 - Gelagertes Uran erreicht kein anderes, solange es weder daneben liegt noch über einen Stab über 1 verbunden ist. Im Lagerhof passen 2 Uran mit Stäben dazwischen.
 - Das Wasser am Uran wird zu Dampf. Dampf an der Turbine hebt die Frequenz. Ein weiterer Frequenzwürfel verbindet die Turbine mit den Verbrauchern. Wasser holt man erst ans Ufer und trägt es dann weiter.
 - Nur Verbraucher zahlen, die mindestens einen Frequenzwürfel um 1 senken. Wer viele Verbraucher legt, braucht eine Frequenz, die das Senken aushält. 1 und 6 zerstören jeden Verbraucher, der den Würfel nach der Frequenzwelle berührt.

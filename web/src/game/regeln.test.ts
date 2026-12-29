@@ -4,7 +4,7 @@ import { DEFAULT_BALANCE } from './config.ts'
 import { LEHR, neuePartie, rundeBeenden, stilllegen } from './partie.ts'
 import { spielePartie } from './report.ts'
 import { naturRisiko, rundenEndeA, rundenEndeB } from './runde.ts'
-import { simulationsTakt, uranQuellen, wertSumme } from './simulation.ts'
+import { simulationsTakt, uranQuellen, uranUeberStab, wertSumme } from './simulation.ts'
 import { alsPartie } from './storage.ts'
 import type { Balken, GameState, Stueck, Teil } from './types.ts'
 import { quelleGrund, ziehe, zielGrund } from './zuege.ts'
@@ -432,8 +432,40 @@ describe('Konstruktionen', () => {
     expect(n.plaetze[6]!.wert).toBe(4)
     expect(n.plaetze[8]!.wert).toBe(4)
     const m = takt(n)
-    expect(m.plaetze[6]!.wert).toBe(3)
-    expect(m.plaetze[8]!.wert).toBe(3)
+    expect(m.plaetze[6]!.wert).toBe(4)
+    expect(m.plaetze[8]!.wert).toBe(4)
+  })
+
+  it('über einen Stab verbundenes Uran kühlt nicht, alleinstehendes schon', () => {
+    const verbunden = leer()
+    verbunden.plaetze[6] = st('uran', 4)
+    verbunden.plaetze[7] = st('stab', 4)
+    verbunden.plaetze[8] = st('uran', 4)
+    verbunden.plaetze[1] = st('wasser', 2)
+    expect(uranUeberStab(verbunden, 6)).toBe(true)
+    expect(uranUeberStab(verbunden, 8)).toBe(true)
+    expect(uranQuellen(verbunden, 6)).toEqual([])
+    const nach = takt(verbunden)
+    expect(nach.plaetze[6]!.wert).toBe(4)
+    expect(nach.plaetze[8]!.wert).toBe(4)
+
+    const stabEins = leer()
+    stabEins.plaetze[6] = st('uran', 4)
+    stabEins.plaetze[7] = st('stab', 1)
+    stabEins.plaetze[8] = st('uran', 4)
+    const nachEins = takt(stabEins)
+    expect(nachEins.plaetze[6]!.wert).toBe(4)
+    expect(nachEins.plaetze[8]!.wert).toBe(4)
+
+    const allein = leer()
+    allein.plaetze[6] = st('uran', 4)
+    allein.plaetze[7] = st('stab', 4)
+    expect(uranUeberStab(allein, 6)).toBe(false)
+    expect(takt(allein).plaetze[6]!.wert).toBe(3)
+
+    const ohneStab = leer()
+    ohneStab.plaetze[6] = st('uran', 4)
+    expect(takt(ohneStab).plaetze[6]!.wert).toBe(3)
   })
 
   it('3 drei Uran im Dreieck heben sich je um 2', () => {

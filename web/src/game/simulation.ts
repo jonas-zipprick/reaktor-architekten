@@ -25,6 +25,16 @@ export function beruehrtTurbine(ecke: number[], p: number): boolean {
   return ecke.includes(p)
 }
 
+/** Zwei Uran, die denselben Stab berühren, sind über ihn verbunden. Der Stabwert ändert diese Verbindung nicht. */
+export function uranUeberStab(s: GameState, p: number, plaetze = s.plaetze): boolean {
+  if (!istUran(plaetze[p])) return false
+  for (const q of offeneNachbarn(s.brett, p)) {
+    if (plaetze[q]?.teil !== 'stab') continue
+    if (offeneNachbarn(s.brett, q).some((r) => r !== p && istUran(plaetze[r]))) return true
+  }
+  return false
+}
+
 /** Uran, das Uran auf p in diesem Takt hebt. Jedes Quell-Uran zählt höchstens einmal. */
 export function uranQuellen(s: GameState, p: number, plaetze = s.plaetze): number[] {
   const out = new Set<number>()
@@ -201,7 +211,7 @@ function phaseUran(s: GameState, buch: Laufbuch): Map<number, number> {
         steigt++
         orte.push(p)
       }
-    } else if (z.wert > s.balance.minWert) {
+    } else if (z.wert > s.balance.minWert && !uranUeberStab(s, p, vorher)) {
       u.wert = Math.max(s.balance.minWert, z.wert - s.balance.uranKuehlung)
       buch.aendere(p, `−${z.wert - u.wert} ohne Impuls`, u.wert - z.wert)
       kuehlt++
