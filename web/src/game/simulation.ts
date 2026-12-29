@@ -125,7 +125,7 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         konten: structuredClone(buch.konten),
         w8,
         phase: RICHTUNG_TEXT[richtung],
-        linie: schuss.linie,
+        linie: schuss.nach !== null || schuss.text.includes('hält das Neutron auf') ? schuss.linie : undefined,
         paar: [von, schuss.nach ?? schuss.stab ?? von],
       })
     }
@@ -149,7 +149,7 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         konten: structuredClone(buch.konten),
         w8,
         phase: RICHTUNG_TEXT[richtung],
-        linie: [flug.von, flug.nach],
+        linie: flug.menge > 0 ? [flug.von, flug.nach] : undefined,
         paar: [flug.von, flug.nach],
       })
     }
@@ -203,7 +203,7 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         konten: structuredClone(buch.konten),
         w8,
         phase: RICHTUNG_TEXT[richtung],
-        linie: [schuss.von, schuss.nach],
+        linie: schuss.gehoben ? [schuss.von, schuss.nach] : undefined,
         paar: [schuss.von, schuss.nach],
       })
     }
@@ -230,7 +230,7 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         konten: structuredClone(buch.konten),
         w8,
         phase: RICHTUNG_TEXT[richtung],
-        linie: [schuss.von, schuss.nach],
+        linie: schuss.gesenkt ? [schuss.von, schuss.nach] : undefined,
         paar: [schuss.von, schuss.nach],
       })
     }

@@ -147,6 +147,34 @@ describe('Beispiele', () => {
     expect(werte(lauf.state)).toEqual([6, 1])
     expect(lauf.steps.some((x) => x.titel === 'Wärme' && x.linie?.[0] === 0)).toBe(false)
     expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('Wasser 1 sendet nach Norden')))).toBe(true)
+    expect(lauf.steps.filter((x) => x.titel === 'Wärme').every((x) => !x.linie)).toBe(true)
+  })
+
+  it('animiert nur wirksame Schüsse und Teilchen', () => {
+    const leer = brettMit(2, 1, [null, null])
+    leer.plaetze = [st('netz', 2), null]
+    leer.balance = { ...leer.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
+    const ohneTreffer = simulationsTakt(leer, { leise: false, wurf: false, w8: 5 })
+    expect(ohneTreffer.steps.some((x) => x.titel === 'Verbraucher' && !x.linie)).toBe(true)
+
+    const eins = brettMit(2, 1, [null, null])
+    eins.plaetze = [st('netz', 2), st('elektrizitaet', 1)]
+    eins.balance = { ...eins.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
+    const ohneEffekt = simulationsTakt(eins, { leise: false, wurf: false, w8: 5 })
+    expect(ohneEffekt.state.plaetze[1]?.wert).toBe(1)
+    expect(ohneEffekt.steps.some((x) => x.titel === 'Verbraucher' && x.zeilen.some((z) => z.text.includes('Frequenz bleibt 1')) && !x.linie)).toBe(true)
+
+    const treffer = brettMit(2, 1, [null, null])
+    treffer.plaetze = [st('netz', 2), st('elektrizitaet', 4)]
+    treffer.balance = { ...treffer.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
+    const wirksam = simulationsTakt(treffer, { leise: false, wurf: false, w8: 5 })
+    expect(wirksam.steps.some((x) => x.titel === 'Verbraucher' && x.linie?.[0] === 0 && x.linie?.[1] === 1)).toBe(true)
+
+    const neutron = brettMit(2, 1, [null, null])
+    neutron.plaetze = [st('uran', 2), null]
+    neutron.balance = { ...neutron.balance, uranUran: 1, uranWasser: 0, uranKuehlung: 0 }
+    const daneben = simulationsTakt(neutron, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
+    expect(daneben.steps.some((x) => x.titel === 'Neutron' && !x.linie)).toBe(true)
   })
 
   it('hält größere Übertragung davon ab, den kälteren Würfel wärmer zu machen', () => {
