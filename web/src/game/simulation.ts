@@ -263,26 +263,58 @@ function phaseUeberschuss(s: GameState, buch: Laufbuch, impulse: Map<number, num
   buch.schritt('Uran am Maximum', zeilen, treffer, treffer)
 }
 
-/** Uran hebt berührtes Wasser um 1, nur wenn das Uran höher ist als das Wasser. Es senkt Wasser nie. Ein Würfel ändert sich dabei höchstens einmal. */
+/** Ein Punkt nach dem anderen geht an den gerade niedrigsten Würfel. Bei gleichem Wert zuerst der kleinere Platz. */
+function verteileHoch(plaetze: number[], start: Map<number, number>, budget: number, deckel: number): Map<number, number> {
+  const stand = new Map(plaetze.map((p) => [p, start.get(p)!]))
+  for (let i = 0; i < budget; i++) {
+    let ziel = -1
+    for (const p of plaetze) {
+      const wert = stand.get(p)!
+      if (wert >= deckel) continue
+      if (ziel < 0 || wert < stand.get(ziel)! || (wert === stand.get(ziel) && p < ziel)) ziel = p
+    }
+    if (ziel < 0) break
+    stand.set(ziel, stand.get(ziel)! + 1)
+  }
+  return stand
+}
+
+/** Uran hebt berührtes Wasser bis auf den eigenen Wert, nur wenn es höher ist. Die Erhöhung gilt einmal und verteilt sich auf die niedrigeren Wasserwürfel, Stufe für Stufe auf den gerade kühlsten. Uran senkt Wasser nie. */
 function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
   const vorher = s.plaetze.map((z) => (z ? { ...z } : null))
+  const zug = new Map<number, number>()
   const wirk: Wirkung[] = []
   const orte: number[] = []
-  let rauf = 0
-  vorher.forEach((z, p) => {
-    if (!istWasser(z)) return
-    const uran = offeneNachbarn(s.brett, p).filter((q) => istUran(vorher[q]) && vorher[q]!.wert > z.wert)
-    if (!uran.length || z.wert >= s.balance.maxWert) return
-    const quelle = uran.sort((a, c) => a - c)[0]
-    s.plaetze[p]!.wert = z.wert + 1
-    geaendert.add(p)
-    buch.aendere(p, '+1 durch Uran', 1)
-    wirk.push({ von: quelle, nach: p, art: 'uran' })
-    orte.push(p, quelle)
-    rauf++
+  vorher.forEach((z, u) => {
+    if (!istUran(z)) return
+    const wasser = offeneNachbarn(s.brett, u)
+      .filter((p) => istWasser(vorher[p]) && vorher[p]!.wert < z.wert && vorher[p]!.wert < s.balance.maxWert)
+      .sort((a, c) => a - c)
+    if (!wasser.length) return
+    const start = new Map(wasser.map((p) => [p, vorher[p]!.wert]))
+    const budget = z.wert - Math.min(...wasser.map((p) => vorher[p]!.wert))
+    const stand = verteileHoch(wasser, start, budget, Math.min(z.wert, s.balance.maxWert))
+    for (const p of wasser) {
+      const d = stand.get(p)! - vorher[p]!.wert
+      if (d <= 0) continue
+      zug.set(p, (zug.get(p) ?? 0) + d)
+      wirk.push({ von: u, nach: p, art: 'uran' })
+      orte.push(u, p)
+    }
   })
+  let rauf = 0
+  for (const p of [...zug.keys()].sort((a, c) => a - c)) {
+    const alt = s.plaetze[p]!.wert
+    const neu = Math.min(s.balance.maxWert, alt + zug.get(p)!)
+    const d = neu - alt
+    if (d <= 0) continue
+    s.plaetze[p]!.wert = neu
+    geaendert.add(p)
+    buch.aendere(p, `+${d} durch Uran`, d)
+    rauf++
+  }
   const zeilen: Zeile[] = []
-  if (rauf) zeilen.push({ text: `${rauf} Wasser ${rauf === 1 ? 'steigt' : 'steigen'} durch Uran um 1.`, ton: 'info' })
+  if (rauf) zeilen.push({ text: `${rauf} Wasser ${rauf === 1 ? 'steigt' : 'steigen'} durch Uran.`, ton: 'info' })
   buch.schritt('Wasser am Uran', zeilen, orte, [], wirk)
 }
 
@@ -393,7 +425,7 @@ function phaseTurbine(s: GameState, buch: Laufbuch): { wasser: Set<number>; freq
   return { wasser: wasserGeaendert, frequenz: frequenzGeaendert }
 }
 
-/** Verbraucher senken einen berührten Frequenzwürfel um 1, nur wenn sie mindestens eins niedriger sind. Gleiche Werte bleiben. Sie heben nie. Ein Würfel ändert sich dabei höchstens einmal. */
+/** Verbraucher senken insgesamt um 1, nur Würfel, die mindestens eins höher sind. Die Senkung gilt einmal und geht an den höchsten solchen Würfel, bei gleichem Wert an den kleineren Platz. Sie heben nie. Ein Würfel ändert sich dabei höchstens einmal. */
 function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaendert: Set<number>): void {
   const b = s.balance
   const kunden = verbraucherOrte(s)
@@ -405,19 +437,19 @@ function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaend
   let versorgt = 0
   for (const kunde of kunden) {
     const ziel = s.plaetze[kunde]!.wert
-    let gezogen = false
+    let gewaehlt = -1
     for (const q of offeneNachbarn(s.brett, kunde).filter((p) => istFreq(s.plaetze[p])).sort((a, c) => a - c)) {
       if (geaendert.has(q)) continue
       const wert = s.plaetze[q]!.wert
       if (ziel >= wert || wert <= b.minWert) continue
-      s.plaetze[q]!.wert = wert - 1
-      geaendert.add(q)
-      buch.aendere(q, `−1 durch Verbraucher ${ziel}`, -1)
-      wirk.push({ von: kunde, nach: q, art: 'verbrauch' })
-      orte.push(kunde, q)
-      gezogen = true
+      if (gewaehlt < 0 || wert > s.plaetze[gewaehlt]!.wert || (wert === s.plaetze[gewaehlt]!.wert && q < gewaehlt)) gewaehlt = q
     }
-    if (!gezogen) continue
+    if (gewaehlt < 0) continue
+    s.plaetze[gewaehlt]!.wert -= 1
+    geaendert.add(gewaehlt)
+    buch.aendere(gewaehlt, `−1 durch Verbraucher ${ziel}`, -1)
+    wirk.push({ von: kunde, nach: gewaehlt, art: 'verbrauch' })
+    orte.push(kunde, gewaehlt)
     versorgt++
     if (wurf) summe += ziel
   }
