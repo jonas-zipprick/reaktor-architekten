@@ -79,47 +79,74 @@ function ortName(s: GameState, o: number | string): string {
   return z ? stueckName(z) : 'Platz'
 }
 
+/** Wenige Worte für die Schrittzeile. Der ausführliche Text bleibt im Schichtbuch. */
+export function ereignisKurz(schritt: { titel: string; zeilen: { text: string }[]; richtung?: string }): string {
+  const text = schritt.zeilen.map((z) => z.text).join(' ')
+  if (schritt.titel === 'Richtung') return text.replace(/\.$/, '')
+  if (schritt.titel.includes('→')) return schritt.titel
+  if (schritt.titel === 'Neutron') {
+    if (text.includes('hält das Neutron auf')) return 'Stab hält'
+    if (text.includes('Kein Uran')) return 'Neutron daneben'
+    if (text.includes('Schadensmarker')) return 'Neutron: Schaden'
+    if (text.includes('Getroffen')) return 'Uran steigt'
+    return 'Neutron'
+  }
+  if (schritt.titel === 'Wärme') {
+    if (text.includes('Übertragung: 0')) return 'Wärme ohne Wirkung'
+    if (text.startsWith('Uran')) return 'Uran heizt'
+    if (text.startsWith('Wasser')) return 'Wasser gibt Wärme'
+    return 'Wärme'
+  }
+  if (schritt.titel === 'Kante') return 'Frequenz gleicht'
+  if (schritt.titel === 'Turbine') {
+    if (text.includes('Kein Frequenz')) return 'Turbine daneben'
+    if (text.includes('bleibt')) return 'Turbine ohne Wirkung'
+    return 'Turbine hebt'
+  }
+  if (schritt.titel === 'Verbraucher') {
+    if (text.includes('Kein Frequenz')) return 'Schuss daneben'
+    if (text.includes('bleibt')) return 'Frequenz bleibt'
+    if (text.includes('sinkt')) return 'Frequenz sinkt'
+    return 'Verbraucher'
+  }
+  if (schritt.titel === 'Uran') return 'Uran kühlt'
+  if (schritt.titel === 'Verbraucherschäden') return 'Verbraucher zerstört'
+  if (schritt.titel === 'Ufer') return 'Ufer kühlt'
+  if (schritt.titel === 'Verseuchung') return 'Verseuchung'
+  if (schritt.titel === 'Natur') return text.includes('Kopf') ? 'Natur wirft' : 'Natur offen'
+  if (schritt.titel === 'Brennstoff') return text.includes('schmilzt') ? 'Kern schmilzt' : 'Brennstoff'
+  if (schritt.titel === 'Kernschmelze') return 'Kern schmilzt'
+  return schritt.titel
+}
+
 /** Die eine Zeile über dem, was gleich passiert, gerade passiert oder in der Hand liegt. */
 export function Ansage({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; onLog: () => void }) {
   const { s, film, hand, blick, meldung, zuletzt, ziele } = spiel
   if (!s) return null
   if (film) {
     const schritt = film.steps[Math.min(film.i, film.steps.length - 1)]
+    const kurz = ereignisKurz(schritt)
     return (
       <div className="ansage film" onClick={spiel.weiter} role="status">
-        <div className="film-kopf">
-          <b>{film.wassili ? `Genosse Wassili hat Dienst: ${schritt.titel}` : schritt.titel}</b>
-          <span className="punkte">
-            {film.steps.map((_, i) => (
-              <i key={i} className={i <= film.i ? 'an' : ''} />
-            ))}
-          </span>
-          <button
-            className="textknopf"
-            onClick={(e) => {
-              e.stopPropagation()
-              spiel.weiter()
-            }}
-          >
-            Weiter
-          </button>
-          <button
-            className="textknopf"
-            onClick={(e) => {
-              e.stopPropagation()
-              spiel.ueberspringen()
-            }}
-          >
-            Überspringen
-          </button>
-        </div>
-        <ul>
-          {schritt.zeilen.map((z, i) => (
-            <li key={i} className={z.ton}>
-              {z.text}
-            </li>
-          ))}
-        </ul>
+        <span className="satz">{film.wassili ? `Wassili: ${kurz}` : kurz}</span>
+        <button
+          className="textknopf"
+          onClick={(e) => {
+            e.stopPropagation()
+            spiel.weiter()
+          }}
+        >
+          Weiter
+        </button>
+        <button
+          className="textknopf"
+          onClick={(e) => {
+            e.stopPropagation()
+            spiel.ueberspringen()
+          }}
+        >
+          Überspringen
+        </button>
       </div>
     )
   }
@@ -176,7 +203,7 @@ export function Ansage({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null
   const wichtig = (blick?.zeilen ?? []).filter((z) => z.ton !== 'info').slice(0, 3)
   const vorher = zuletzt.flatMap((x) => x.zeilen).filter((z) => z.ton === 'schlimm' || z.ton === 'warn').slice(-2)
   const zeigt = Boolean(blick && (blick.schritte.length > 0 || blick.wirkungen.length > 0))
-  if (!blick?.schmilzt && wichtig.length === 0 && vorher.length === 0 && !zeigt) return null
+  if (!blick?.schmilzt && wichtig.length === 0 && vorher.length === 0 && !zeigt) return <div className="ansage-platz" aria-hidden="true" />
   return (
     <div className={`ansage gleich ${blick?.schmilzt ? 'alarm' : ''}`}>
       {(blick?.schmilzt || wichtig.length > 0 || zeigt) && (
