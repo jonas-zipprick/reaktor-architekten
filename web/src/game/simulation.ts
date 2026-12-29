@@ -296,10 +296,11 @@ function verteileHoch(plaetze: number[], start: Map<number, number>, budget: num
   return stand
 }
 
-/** Uran hebt berührtes Wasser bis auf den eigenen Wert, nur wenn es höher ist. Die Erhöhung gilt einmal und verteilt sich auf die niedrigeren Wasserwürfel, Stufe für Stufe auf den gerade kühlsten. Uran senkt Wasser nie. */
+/** Uran hebt berührtes Wasser bis auf den eigenen Wert, nur wenn es höher ist. Die Erhöhung gilt einmal und verteilt sich auf die niedrigeren Wasserwürfel, Stufe für Stufe auf den gerade kühlsten. Danach sinkt das Uran um die Wärme, die seine berührten Wasserwürfel in diesem Schritt wirklich bekommen, nicht unter 1. */
 function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
   const vorher = s.plaetze.map((z) => (z ? { ...z } : null))
   const zug = new Map<number, number>()
+  const gaben = new Map<number, Map<number, number>>()
   const wirk: Wirkung[] = []
   const orte: number[] = []
   vorher.forEach((z, u) => {
@@ -311,27 +312,53 @@ function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>): 
     const start = new Map(wasser.map((p) => [p, vorher[p]!.wert]))
     const budget = z.wert - Math.min(...wasser.map((p) => vorher[p]!.wert))
     const stand = verteileHoch(wasser, start, budget, Math.min(z.wert, s.balance.maxWert))
+    const gabe = new Map<number, number>()
     for (const p of wasser) {
       const d = stand.get(p)! - vorher[p]!.wert
       if (d <= 0) continue
+      gabe.set(p, d)
       zug.set(p, (zug.get(p) ?? 0) + d)
       wirk.push({ von: u, nach: p, art: 'uran' })
       orte.push(u, p)
     }
+    if (gabe.size) gaben.set(u, gabe)
   })
+  const bekommen = new Map<number, number>()
   let rauf = 0
   for (const p of [...zug.keys()].sort((a, c) => a - c)) {
     const alt = s.plaetze[p]!.wert
     const neu = Math.min(s.balance.maxWert, alt + zug.get(p)!)
     const d = neu - alt
+    bekommen.set(p, Math.max(0, d))
     if (d <= 0) continue
     s.plaetze[p]!.wert = neu
     geaendert.add(p)
     buch.aendere(p, `+${d} durch Uran`, d)
     rauf++
   }
+  let runter = 0
+  for (const u of [...gaben.keys()].sort((a, c) => a - c)) {
+    const gabe = gaben.get(u)!
+    let waerme = 0
+    for (const [p, geplant] of gabe) {
+      const summe = zug.get(p) ?? 0
+      const wirklich = bekommen.get(p) ?? 0
+      waerme += summe > 0 ? Math.round((geplant * wirklich) / summe) : 0
+    }
+    if (waerme <= 0) continue
+    const uran = s.plaetze[u]
+    if (!istUran(uran)) continue
+    const alt = uran.wert
+    uran.wert = Math.max(s.balance.minWert, alt - waerme)
+    const d = uran.wert - alt
+    if (d === 0) continue
+    buch.aendere(u, `−${-d} durch abgegebene Wärme`, d)
+    orte.push(u)
+    runter++
+  }
   const zeilen: Zeile[] = []
   if (rauf) zeilen.push({ text: `${rauf} Wasser ${rauf === 1 ? 'steigt' : 'steigen'} durch Uran.`, ton: 'info' })
+  if (runter) zeilen.push({ text: `${runter} Uran ${runter === 1 ? 'gibt' : 'geben'} Wärme ab und ${runter === 1 ? 'sinkt' : 'sinken'}.`, ton: 'info' })
   buch.schritt('Wasser am Uran', zeilen, orte, [], wirk)
 }
 
