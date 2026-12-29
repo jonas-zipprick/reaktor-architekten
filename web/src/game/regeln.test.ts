@@ -229,6 +229,24 @@ describe('Stoffe', () => {
     expect(lauf.state.plaetze.map((z) => z?.wert ?? null)).toEqual([2, 3, 3, null])
   })
 
+  it('Uran ohne Wassertreffer kühlt nicht', () => {
+    const s = brettMit(2, 1, [null, null])
+    s.plaetze = [st('uran', 4), null]
+    s.balance = { ...s.balance, uranUran: 1, uranWasser: 1, uranKuehlung: 1, wasserTausch: 0 }
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    expect(lauf.state.plaetze[0]?.wert).toBe(4)
+  })
+
+  it('Uran sinkt, wenn es kälteres Wasser trifft, und kühlt danach ohne Neutronentreffer', () => {
+    const s = brettMit(2, 1, [null, null])
+    s.plaetze = [st('uran', 4), st('wasser', 1)]
+    s.balance = { ...s.balance, uranUran: 0, uranWasser: 1, quellenWaerme: 1, uranKuehlung: 1, wasserTausch: 0, turbineWirkung: 0 }
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    expect(lauf.state.plaetze[0]?.wert).toBe(2)
+    expect(lauf.state.plaetze[1]?.wert).toBe(2)
+    expect(lauf.state.plaetze[1]?.teil).toBe('wasser')
+  })
+
   it('eine Turbine hebt die Frequenz nur einmal je Dampf', () => {
     const s = brettMit(2, 1, [null, null])
     s.brett.turbinen = [0, 1]
@@ -237,6 +255,53 @@ describe('Stoffe', () => {
     const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
     expect(lauf.state.plaetze[0]?.wert).toBe(2)
     expect(lauf.state.plaetze[1]?.wert).toBe(2)
+  })
+
+  it('die Turbine hebt nur den Frequenzwürfel in Flugrichtung', () => {
+    const s = brettMit(3, 1, [null, null, null])
+    s.brett.turbinen = [1]
+    s.plaetze = [st('elektrizitaet', 1), st('wasser', 3), st('elektrizitaet', 1)]
+    s.balance = { ...s.balance, turbineWirkung: 1, turbinenLeistung: 1, wasserTausch: 0, frequenzTausch: 0, uranWasser: 0, uranUran: 0 }
+    const ost = simulationsTakt(s, { leise: false, wurf: false, w8: 5 })
+    expect(ost.state.plaetze.map((z) => z?.wert)).toEqual([1, 2, 2])
+    expect(ost.steps.some((x) => x.titel === 'Turbine' && x.linie?.[0] === 1 && x.linie?.[1] === 2)).toBe(true)
+    const west = simulationsTakt(s, { leise: true, wurf: false, w8: 7 })
+    expect(west.state.plaetze.map((z) => z?.wert)).toEqual([2, 2, 1])
+  })
+
+  it('ein Verbraucher senkt nur den Frequenzwürfel in Schussrichtung und zahlt einmal', () => {
+    const s = brettMit(2, 1, [null, null])
+    s.plaetze = [st('elektrizitaet', 4), st('netz', 2)]
+    s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, uranWasser: 0, uranUran: 0, turbineWirkung: 0 }
+    s.schichtkasse = 0
+    const ost = simulationsTakt(s, { leise: false, wurf: false, w8: 5 })
+    expect(ost.state.plaetze[0]?.wert).toBe(4)
+    expect(ost.state.schichtkasse).toBe(0)
+    const west = simulationsTakt(s, { leise: false, wurf: false, w8: 7 })
+    expect(west.state.plaetze[0]?.wert).toBe(3)
+    expect(west.state.plaetze[1]?.teil).toBe('netz')
+    expect(west.state.schichtkasse).toBe(2)
+    expect(west.steps.some((x) => x.titel === 'Verbraucher' && x.zeilen.some((z) => z.text.includes('schießt nach Westen')))).toBe(true)
+  })
+
+  it('ein leeres Feld wird vom Verbraucherschuss nicht übersprungen', () => {
+    const s = brettMit(3, 1, [null, null, null])
+    s.plaetze = [st('netz', 2), null, st('elektrizitaet', 4)]
+    s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
+    s.schichtkasse = 0
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    expect(lauf.state.plaetze[2]?.wert).toBe(4)
+    expect(lauf.state.schichtkasse).toBe(0)
+  })
+
+  it('ein Verbraucher höher als die Frequenz senkt sie trotzdem, wenn der Schuss trifft', () => {
+    const s = brettMit(2, 1, [null, null])
+    s.plaetze = [st('netz', 5), st('elektrizitaet', 3)]
+    s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
+    s.schichtkasse = 0
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    expect(lauf.state.plaetze[1]?.wert).toBe(2)
+    expect(lauf.state.schichtkasse).toBe(5)
   })
 })
 

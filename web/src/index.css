@@ -372,6 +372,18 @@ p {
   stroke-width: 0.03;
 }
 
+.turbinen-flug {
+  fill: #2f7f88;
+  stroke: #163e44;
+  stroke-width: 0.03;
+}
+
+.verbrauch-flug {
+  fill: #f4efe4;
+  stroke: #3a312b;
+  stroke-width: 0.03;
+}
+
 @keyframes waerme {
   50% { filter: brightness(1.25); }
 }

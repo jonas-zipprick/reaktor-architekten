@@ -48,7 +48,7 @@ Jeder bekommt 10 Rubel. Es gibt keine Schadensmarker.
 4. Der W8 wird geworfen. Jedes Ergebnis ist gleich wahrscheinlich. Vorher ist die Richtung unbekannt.
 5. Die erste gewürfelte Richtung läuft vollständig.
 6. Die zweite gewürfelte Richtung läuft auf dem schon geänderten Brett.
-7. Uran kühlt, die Turbine arbeitet, Verbraucher zahlen, das Ufer kühlt, Verseuchung, Natur und Brennstoff folgen.
+7. Uran, das Wasser getroffen und kein Neutron abbekommen hat, kühlt. Das Ufer kühlt. Verseuchung, Natur und Brennstoff folgen. Turbine und Verbraucher haben schon in den beiden Richtungen geschossen.
 8. Die Schichtkasse steht. Der Spieler darf in der nächsten Runde weitermachen oder, vor dem ersten Handgriff, die Schicht übergeben.
 
 ### Handgriffe
@@ -84,7 +84,7 @@ Der W8 bestimmt die Reihenfolge und die Flugrichtung der Wärme:
 
 Nord nach Süd beginnt in der obersten Reihe und geht mit jeder Reihe nach Süden. Süd nach Nord beginnt unten. West nach Ost beginnt links, Ost nach West rechts. Innerhalb einer Reihe geht es von West nach Ost, innerhalb einer Spalte von Nord nach Süd.
 
-Zuerst fliegen in der Richtung die Neutronen, dann die Wärmeteilchen, dann die Frequenzkanten. Änderungen gelten sofort. Die zweite Richtung sieht schon das Ergebnis der ersten. Jede Frequenzkante kommt einmal dran.
+Zuerst fliegen in der Richtung die Neutronen, dann die Wärmeteilchen, dann die Frequenzkanten, dann die Turbinenschüsse, dann die Verbraucherschüsse. Änderungen gelten sofort. Die zweite Richtung sieht schon das Ergebnis der ersten. Jede Frequenzkante kommt einmal dran.
 
 Beispiel, Nord nach Süd, drei Wasser untereinander 6, 3, 2: zuerst 5, 4, 2, am Ende 5, 3, 3.
 
@@ -98,11 +98,11 @@ Fliegt das Neutron durch einen Kontrollstab und zeigt das sendende Uran höchste
 
 Uran heizt nur das Wasser in Flugrichtung, wie oben beschrieben. Uran 6 mit Wasser 1 in Flugrichtung wird Uran 1 und Wasser 6, solange die Quellenwärme mindestens 5 ist.
 
-Nach beiden Richtungen kühlt Uran um 1, nicht unter 1, wenn es in dieser Runde kein Neutron getroffen hat. Ein Stab hält diese Kühlung nicht mehr auf.
+Uran sinkt, wenn es Wasser in Flugrichtung trifft und das Wasser kälter ist: es gibt Wärme ab und sinkt um dieselbe Zahl, nicht unter 1. Trifft es kein Wasser, kühlt es nicht. Nach beiden Richtungen kühlt Uran zusätzlich um 1, nicht unter 1, nur wenn es in dieser Runde Wasser getroffen und kein Neutron abbekommen hat. Ein Stab hält diese Kühlung nicht auf.
 
-Wasser ab Temperatur 2 auf der Turbine oder direkt daneben gibt 1 ab und hebt den niedrigsten Frequenzwürfel an derselben Turbine. Jeder Wasserwürfel gibt höchstens einmal je Runde ab. Verseuchtes Wasser verseucht den Würfel, den es hebt. Die Turbinenregel nennt Wasser ab 2 Dampf. Der Temperaturausgleich macht daraus keinen anderen Würfeltyp.
+Wasser ab Temperatur 2 an der Turbine schießt in jeder gewürfelten Richtung ein Feld weit auf einen Frequenzwürfel. Wasser und Frequenzwürfel müssen beide das Turbinensymbol berühren. Trifft der Schuss, gibt das Wasser 1 ab und der Frequenzwürfel steigt um 1. Jeder Wasserwürfel gibt höchstens einmal je Runde ab. Ein leeres Feld wird nicht übersprungen. Verseuchtes Wasser verseucht den Würfel, den es hebt. Die Turbinenregel nennt Wasser ab 2 Dampf. Der Temperaturausgleich macht daraus keinen anderen Würfeltyp.
 
-Danach senkt jeder angeschlossene Verbraucher die Frequenz um 1, aber nur an einem Würfel, der höher ist als er selbst. Berührt er mehrere, sinkt der höchste, bei Gleichstand der kleinere Platz. Wer mindestens einen Würfel senkt, zahlt seinen Wurf. Danach zerstört eine Frequenz von 1 oder 6 jeden Verbraucher, der sie berührt.
+In jeder der beiden gewürfelten Richtungen schießt jeder Verbraucher ein Feld weit. Trifft der Schuss einen Frequenzwürfel, sinkt dieser um 1, nicht unter 1. Ein leeres Feld wird nicht übersprungen. Der Verbraucher muss nicht niedriger sein als der Frequenzwürfel. Wer in dieser Runde mindestens einen Frequenzwürfel senkt, bezieht Leistung und zahlt seinen schon gewürfelten Bedarf, einmal je Runde. Wer keinen Würfel senkt, zahlt nichts. Danach zerstört eine Frequenz von 1 oder 6 jeden Verbraucher, der sie berührt.
 
 Wasser am Ufer kühlt um 1. Verseuchtes Wasser bringt eine grüne Scheibe in den Fluss.
 

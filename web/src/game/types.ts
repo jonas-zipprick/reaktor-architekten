@@ -63,7 +63,7 @@ export interface Balance {
   maxWert: number
   /** So viel hebt ein erreichendes Uran das andere. */
   uranSchub: number
-  /** So viel kühlt Uran ab, das in dieser Runde kein Neutron getroffen hat. */
+  /** So viel kühlt Uran ab, das Wasser getroffen und kein Neutron abbekommen hat. */
   uranKuehlung: number
   /** So viele Uran-Impulse verbrauchen eine Einheit Brennstoff. */
   brennstoffTeiler: number

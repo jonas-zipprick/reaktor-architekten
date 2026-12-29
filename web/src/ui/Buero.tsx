@@ -34,7 +34,7 @@ const WERTE: Record<keyof Balance, string> = {
   minWert: 'Kleinster Würfelwert',
   maxWert: 'Größter Würfelwert',
   uranSchub: 'Uranverstärkung',
-  uranKuehlung: 'Uranabkühlung ohne Treffer',
+  uranKuehlung: 'Uranabkühlung nach Wassertreffer',
   brennstoffTeiler: 'Impulse je Brennstoff',
   turbinenLeistung: 'Turbinenleistung',
   zerstoerungUnten: 'Verbraucher zerstört bei Frequenz bis',

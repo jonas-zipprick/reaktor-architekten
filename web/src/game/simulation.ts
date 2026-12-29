@@ -2,9 +2,10 @@ import { kantenDerRichtung, RICHTUNG_TEXT, W8_PHASEN } from './ausbreitung.ts'
 import { offeneNachbarn } from './brett.ts'
 import { neuerKontext, werteKante } from './interaktion.ts'
 import { sendeNeutron, uranInRichtung } from './neutron.ts'
+import { quellenInRichtung, schiesseTurbine, schiesseVerbraucher } from './schuss.ts'
 import { sendeWaerme, waermeQuellen } from './teilchen.ts'
 import { nextInt } from './rng.ts'
-import type { GameState, Konto, LogEntry, Step, Stueck, Wirkung } from './types.ts'
+import type { GameState, Konto, LogEntry, Step, Stueck } from './types.ts'
 import { cloneState } from './zuege.ts'
 
 export interface Lauf {
@@ -90,7 +91,7 @@ function schrittVon(s: GameState, titel: string, text: string, orte: number[], e
   }
 }
 
-function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: Set<number>, nurPhase?: 0 | 1): number {
+function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: Set<number>, wasserTreffer: Set<number>, bezogen: Set<number>, gegeben: Set<number>, nurPhase?: 0 | 1): number {
   const phasen = W8_PHASEN[w8]
   const liste = nurPhase === undefined ? [0, 1] : [nurPhase]
   let kanten = 0
@@ -132,6 +133,7 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
       const vorher = s.plaetze.map((z) => (z ? z.wert : null))
       const flug = sendeWaerme(s, von, richtung)
       if (!flug) continue
+      if (s.plaetze[flug.von]?.teil === 'uran') wasserTreffer.add(flug.von)
       for (const p of [flug.von, flug.nach]) {
         const alt = vorher[p]
         const neu = s.plaetze[p]?.wert
@@ -181,63 +183,74 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         paar: [kante.a, kante.b],
       })
     }
+    for (const von of quellenInRichtung(s, richtung, 'wasser')) {
+      const vorherWasser = s.plaetze[von]?.wert
+      const schuss = schiesseTurbine(s, von, richtung, gegeben)
+      if (!schuss) continue
+      if (schuss.gehoben) {
+        const nachWasser = s.plaetze[schuss.von]?.wert
+        const nachFreq = s.plaetze[schuss.nach]?.wert
+        if (vorherWasser !== undefined && nachWasser !== undefined) buch.aendere(schuss.von, schuss.text, nachWasser - vorherWasser)
+        if (nachFreq !== undefined) buch.aendere(schuss.nach, schuss.text, s.balance.turbinenLeistung)
+      }
+      buch.schritt({
+        titel: 'Turbine',
+        zeilen: schuss.text.split('\n').map((text) => ({ text, ton: 'info' as const })),
+        orte: [schuss.von, schuss.nach],
+        treffer: [],
+        nachher: cloneState(s),
+        wirkungen: [{ von: schuss.von, nach: schuss.nach, art: 'turbine' }],
+        konten: structuredClone(buch.konten),
+        w8,
+        phase: RICHTUNG_TEXT[richtung],
+        linie: [schuss.von, schuss.nach],
+        paar: [schuss.von, schuss.nach],
+      })
+    }
+    for (const von of quellenInRichtung(s, richtung, 'netz')) {
+      const vorher = s.plaetze.map((z) => (z ? z.wert : null))
+      const schuss = schiesseVerbraucher(s, von, richtung)
+      if (!schuss) continue
+      if (schuss.gesenkt) {
+        const alt = vorher[schuss.nach]
+        const neu = s.plaetze[schuss.nach]?.wert
+        if (alt !== null && neu !== undefined) buch.aendere(schuss.nach, schuss.text, neu - alt)
+        if (!bezogen.has(von)) {
+          bezogen.add(von)
+          s.schichtkasse += s.plaetze[von]!.wert
+        }
+      }
+      buch.schritt({
+        titel: 'Verbraucher',
+        zeilen: schuss.text.split('\n').map((text) => ({ text, ton: 'info' as const })),
+        orte: [schuss.von, schuss.nach],
+        treffer: [],
+        nachher: cloneState(s),
+        wirkungen: [{ von: schuss.von, nach: schuss.nach, art: 'verbrauch' }],
+        konten: structuredClone(buch.konten),
+        w8,
+        phase: RICHTUNG_TEXT[richtung],
+        linie: [schuss.von, schuss.nach],
+        paar: [schuss.von, schuss.nach],
+      })
+    }
   }
   return kanten
 }
 
-function phaseUranKuehlung(s: GameState, buch: Laufbuch, gestiegen: Set<number>): void {
+function phaseUranKuehlung(s: GameState, buch: Laufbuch, gestiegen: Set<number>, wasserTreffer: Set<number>): void {
   const orte: number[] = []
   s.plaetze.forEach((z, p) => {
-    if (z?.teil !== 'uran' || gestiegen.has(p) || z.wert <= s.balance.minWert) return
+    if (z?.teil !== 'uran' || gestiegen.has(p) || !wasserTreffer.has(p) || z.wert <= s.balance.minWert) return
     z.wert -= s.balance.uranKuehlung
     if (z.wert < s.balance.minWert) z.wert = s.balance.minWert
-    buch.aendere(p, 'ohne Treffer', -s.balance.uranKuehlung)
+    buch.aendere(p, 'ohne Neutronentreffer', -s.balance.uranKuehlung)
     orte.push(p)
   })
   if (orte.length) buch.schritt(schrittVon(s, 'Uran', `${orte.length} Uran kühlt ab.`, orte, { konten: structuredClone(buch.konten) }))
 }
 
-function phaseTurbine(s: GameState, buch: Laufbuch): void {
-  if (!s.balance.turbineWirkung) return
-  const wirk: Wirkung[] = []
-  const orte: number[] = []
-  const gegeben = new Set<number>()
-  for (const t of s.brett.turbinen) {
-    const nah = [t, ...offeneNachbarn(s.brett, t)]
-    const dampf = nah.filter((p) => istWasser(s.plaetze[p]) && s.plaetze[p]!.wert >= 2 && !gegeben.has(p)).sort((a, b) => a - b)
-    const freq = nah.filter((p) => istFreq(s.plaetze[p]) && s.plaetze[p]!.wert < s.balance.maxWert).sort((a, b) => s.plaetze[a]!.wert - s.plaetze[b]!.wert || a - b)
-    for (const p of dampf) {
-      const ziel = freq.find((f) => s.plaetze[f]!.wert < s.balance.maxWert)
-      if (ziel === undefined) break
-      gegeben.add(p)
-      s.plaetze[p]!.wert -= s.balance.turbinenLeistung
-      s.plaetze[ziel]!.wert += s.balance.turbinenLeistung
-      if (s.plaetze[p]!.verseucht) s.plaetze[ziel]!.verseucht = true
-      buch.aendere(p, 'Turbine', -s.balance.turbinenLeistung)
-      buch.aendere(ziel, 'Turbine', s.balance.turbinenLeistung)
-      wirk.push({ von: p, nach: ziel, art: 'turbine' })
-      orte.push(p, ziel)
-    }
-  }
-  if (orte.length) buch.schritt(schrittVon(s, 'Turbinen', 'Wasser ab 2 an der Turbine hebt die Frequenz.', orte, { wirkungen: wirk, konten: structuredClone(buch.konten) }))
-}
-
-function phaseVerbraucher(s: GameState, buch: Laufbuch): void {
-  const orte: number[] = []
-  let gezahlt = 0
-  for (const kunde of verbraucherOrte(s).sort((a, b) => a - b)) {
-    const ziele = offeneNachbarn(s.brett, kunde)
-      .filter((p) => istFreq(s.plaetze[p]) && s.plaetze[p]!.wert > s.plaetze[kunde]!.wert && s.plaetze[p]!.wert > s.balance.minWert)
-      .sort((a, b) => s.plaetze[b]!.wert - s.plaetze[a]!.wert || a - b)
-    const ziel = ziele[0]
-    if (ziel === undefined) continue
-    s.plaetze[ziel]!.wert -= 1
-    buch.aendere(ziel, 'durch Verbraucher', -1)
-    s.schichtkasse += s.plaetze[kunde]!.wert
-    gezahlt += s.plaetze[kunde]!.wert
-    orte.push(kunde, ziel)
-  }
-  if (orte.length) buch.schritt(schrittVon(s, 'Verbraucher an der Frequenz', `Verbraucher senken die Frequenz und zahlen ${gezahlt}.`, orte, { konten: structuredClone(buch.konten) }))
+function phaseVerbraucherSchaden(s: GameState, buch: Laufbuch): void {
   const tot = verbraucherOrte(s).filter((p) => offeneNachbarn(s.brett, p).some((q) => istFreq(s.plaetze[q]) && (s.plaetze[q]!.wert <= s.balance.zerstoerungUnten || s.plaetze[q]!.wert >= s.balance.zerstoerungOben)))
   for (const p of tot) {
     s.plaetze[p] = null
@@ -336,14 +349,16 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
     const phasen = W8_PHASEN[w8]
     buch.schritt(schrittVon(s, 'W8', `W8 zeigt ${w8}: zuerst ${RICHTUNG_TEXT[phasen[0]]}, dann ${RICHTUNG_TEXT[phasen[1]]}.`, [], { w8, phase: RICHTUNG_TEXT[phasen[0]] }))
     const vorherUran = s.plaetze.map((z) => (z?.teil === 'uran' ? z.wert : null))
-    kanten = phaseAusbreitung(s, buch, w8, gestiegen, opt.nurPhase)
+    const bezogen = new Set<number>()
+    const gegeben = new Set<number>()
+    const wasserTreffer = new Set<number>()
+    kanten = phaseAusbreitung(s, buch, w8, gestiegen, wasserTreffer, bezogen, gegeben, opt.nurPhase)
     s.plaetze.forEach((z, p) => {
       if (z?.teil === 'uran' && vorherUran[p] !== null && z.wert > vorherUran[p]!) gestiegen.add(p)
     })
     if (opt.nurPhase === undefined && !opt.nurAusbreitung) {
-      phaseUranKuehlung(s, buch, gestiegen)
-      phaseTurbine(s, buch)
-      phaseVerbraucher(s, buch)
+      phaseUranKuehlung(s, buch, gestiegen, wasserTreffer)
+      phaseVerbraucherSchaden(s, buch)
       phaseUfer(s, buch)
     }
   }

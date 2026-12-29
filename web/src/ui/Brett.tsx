@@ -33,15 +33,16 @@ function Pfeil({ x, y, text, richtung }: { x: number; y: number; text: string; r
   )
 }
 
-function Flug({ brett, linie, art, dauer }: { brett: { breite: number }; linie: number[]; art: 'neutron' | 'waerme'; dauer: number }) {
+function Flug({ brett, linie, art, dauer }: { brett: { breite: number }; linie: number[]; art: 'neutron' | 'waerme' | 'turbine' | 'verbrauch'; dauer: number }) {
   const start = mitte(brett, linie[0])
   const ziel = mitte(brett, linie[linie.length - 1])
   const ref = useRef<SVGCircleElement>(null)
   useEffect(() => {
     ref.current?.querySelectorAll('animate').forEach((flug) => flug.beginElement())
   }, [linie, dauer])
+  const klasse = art === 'neutron' ? 'neutron-flug' : art === 'waerme' ? 'teilchen-flug' : art === 'turbine' ? 'turbinen-flug' : 'verbrauch-flug'
   return (
-    <circle ref={ref} className={art === 'neutron' ? 'neutron-flug' : 'teilchen-flug'} r={0.14} cx={start.x} cy={start.y} pointerEvents="none">
+    <circle ref={ref} className={klasse} r={0.14} cx={start.x} cy={start.y} pointerEvents="none">
       <animate attributeName="cx" from={start.x} to={ziel.x} dur={`${dauer}ms`} begin="indefinite" fill="freeze" />
       <animate attributeName="cy" from={start.y} to={ziel.y} dur={`${dauer}ms`} begin="indefinite" fill="freeze" />
     </circle>
@@ -298,8 +299,8 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
           </g>
         )
       })}
-      {film && schritt && (schritt.titel === 'Neutron' || schritt.titel === 'Wärme') && (schritt.linie?.length ?? 0) >= 2 && (
-        <Flug key={film.i} brett={b} linie={schritt.linie!} art={schritt.titel === 'Neutron' ? 'neutron' : 'waerme'} dauer={spiel.tempo === 'flott' ? 280 : 520} />
+      {film && schritt && (schritt.titel === 'Neutron' || schritt.titel === 'Wärme' || schritt.titel === 'Turbine' || schritt.titel === 'Verbraucher') && (schritt.linie?.length ?? 0) >= 2 && (
+        <Flug key={film.i} brett={b} linie={schritt.linie!} art={schritt.titel === 'Neutron' ? 'neutron' : schritt.titel === 'Wärme' ? 'waerme' : schritt.titel === 'Turbine' ? 'turbine' : 'verbrauch'} dauer={spiel.tempo === 'flott' ? 280 : 520} />
       )}
       {film && schritt?.w8 && (
         <g className="w8" pointerEvents="none">
