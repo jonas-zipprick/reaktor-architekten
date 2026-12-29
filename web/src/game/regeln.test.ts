@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baueBrett, kante, LEHR_TEILE, nachbarn, netzOrte, offeneNachbarn, pruefeBrett, TEILE, uranWirkt, warmeNachbarn, ZWEITE_TEILE, zonen, zufallsTeile } from './brett.ts'
+import { baueBrett, kante, LEHR_TEILE, nachbarn, netzOrte, offeneNachbarn, pruefeBrett, TEILE, uranWirkt, wasserNachbarn, ZWEITE_TEILE, zonen, zufallsTeile } from './brett.ts'
 import { DEFAULT_BALANCE } from './config.ts'
 import { LEHR, neuePartie, rundeBeenden, stilllegen } from './partie.ts'
 import { spielePartie } from './report.ts'
@@ -61,8 +61,8 @@ describe('Gitter', () => {
     const s = leer({ balken: { [kante(7, 8)]: 'dicht', [kante(7, 13)]: 'tauscher' } })
     expect(offeneNachbarn(s.brett, 7)).not.toContain(8)
     expect(offeneNachbarn(s.brett, 7)).not.toContain(13)
-    expect(warmeNachbarn(s.brett, 7)).not.toContain(8)
-    expect(warmeNachbarn(s.brett, 7)).toContain(13)
+    expect(wasserNachbarn(s.brett, 7)).not.toContain(8)
+    expect(wasserNachbarn(s.brett, 7)).toContain(13)
   })
 
   it('Zonen: ein geschlossener Balkenring trennt, Züge bleiben in der Zone', () => {
@@ -161,7 +161,7 @@ describe('Simulation', () => {
   it('bei mehreren Nachbarn kühlt das gebende Wasser um die Summe der Anstiege', () => {
     const s = leer({ ufer: true, hoehe: 4, breite: 6 })
     s.plaetze[19] = st('wasser', 5)
-    const nachbarn = warmeNachbarn(s.brett, 19).filter((p) => p !== 19)
+    const nachbarn = wasserNachbarn(s.brett, 19).filter((p) => p !== 19)
     expect(nachbarn.length).toBeGreaterThanOrEqual(2)
     s.plaetze[nachbarn[0]] = st('wasser', 1)
     s.plaetze[nachbarn[1]] = st('wasser', 1)
@@ -174,7 +174,7 @@ describe('Simulation', () => {
   it('gebendes Wasser fällt in der Welle nicht unter 1', () => {
     const s = leer({ ufer: true, hoehe: 4, breite: 6 })
     s.plaetze[19] = st('wasser', 3)
-    const nachbarn = warmeNachbarn(s.brett, 19)
+    const nachbarn = wasserNachbarn(s.brett, 19)
     expect(nachbarn.length).toBeGreaterThanOrEqual(2)
     s.plaetze[nachbarn[0]] = st('wasser', 1)
     s.plaetze[nachbarn[1]] = st('wasser', 1)
@@ -490,16 +490,16 @@ describe('Simulation', () => {
     expect([n.plaetze[nachbarn[0]]!.wert, n.plaetze[nachbarn[1]]!.wert].filter((w) => w === 2)).toHaveLength(1)
   })
 
-  it('die Frequenzwelle dreht jeden erreichbaren Würfel einmal, auch bei Unterschied 1', () => {
+  it('die Frequenzwelle zieht den direkten Nachbarn um 1, auch bei Unterschied 1', () => {
     const s = leer()
     s.plaetze[7] = st('netz', 2)
     s.plaetze[8] = st('elektrizitaet', 4)
     s.plaetze[9] = st('elektrizitaet', 4)
-    s.plaetze[10] = st('elektrizitaet', 3)
+    s.plaetze[10] = st('elektrizitaet', 1)
     const n = takt(s)
     expect(n.plaetze[8]!.wert).toBe(3)
     expect(n.plaetze[9]!.wert).toBe(3)
-    expect(n.plaetze[10]!.wert).toBe(3)
+    expect(n.plaetze[10]!.wert).toBe(1)
   })
 
   it('ein Frequenzwürfel ändert sich in der Welle höchstens einmal', () => {

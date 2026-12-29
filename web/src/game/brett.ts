@@ -38,11 +38,11 @@ export const kante = (a: number, b: number): string => (a < b ? `${a}-${b}` : `$
 
 export const balkenZwischen = (b: Brett, p: number, q: number): Balken | undefined => b.balken[kante(p, q)]
 
-/** Nachbarn über eine offene Kante, ohne Wand dazwischen. Ein Loch ist offen. Hier wandern Chips, Verseuchung und Uranwirkung. */
+/** Nachbarn über eine offene Kante, ohne Wand dazwischen. Ein Loch ist offen. Hier laufen Handgriffe, Verseuchung und Uranwirkung. */
 export const offeneNachbarn = (b: Brett, p: number): number[] => nachbarn(b, p).filter((q) => !balkenZwischen(b, p, q))
 
 /** Nachbarn der Wasserwelle: offen oder über einen Wärmetauscher. */
-export const warmeNachbarn = (b: Brett, p: number): number[] => nachbarn(b, p).filter((q) => balkenZwischen(b, p, q) !== 'dicht')
+export const wasserNachbarn = (b: Brett, p: number): number[] => nachbarn(b, p).filter((q) => balkenZwischen(b, p, q) !== 'dicht')
 
 export function mitte(b: { breite: number }, p: number): { x: number; y: number } {
   const reihe = Math.floor(p / b.breite)

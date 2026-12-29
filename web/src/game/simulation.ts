@@ -1,4 +1,4 @@
-import { offeneNachbarn, warmeNachbarn } from './brett.ts'
+import { offeneNachbarn, wasserNachbarn } from './brett.ts'
 import { nextInt } from './rng.ts'
 import type { GameState, Konto, LogEntry, Step, Stueck, Wirkung } from './types.ts'
 import { cloneState } from './zuege.ts'
@@ -389,7 +389,7 @@ function phaseWelle(s: GameState, buch: Laufbuch, art: 'wasser' | 'frequenz', ge
     buch,
     geaendert,
     wasser ? istWasser : istFreq,
-    (p) => (wasser ? warmeNachbarn(s.brett, p) : offeneNachbarn(s.brett, p)),
+    (p) => (wasser ? wasserNachbarn(s.brett, p) : offeneNachbarn(s.brett, p)),
     art,
     wasser ? WASSER_WELLE : FREQUENZ_WELLE,
     eigenerTitel,

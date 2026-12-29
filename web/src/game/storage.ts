@@ -85,7 +85,7 @@ export function alsPartie(x: unknown): GameState | null {
   if (!s.vorrat || typeof s.vorrat.netz !== 'number' || typeof s.vorrat.verbraucher !== 'number') return null
   if (!s.lager || !Array.isArray(s.lager.frequenz) || !Array.isArray(s.lager.verbraucher) || typeof s.brennstoffRest !== 'number') return null
   if (phaseRoh === 'ende' && !s.ende) return null
-  const plaetze = s.plaetze.map((z) => ohneKesselstein(z))
+  const plaetze = s.plaetze.map((z) => ohneAlteTeile(z))
   const sauber: GameState = {
     ...s,
     version: VERSION,
@@ -105,7 +105,7 @@ export function alsPartie(x: unknown): GameState | null {
 }
 
 /** Alte Spielstände können noch schwarze Chips und schmutziges Wasser tragen. Beides gehört nicht mehr zum Spiel. */
-function ohneKesselstein(z: Stueck | null): Stueck | null {
+function ohneAlteTeile(z: Stueck | null): Stueck | null {
   if (!z) return null
   if ((z as { teil: string }).teil === 'schwarz') return null
   const next = { teil: z.teil, wert: z.wert, verseucht: Boolean(z.verseucht) }

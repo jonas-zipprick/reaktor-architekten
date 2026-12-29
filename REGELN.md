@@ -91,7 +91,7 @@ Ein Stab ist eine **Wand mit Schwelle**.
    Ein Frequenzwürfel startet bei 1. Berührt er beim Legen über eine offene Kante direkt einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein benachbarter Frequenzwürfel ändert den Startwert nicht. Das gilt für neu gelegte Würfel, für die Startwürfel und für Würfel, die zurückgelegt und neu gelegt werden. Ein neuer Verbraucher beginnt bei 3 und darf auf jeden freien Platz. Ein verseuchter Frequenzwürfel kommt nicht in den Vorrat zurück. Höchstens 8 Verbraucher liegen zugleich auf dem Brett. Zerstörte kommen nicht zurück.
 
    Was nicht geht: Wasser, Uran oder Stäbe durch eine Wand tragen.
-3. **Runde beenden.** Das Rundenende läuft in fester Reihenfolge. Jeder Schritt geht vom Stand vor diesem Schritt aus. Innerhalb eines Schritts gelten alle Änderungen gleichzeitig. Ändert sich der Wert eines Wasser- oder Frequenzwürfels, startet von ihm eine Änderungswelle zu den erreichbaren Würfeln derselben Art.
+3. **Runde beenden.** Das Rundenende läuft in fester Reihenfolge. Jeder Schritt geht vom Stand vor diesem Schritt aus. Innerhalb eines Schritts gelten alle Änderungen gleichzeitig. Ändert sich der Wert eines Wasser- oder Frequenzwürfels, startet von ihm eine Änderungswelle, in diesem Zug aber nur zu den direkt angrenzenden Würfeln derselben Art. Im nächsten Zug kann der neu geänderte Würfel einen Platz weitergeben.
 
 ### Das Rundenende
 

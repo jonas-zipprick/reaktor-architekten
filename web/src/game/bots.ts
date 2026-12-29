@@ -1,4 +1,4 @@
-import { offeneNachbarn, plaetzeZahl, uranWirkt, warmeNachbarn, zonen } from './brett.ts'
+import { offeneNachbarn, plaetzeZahl, uranWirkt, wasserNachbarn, zonen } from './brett.ts'
 import { antreten, beendeWennNetzlos, darfUebergeben, rundeBeenden, stilllegen, uebergeben } from './partie.ts'
 import { nextInt } from './rng.ts'
 import { beruehrtTurbine, freieNachbarn, frequenzOrte, naturRisiko, verbunden, verbraucherOrte } from './runde.ts'
@@ -106,7 +106,7 @@ function merkmale(x: GameState, st: Stil): number {
       f += Math.min(2, ww.length)
       if (ww.some((q) => ecken.has(q))) f += 3
       // Wärme, die über einen Wärmetauscher weiter an die Turbine geht.
-      if (ww.some((q) => warmeNachbarn(b, q).some((r) => ecken.has(r) && P[r]?.teil === 'wasser'))) f += 1.5
+      if (ww.some((q) => wasserNachbarn(b, q).some((r) => ecken.has(r) && P[r]?.teil === 'wasser'))) f += 1.5
       if (heber && z.wert >= st.grenze) f -= (z.wert - st.grenze + 1) * 4
       if (heber && z.wert < st.grenze) f += 1
       // Uran am Maximum gibt bei weiterem Impuls einen Schadensmarker. Wasser daneben nimmt diese Wärme nicht auf.
@@ -145,7 +145,7 @@ export function kandidaten(s: GameState): Plan[] {
   const uran = P.flatMap((z, p) => (z?.teil === 'uran' ? [p] : []))
   const nebenUran = new Set(uran.flatMap((p) => offeneNachbarn(b, p)))
   const wasserNah = new Set(P.flatMap((z, p) => (z?.teil === 'wasser' ? offeneNachbarn(b, p) : [])))
-  const eckNah = new Set([...ecken].flatMap((p) => warmeNachbarn(b, p)))
+  const eckNah = new Set([...ecken].flatMap((p) => wasserNachbarn(b, p)))
   const frei = Array.from({ length: n }, (_, p) => p).filter((p) => P[p] === null)
   const ufer = frei.filter((p) => b.ufer[p])
   const arbeitet = uran.filter((p) => arbeitend(s, p)).length
@@ -160,7 +160,7 @@ export function kandidaten(s: GameState): Plan[] {
         (p) =>
           offeneNachbarn(b, p).filter((q) => P[q] === null).length >= 2 &&
           wasserNah.has(p) &&
-          (b.kern[p] || (offeneNachbarn(b, p).some((q) => ecken.has(q) || (P[q]?.teil === 'wasser' && warmeNachbarn(b, q).some((r) => ecken.has(r)))))),
+          (b.kern[p] || (offeneNachbarn(b, p).some((q) => ecken.has(q) || (P[q]?.teil === 'wasser' && wasserNachbarn(b, q).some((r) => ecken.has(r)))))),
       )
     if (teil === 'elektrizitaet') {
       return frei.filter((p) => ecken.has(p) || frequenz.some((f) => offeneNachbarn(b, p).includes(f)) || offeneNachbarn(b, p).some((q) => P[q]?.teil === 'netz') || b.turbinen.some((e) => beruehrtTurbine(e, p)))

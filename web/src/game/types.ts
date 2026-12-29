@@ -73,10 +73,6 @@ export interface Balance {
   frequenzVorrat: number
   minWert: number
   maxWert: number
-  /** Im Konstruktionsbüro gespeichert. Die Welle liest den Wert nicht. */
-  angleichSchwelle: number
-  /** Im Konstruktionsbüro gespeichert. Die Welle liest den Wert nicht. */
-  angleichMenge: number
   /** So viel hebt ein erreichendes Uran das andere. */
   uranSchub: number
   /** So viel kühlt Uran ohne Impuls ab, wenn es nicht über einen Stab mit anderem Uran verbunden ist. */
@@ -85,8 +81,6 @@ export interface Balance {
   brennstoffTeiler: number
   /** Wärmepunkte, die ein Dampf an der Turbine abgibt, und Frequenzpunkte, die dabei entstehen. */
   turbinenLeistung: number
-  /** Frequenzpunkte, die ein versorgter Verbraucher zieht. */
-  verbraucherKosten: number
   zerstoerungUnten: number
   zerstoerungOben: number
   /** Mehr als so viele Kopf beim Naturwurf verlieren die Partie. */
