@@ -1,11 +1,12 @@
 import { LEHR_TEILE, ZWEITE_TEILE, baueBrett, netzOrte, offeneNachbarn, ortVon, plaetzeZahl, seiteVon, zufallsTeile } from './brett.ts'
 import { DEFAULT_BALANCE, LEHR_BALANCE, ZWEITE_BALANCE, mergeBalance } from './config.ts'
 import { hashSeed, nextInt } from './rng.ts'
-import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB, verbraucherOrte } from './runde.ts'
+import { rundenEndeRest, verbraucherOrte } from './runde.ts'
+import { simulationsTakt } from './simulation.ts'
 import type { Balance, GameState, Player, Result, Step, Stueck, Szenario, TeilLage } from './types.ts'
 import { cloneState, frequenzBeimLegen, handgriffeFuer } from './zuege.ts'
 
-export const VERSION = 31
+export const VERSION = 32
 
 export type { Szenario }
 
@@ -148,12 +149,11 @@ export function neuePartie(start: Start): GameState {
     brett,
     plaetze,
     kiste: lehre ? { uran: balance.uran, stab: balance.staebe } : { uran: 0, stab: 0 },
-    fluss: { schwarz: balance.flussStart, gruen: 0 },
+    fluss: { gruen: 0 },
     schaden: 0,
     vorrat: { netz: Math.max(0, balance.frequenzVorrat + balance.frequenzNetz - frequenzGelegt), verbraucher: Math.max(0, balance.verbraucherVorrat + balance.verbraucherStart - verbraucherGelegt) },
     lager: { frequenz: [], verbraucher: [] },
     brennstoffRest: 0,
-    offen: [],
     players,
     aktiv: 0,
     runde: 1,
@@ -180,7 +180,6 @@ export function beendeWennNetzlos(s: GameState): GameState {
   const next = cloneState(s)
   if (next.rundenInSchicht > 0 || next.schichtkasse !== 0) abrechnen(next)
   next.phase = 'ende'
-  next.offen = []
   next.ende = { art: 'netzlos', ort: -1, spieler: next.players[next.aktiv].name, verloren: 0, strafe: 0, wassili: next.wassili, kette: next.kette.slice(-6) }
   next.log.push({ runde: next.runde, text: 'Alle Verbraucher sind zerstört. Die Partie endet und wird abgerechnet.', ton: 'info' })
   return next
@@ -215,7 +214,6 @@ function schluss(s: GameState, ort: number, wassili: boolean, art: 'schmelze' | 
     s.stats.schichtBuch.push({ spieler: p.name, runden: s.rundenInSchicht + 1, rubel: -strafe })
   }
   s.schichtkasse = 0
-  s.offen = []
   s.phase = 'ende'
   s.ende = { art, ort, spieler: wassili ? 'Genosse Wassili' : p.name, verloren, strafe, wassili, kette: s.kette.slice(-6) }
   s.log.push({ runde: s.runde, text: art === 'schmelze' ? 'Kernschmelze.' : 'Die Natur ist verseucht. Die Partie ist verloren.', ton: 'schlimm' })
@@ -231,9 +229,8 @@ function schmelzSchritt(s: GameState, ort: number): Step {
   }
 }
 
-/** Beendet das Rundenende nach dem Legen: Teil B und die nächste Runde. */
-function abschliessen(s: GameState, leise: boolean, steps: Step[], wurf: boolean): Ablauf {
-  const b = rundenEndeB(s, leise, wurf)
+/** Schließt das Rundenende ab: Schmelze, Natur, Abrechnung und die nächste Runde. */
+function abschliessen(b: { state: GameState; steps: Step[]; verseucht: boolean; geschmolzen: number | null }, leise: boolean, steps: Step[]): Ablauf {
   const next = b.state
   if (b.geschmolzen !== null) {
     schluss(next, b.geschmolzen, next.wassili)
@@ -281,36 +278,19 @@ function abschliessen(s: GameState, leise: boolean, steps: Step[], wurf: boolean
   return { state: next, steps: [...steps, ...b.steps] }
 }
 
-/** Legt, was eindeutig ist, und fragt sonst. auto: alles selbst legen (Bots, Wassili, Simulation). */
-function weiterLegen(s: GameState, leise: boolean, auto: boolean, steps: Step[], wurf = true): Ablauf {
-  const vorher = s.offen.length
-  legeEindeutige(s, auto)
-  if (s.offen.length > 0) {
-    s.phase = 'platzieren'
-    if (!leise && vorher > s.offen.length) steps.push({ titel: 'Legen', zeilen: [{ text: 'Was nur einen Platz hatte, liegt.', ton: 'info' }], orte: [], treffer: [], nachher: cloneState(s) })
-    return { state: s, steps }
-  }
-  if (!leise && vorher > 0) steps.push({ titel: 'Legen', zeilen: [{ text: 'Alles Herabgefallene liegt.', ton: 'info' }], orte: [], treffer: [], nachher: cloneState(s) })
-  return abschliessen(s, leise, steps, wurf)
-}
-
 /**
- * „Runde beenden“. Muss etwas gelegt werden und gibt es mehrere Plätze, steht die Partie danach in der Phase „platzieren“.
+ * „Runde beenden“.
  * wurf = false: ohne den Münzwurf der Natur, für Vorschau und Bots.
  */
-export function rundeBeenden(s: GameState, leise = false, auto = false, wurf = true): Ablauf {
-  const a = rundenEndeA(s, leise, wurf)
-  return weiterLegen(a.state, leise, auto || a.state.wassili, a.steps, wurf)
+export function rundeBeenden(s: GameState, leise = false, _auto = false, wurf = true): Ablauf {
+  const b = simulationsTakt(s, { leise, wurf })
+  return abschliessen(b, leise, [])
 }
 
-/** Legt den ersten offenen Chip auf den gewählten Platz und läuft weiter. */
-export function platziere(s: GameState, platz: number, leise = false): Result & Partial<Ablauf> {
-  if (s.phase !== 'platzieren') return { ok: false, grund: 'Gerade fällt nichts herab.' }
-  const next = cloneState(s)
-  const r = legeOffen(next, platz)
-  if (!r.ok) return { ok: false, grund: r.grund ?? 'Geht nicht.' }
-  const a = weiterLegen(next, leise, false, [])
-  return { ok: true, ...a }
+/** Ein alter Spielstand stand mitten im Legen. Der Rest der Runde läuft ohne Kesselstein weiter. */
+export function schliesseAltesLegen(s: GameState): GameState {
+  const b = rundenEndeRest(s, true, true)
+  return abschliessen(b, true, []).state
 }
 
 function abrechnen(s: GameState): void {
@@ -356,7 +336,6 @@ export function stilllegen(s: GameState): GameState {
   if (next.phase === 'ende') return next
   if (next.rundenInSchicht > 0 || next.schichtkasse !== 0) abrechnen(next)
   next.phase = 'ende'
-  next.offen = []
   next.ende = { art: 'freiwillig', ort: -1, spieler: next.players[next.aktiv].name, verloren: 0, strafe: 0, wassili: false, kette: next.kette.slice(-6) }
   return next
 }

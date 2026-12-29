@@ -44,7 +44,6 @@ const WERTE: Record<keyof Balance, string> = {
   startVerbraucher: 'Augenzahl der Verbraucher zu Beginn',
   brennstoff: 'Brennstoff',
   schadenGrenze: 'Kernschmelze beim Schadensmarker',
-  flussStart: 'Schwarze Chips im Fluss zu Beginn',
   startkapital: 'Startkapital',
   kernschmelzProzent: 'Kernschmelze kostet Vermögen in %',
 }
@@ -259,7 +258,7 @@ function berichtText(s: GameState): string {
     const z = s.plaetze[p]
     if (!z) return s.brett.kern[p] ? '*' : '.'
     if (z.teil === 'netz') return `N${z.wert}`
-    return { wasser: 'w', uran: 'U', elektrizitaet: 'e', stab: 'S', schwarz: 'x' }[z.teil] + (z.wert || '') + (z.verseucht ? 'g' : '')
+    return { wasser: 'w', uran: 'U', elektrizitaet: 'e', stab: 'S' }[z.teil] + (z.wert || '') + (z.verseucht ? 'g' : '')
   }
   const brett = Array.from({ length: s.brett.hoehe }, (_, r) => (r % 2 ? '  ' : '') + Array.from({ length: s.brett.breite }, (_, c) => zeichen(r * s.brett.breite + c).padEnd(4)).join(''))
   const abw = abweichung(s.balance)
@@ -275,7 +274,7 @@ function berichtText(s: GameState): string {
     `Schichten: ${st.schichtBuch.map((b) => `${b.spieler} ${b.runden}R ${b.rubel} Rubel`).join(', ') || 'noch keine'}`,
     `Teile: ${s.brett.teile.map((t) => `${t.id}/${t.seite}`).join(' ')}`,
     ...brett,
-    `Kiste ${s.kiste.uran} Uran ${s.kiste.stab} Stäbe, Fluss ${s.fluss.schwarz} schwarz ${s.fluss.gruen} grün`,
+    `Kiste ${s.kiste.uran} Uran ${s.kiste.stab} Stäbe, Fluss ${s.fluss.gruen} grün`,
     `Abweichungen: ${Object.entries(abw).map(([k, v]) => `${k} ${v}`).join(', ') || 'keine'}`,
     '',
     'Schichtbuch, letzte Einträge:',

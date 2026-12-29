@@ -9,7 +9,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Angeschlossene Verbraucher würfe
 ## Drei Grundsätze
 
 1. **Was neben was liegt, entscheidet alles.** Das ganze Kraftwerk ist ein Sechseckgitter, auch das Lager, das Endlager und das Netz. Auf jedem Platz liegt höchstens ein Teil. Uran hebt Uran, Uran hebt berührtes Wasser, Dampf an einer Turbine hebt die Frequenz, Verbraucher senken die Frequenz. Sicher liegt etwas nur, weil Wände, Wärmetauscher und Stäbe es abschirmen.
-2. **Ein Handgriff trägt ein Teil:** erst antippen, dann den Zielort antippen. Wasser, Uran, Stäbe und Chips bleiben in ihrer Zone. Frequenzwürfel, Verbraucher und Wasser aus dem Fluss dürfen auf jeden freien Platz. Nur der Fluss kommt sonst von außen. Bewegte Teile behalten Wert und Verseuchung.
+2. **Ein Handgriff trägt ein Teil:** erst antippen, dann den Zielort antippen. Wasser, Uran und Stäbe bleiben in ihrer Zone. Frequenzwürfel, Verbraucher und Wasser aus dem Fluss dürfen auf jeden freien Platz. Nur der Fluss kommt sonst von außen. Bewegte Teile behalten Wert und Verseuchung.
 3. **Der Kern schmilzt** beim 5. Schadensmarker. Uran am Maximum bleibt auf 6. Jeder weitere Heizimpuls, den dieses Uran bekommt, gibt einen Schadensmarker. Die Wärme geht nicht ins Wasser. **Die Natur gibt auf,** wenn zu viele grüne Scheiben im Fluss liegen und der Wurf schlecht ausgeht.
 
 ## Material
@@ -20,9 +20,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Angeschlossene Verbraucher würfe
 | Grüner Würfel | Uran. Auf der Lehranlage liegt es zu Beginn in der Kiste, sonst von Beginn an auf dem Brett. Bewegen darf man es bei jedem Wert. |
 | Grauer Würfel | Kontrollstab. Seine Zahl ist seine Schwelle. Er heizt nichts und wird nie verseucht. |
 | Gelber Würfel | Netzfrequenz. Seine Zahl ist die Frequenz von 1 bis 6. Jeder Frequenzwürfel startet bei 1. Berührt er beim Legen direkt einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein benachbarter Frequenzwürfel ändert den Startwert nicht. |
-| Schwarzer Chip | Kesselstein. Er belegt einen Platz, bis man ihn wegträgt. |
-| Grüne Scheibe unter einem Teil | Verseucht. Wer sie hat, behält sie. Es gibt nur sauber oder verseucht. Ein verseuchter schwarzer Chip darf nicht in den Fluss. |
-| Schwarzer Chip unter blauem Würfel | Schmutziges Wasser aus dem Fluss. |
+| Grüne Scheibe unter einem Teil | Verseucht. Wer sie hat, behält sie. Es gibt nur sauber oder verseucht. |
 | Weiße Würfel | Die Verbraucher. Zu Beginn liegen vier mit 3 auf dem Brett, auf der Lehranlage auf 2, 7, 25 und 35. Vier weitere liegen im Vorrat. |
 | Schadensmarker | Zählen jeden Heizimpuls, den Uran am Maximum weiter bekommt. Beim 5. schmilzt der Kern. |
 
@@ -69,7 +67,7 @@ Es gibt drei Level. Eine neue Partie beginnt direkt in der normalen Spielphase, 
 
 **Fünfjahresplan:** Alle 12 Brettteile werden verdeckt gemischt und in 3 mal 4 Feldern ausgelegt, jedes mit einer zufälligen Seite nach oben. Die vier Teile mit Lehrseite liegen mit der anderen Seite oben. Das sind 72 Plätze in 8 Reihen zu 9. Vier Verbraucher liegen auf dem Netzteil. Ein Frequenzwürfel liegt auf einem Turbinenplatz, der keinen Verbraucher berührt, wenn es einen gibt. Er startet bei 1. Berührt er doch einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Gibt es einen Lagerhof, liegt dort Uran mit 1 auf den Hofplätzen 0 und 4 und Stäbe auf 1 auf den Hofplätzen 1, 3 und 2, soweit sie frei sind. Was danach noch fehlt, liegt auf ruhigen Plätzen: Uran berührt kein anderes Uran, und Kern, Turbine und Ufer bleiben frei, solange ein solcher Platz da ist. 3 Uran, 3 Stäbe, Brennstoff 10.
 
-In jedem Level: Fluss 2 schwarze Chips, keine Schadensmarker, jeder bekommt 10 Rubel. Die erste Schicht hat die normale Zahl an Handgriffen.
+In jedem Level: keine Schadensmarker, jeder bekommt 10 Rubel. Die erste Schicht hat die normale Zahl an Handgriffen.
 
 ## Kontrollstäbe
 
@@ -84,15 +82,15 @@ Ein Stab ist eine **Wand mit Schwelle**.
 
 1. **Übergeben oder anfangen.** Nach mindestens einer Runde darfst du übergeben, solange du in dieser Runde noch nichts angefasst hast.
 2. **Handgriffe.** Du hast 6 Handgriffe, ab der vierten Runde deiner Schicht 5. Ein Handgriff ist:
-   - Wasser, Uran, einen Stab oder einen Chip in seiner Zone an einen freien Platz tragen,
-   - Wasser aus dem Fluss auf einen freien Platz holen. Liegen im Fluss schwarze Chips, bringt es erst einen davon als schmutziges Wasser mit, sonst eine grüne Scheibe, falls dort eine liegt,
-   - Wasser, Dampf oder einen sauberen schwarzen Chip vom Ufer in den Fluss kippen,
+   - Wasser, Uran oder einen Stab in seiner Zone an einen freien Platz tragen,
+   - Wasser aus dem Fluss auf einen freien Platz holen. Liegt im Fluss eine grüne Scheibe, bringt das Wasser sie mit,
+   - Wasser oder Dampf vom Ufer in den Fluss kippen,
    - einen Frequenzwürfel oder einen Verbraucher legen, tragen oder in seinen Vorrat zurücknehmen,
    - einen Stab verstellen.
 
    Ein Frequenzwürfel startet bei 1. Berührt er beim Legen über eine offene Kante direkt einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein benachbarter Frequenzwürfel ändert den Startwert nicht. Das gilt für neu gelegte Würfel, für die Startwürfel und für Würfel, die zurückgelegt und neu gelegt werden. Ein neuer Verbraucher beginnt bei 3 und darf auf jeden freien Platz. Ein verseuchter Frequenzwürfel kommt nicht in den Vorrat zurück. Höchstens 8 Verbraucher liegen zugleich auf dem Brett. Zerstörte kommen nicht zurück.
 
-   Was nicht geht: einen verseuchten Chip in den Fluss kippen, Wasser, Uran, Stäbe oder Chips durch eine Wand tragen.
+   Was nicht geht: Wasser, Uran oder Stäbe durch eine Wand tragen.
 3. **Runde beenden.** Das Rundenende läuft in fester Reihenfolge. Jeder Schritt geht vom Stand vor diesem Schritt aus. Innerhalb eines Schritts gelten alle Änderungen gleichzeitig. Ändert sich der Wert eines Wasser- oder Frequenzwürfels, startet von ihm eine Änderungswelle zu den erreichbaren Würfeln derselben Art.
 
 ### Das Rundenende
@@ -105,10 +103,9 @@ Ein Stab ist eine **Wand mit Schwelle**.
 6. **Verbraucher an der Frequenz.** Direkt nach dem Wurf senkt jeder angeschlossene Verbraucher die Frequenz insgesamt um 1, nicht unter 1, aber nur an einem Würfel, der mindestens eins höher ist als der Verbraucher. Gleiche Werte ändern nichts. Er hebt einen Frequenzwürfel nie. Die Senkung gilt einmal: Berührt er mehrere höhere Frequenzwürfel, sinkt nur der höchste um 1, bei gleichem Wert der kleinere Platz. Ein Frequenzwürfel ändert sich in diesem Schritt höchstens einmal. Wer mindestens einen Würfel senkt, zahlt seinen Wurf in die Schichtkasse. Sonst zahlt er nichts. Der Wurf bestimmt nur die Zahlung, nicht die Richtung. Von den gesenkten Würfeln läuft die Frequenzänderung weiter, mit denselben Regeln wie nach der Turbine. Die frühere gleichzeitige Angleichung der Frequenzwürfel gilt nicht mehr.
 7. **Verbraucherschäden.** Wer danach eine Frequenz von 1 oder 6 berührt, ist zerstört. Was während der Handgriffe oder mitten im Takt kurz so stand, zerstört nicht.
 8. **Ufer.** Wasser in der untersten Reihe kühlt um 1, nicht unter 1. Ist es verseucht, kommt eine grüne Scheibe in den Fluss. Von den gekühlten Würfeln läuft die Wasseränderung weiter.
-9. **Kesselstein.** Schmutziges Wasser, das 2 erreicht, wird sauber, und sein Chip fällt daneben. Was herabfällt, kommt auf einen freien Platz direkt daneben. Gibt es mehrere, wählst du.
-10. **Verseuchung.** Uran und bereits verseuchte Teile verseuchen empfängliche Nachbarn über offene Kanten, eine Kante je Runde. Frisch verseuchte Teile geben erst in der nächsten Runde weiter. Wände und Wärmetauscher halten sie auf. Uran, Stäbe und Verbraucher bleiben frei.
-11. **Natur.** Liegen mehr als 4 grüne Scheiben im Fluss, werden alle wie Münzen geworfen. Zeigen mehr als 4 Kopf, ist die Gegend **verseucht** und die Partie verloren. Der Ausblick „Gleich“ zeigt das Risiko und den Wurf noch nicht.
-12. **Brennstoff.** Jedes Uran mit mindestens einem Impuls zählt einen Punkt. Je 4 Punkte wird eine Einheit Brennstoff verbraucht, der Rest bleibt liegen. Kernschmelze und Natur gehen einer normalen Abrechnung vor.
+9. **Verseuchung.** Uran und bereits verseuchte Teile verseuchen empfängliche Nachbarn über offene Kanten, eine Kante je Runde. Frisch verseuchte Teile geben erst in der nächsten Runde weiter. Wände und Wärmetauscher halten sie auf. Uran, Stäbe und Verbraucher bleiben frei.
+10. **Natur.** Liegen mehr als 4 grüne Scheiben im Fluss, werden alle wie Münzen geworfen. Zeigen mehr als 4 Kopf, ist die Gegend **verseucht** und die Partie verloren. Der Ausblick „Gleich“ zeigt das Risiko und den Wurf noch nicht.
+11. **Brennstoff.** Jedes Uran mit mindestens einem Impuls zählt einen Punkt. Je 4 Punkte wird eine Einheit Brennstoff verbraucht, der Rest bleibt liegen. Kernschmelze und Natur gehen einer normalen Abrechnung vor.
 
 Ist der Brennstoff verbraucht, endet die Partie nach dieser Runde.
 
@@ -133,4 +130,4 @@ Wer am meisten Rubel hat, gewinnt. Allein zählt die Bestleistung.
 - Das Wasser am Uran wird zu Dampf. Dampf an der Turbine hebt die Frequenz, und von den erhöhten Würfeln läuft sofort eine Frequenzwelle. Danach senken Verbraucher die Frequenz, und davon läuft eine zweite Frequenzwelle. Ein weiterer Frequenzwürfel verbindet die Turbine mit den Verbrauchern. Wasser holt man aus dem Fluss direkt auf einen freien Platz.
 - Nur Verbraucher zahlen, die mindestens einen Frequenzwürfel um 1 senken. Wer viele Verbraucher legt, braucht eine Frequenz, die das Senken aushält. 1 und 6 zerstören jeden Verbraucher, der den Würfel nach der Frequenzwelle berührt.
 - Verseuchung wandert über das Wasser zur Turbine und in die Frequenz, und von dort weiter. Ein Wärmetauscher gibt die Wärme weiter, aber nicht die Verseuchung. Ein Loch lässt beides durch.
-- Verseuchtes Wasser am Ufer und verseuchte Teile, die man in den Fluss trägt, bringen grüne Scheiben in die Natur. Frisches Wasser holt eine davon zurück, sobald keine schwarzen Chips mehr im Fluss liegen. Bleib bei 4 oder weniger.
+- Verseuchtes Wasser am Ufer und verseuchte Teile, die man in den Fluss trägt, bringen grüne Scheiben in die Natur. Frisches Wasser holt eine davon zurück. Bleib bei 4 oder weniger.

@@ -1,6 +1,6 @@
 import { offeneNachbarn } from '../game/brett.ts'
 import { darfUebergeben, LEHR, mussUebergeben, rundeBeenden } from '../game/partie.ts'
-import { ART_NAME, besterPlatz, freieNachbarn, verbunden } from '../game/runde.ts'
+import { verbunden } from '../game/runde.ts'
 import type { Brett, GameState, Ort } from '../game/types.ts'
 import { zielGrund, ziehe } from '../game/zuege.ts'
 
@@ -85,13 +85,6 @@ function schritte(b: Brett, von: number, nach: number): number {
 
 export function tipp(s: GameState, schmilzt = false): Tipp | null {
   if (s.szenario !== 'lehre') return null
-  if (s.phase === 'platzieren') {
-    const o = s.offen[0]
-    if (!o) return null
-    const kand = freieNachbarn(s, o.von)
-    const ziel = besterPlatz(s, o, kand)
-    return { text: `${ART_NAME[o.art]} fällt daneben. Tipp einen leuchtenden Platz.`, nach: ziel }
-  }
   const B = s.brett
   const P = s.plaetze
   if (s.phase !== 'spiel') return null
@@ -133,7 +126,7 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
   if (leer !== undefined) {
     const wasser = P.findIndex((z, p) => z?.teil === 'wasser' && z.wert === 1 && !ecke.includes(p))
     if (wasser >= 0 && geht(s, wasser, leer)) return { text: 'Jetzt trag das Wasser an die Turbine, auf den leuchtenden Platz.', von: wasser, nach: leer }
-    if (wasser < 0 && geht(s, 'fluss', leer) && s.fluss.schwarz === 0) {
+    if (wasser < 0 && geht(s, 'fluss', leer)) {
       return { text: 'An der Turbine fehlt Wasser. Hol es aus dem Fluss direkt auf den leuchtenden Platz an der Turbine.', von: 'fluss', nach: leer }
     }
   }

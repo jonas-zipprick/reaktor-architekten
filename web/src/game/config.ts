@@ -27,7 +27,6 @@ export const DEFAULT_BALANCE: Balance = {
   umweltGrenze: 4,
   maxVerbraucher: 8,
   schadenGrenze: 5,
-  flussStart: 2,
   startkapital: 10,
   kernschmelzProzent: 50,
 }

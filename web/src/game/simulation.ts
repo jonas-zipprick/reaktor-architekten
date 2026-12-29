@@ -549,19 +549,6 @@ function phaseUfer(s: GameState, buch: Laufbuch): Set<number> {
   return geaendert
 }
 
-function phaseKesselstein(s: GameState, buch: Laufbuch): void {
-  const treffer: number[] = []
-  const zeilen: Zeile[] = []
-  s.plaetze.forEach((z, p) => {
-    if (!istWasser(z) || !z.schmutzig || z.wert < 2) return
-    z.schmutzig = false
-    s.offen.push({ art: 'kesselstein', von: p })
-    treffer.push(p)
-    zeilen.push({ text: 'Schmutziges Wasser kocht: Kesselstein fällt daneben.', ton: 'warn' })
-  })
-  buch.schritt('Kesselstein', zeilen, treffer, treffer)
-}
-
 function phaseVerseuchung(s: GameState, buch: Laufbuch): void {
   const neu = new Set<number>()
   const wirk: Wirkung[] = []
@@ -629,9 +616,7 @@ function phaseBrennstoff(s: GameState, buch: Laufbuch): number | null {
 export interface TaktOpt {
   leise?: boolean
   wurf?: boolean
-  /** Nur bis einschließlich Kesselstein, damit gelegt werden kann. */
-  bisLegen?: boolean
-  /** Ab Verseuchung weiterrechnen, nach dem Legen. */
+  /** Ab Verseuchung weiterrechnen. Nur für einen alten Spielstand, der mitten im Legen gespeichert wurde. */
   abVerseuchung?: boolean
 }
 
@@ -642,10 +627,9 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
   const wurf = opt.wurf ?? true
   const buch = new Laufbuch(s, leise)
   s.plaetze.forEach((z, p) => {
-    if (z && z.teil !== 'schwarz') buch.konto(p, z.wert)
+    if (z) buch.konto(p, z.wert)
   })
   if (!opt.abVerseuchung) {
-    s.offen = []
     const impulse = phaseUran(s, buch)
     phaseUeberschuss(s, buch, impulse)
     const wasserGeaendert = new Set<number>()
@@ -661,8 +645,6 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
     phaseZerstoerung(s, buch)
     const ufer = phaseUfer(s, buch)
     phaseWasserWelle(s, buch, ufer)
-    phaseKesselstein(s, buch)
-    if (opt.bisLegen) return { state: s, steps: buch.steps, geschmolzen: null, verseucht: false, konten: buch.konten }
   }
   phaseVerseuchung(s, buch)
   const verseucht = phaseNatur(s, buch, wurf)

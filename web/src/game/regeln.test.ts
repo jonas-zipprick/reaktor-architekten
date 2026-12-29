@@ -3,7 +3,7 @@ import { baueBrett, kante, LEHR_TEILE, nachbarn, netzOrte, offeneNachbarn, pruef
 import { DEFAULT_BALANCE } from './config.ts'
 import { LEHR, neuePartie, rundeBeenden, stilllegen } from './partie.ts'
 import { spielePartie } from './report.ts'
-import { naturRisiko, rundenEndeA, rundenEndeB } from './runde.ts'
+import { naturRisiko } from './runde.ts'
 import { simulationsTakt, stabHaeltKuehlung, uranQuellen, uranUeberStab, wertSumme } from './simulation.ts'
 import { alsPartie } from './storage.ts'
 import type { Balken, GameState, Stueck, Teil } from './types.ts'
@@ -35,7 +35,7 @@ function leer(opt: { breite?: number; hoehe?: number; kern?: number[]; ufer?: bo
   s.stats.abbrand = 0
   s.log = []
   s.ende = null
-  s.fluss = { schwarz: 0, gruen: 0 }
+  s.fluss = { gruen: 0 }
   return s
 }
 
@@ -445,7 +445,7 @@ describe('Simulation', () => {
     s.plaetze[7] = st('uran', 6)
     s.plaetze[8] = st('uran', 6)
     s.plaetze[14] = st('wasser', 3)
-    const a = simulationsTakt(s, { leise: true, wurf: false, bisLegen: true }).state
+    const a = simulationsTakt(s, { leise: true, wurf: false }).state
     expect(a.schaden).toBe(2)
     expect(a.plaetze[14]!.wert).toBe(6)
     expect(a.plaetze[7]!.wert).toBeLessThan(6)
@@ -454,7 +454,7 @@ describe('Simulation', () => {
     knapp.plaetze[7] = st('uran', 5)
     knapp.plaetze[8] = st('uran', 6)
     knapp.plaetze[1] = st('uran', 6)
-    const b = simulationsTakt(knapp, { leise: true, wurf: false, bisLegen: true }).state
+    const b = simulationsTakt(knapp, { leise: true, wurf: false }).state
     expect(b.plaetze[7]!.wert).toBe(6)
     expect(b.plaetze[8]!.wert).toBe(6)
     expect(b.plaetze[1]!.wert).toBe(6)
@@ -911,7 +911,7 @@ describe('Partie', () => {
   it('am Ufer kühlt Wasser um 1', () => {
     const s = leer({ ufer: true })
     s.plaetze[19] = st('wasser', 3)
-    expect(rundenEndeA(s, true).state.plaetze[19]!.wert).toBe(2)
+    expect(simulationsTakt(s, { leise: true, wurf: false }).state.plaetze[19]!.wert).toBe(2)
   })
 
   it('Naturgrenze und alte Spielstände', () => {
@@ -936,10 +936,39 @@ describe('Partie', () => {
     expect(e.runden).toBeGreaterThan(1)
   }, 60_000)
 
-  it('Verseuchung läuft nach dem Legen', () => {
+  it('Verseuchung läuft am Rundenende', () => {
     const s = leer()
-    s.plaetze[7] = st('schwarz', 0, true)
+    s.plaetze[7] = st('wasser', 1, true)
     s.plaetze[6] = st('wasser', 1)
-    expect(rundenEndeB(s, true, false).state.plaetze[6]!.verseucht).toBe(true)
+    expect(simulationsTakt(s, { leise: true, wurf: false }).state.plaetze[6]!.verseucht).toBe(true)
+  })
+
+  it('Flusswasser bringt keine Verunreinigung mit, und ein alter Spielstand hängt nicht am Kesselstein', () => {
+    const s = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'fluss' })
+    const gelegt = ziehe(s, { von: 'fluss', nach: 18 })
+    if (!gelegt.ok) throw new Error(gelegt.grund)
+    expect(gelegt.state.plaetze[18]).toEqual({ teil: 'wasser', wert: 1, verseucht: false })
+    expect(gelegt.text).toBeUndefined()
+    const nach = rundeBeenden(gelegt.state, true, true, false).state
+    expect(nach.plaetze.some((z) => (z as { teil: string } | null)?.teil === 'schwarz')).toBe(false)
+    expect(nach.phase).toBe('spiel')
+
+    const alt = JSON.parse(JSON.stringify(s)) as Record<string, unknown>
+    alt.version = 31
+    alt.phase = 'platzieren'
+    alt.offen = [{ art: 'kesselstein', von: 18 }]
+    alt.fluss = { schwarz: 2, gruen: 1 }
+    const plaetze = (alt.plaetze as (Stueck | null)[]).slice()
+    plaetze[18] = { teil: 'wasser', wert: 2, verseucht: false, schmutzig: true } as Stueck
+    plaetze[19] = { teil: 'schwarz', wert: 0, verseucht: true } as unknown as Stueck
+    alt.plaetze = plaetze
+    const geladen = alsPartie(alt)
+    expect(geladen).not.toBeNull()
+    expect(geladen!.version).toBe(32)
+    expect(geladen!.phase).not.toBe('platzieren')
+    expect(geladen!.plaetze[19]).toBeNull()
+    expect(geladen!.plaetze[18]?.teil).toBe('wasser')
+    expect(geladen!.plaetze[18]).not.toHaveProperty('schmutzig')
+    expect(geladen!.fluss).toEqual({ gruen: 1 })
   })
 })

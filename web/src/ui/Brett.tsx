@@ -50,11 +50,6 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & 
       spiel.weiter()
       return
     }
-    if (s.phase === 'platzieren') {
-      if (typeof o === 'number' && ziele.has(ortKey(o))) spiel.platziere(o)
-      else spiel.melde('Tipp einen leuchtenden Platz neben dem, was gerade herabfällt.', true, o)
-      return
-    }
     if (s.phase !== 'spiel') return
     if (typeof o === 'number' && s.plaetze[o]?.teil === 'netz' && hand === null) {
       onInfo('netz')
@@ -135,7 +130,7 @@ export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & 
   if (!s) return null
   return (
     <div
-      className={`spielflaeche ${hand !== null ? 'traegt' : ''} ${s.phase === 'platzieren' && !film ? 'legt' : ''}`}
+      className={`spielflaeche ${hand !== null ? 'traegt' : ''}`}
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest('button, .fuss, .werkzeug')) return
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -181,8 +176,6 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
   const orte = new Set(schritt?.orte ?? [])
   const treffer = new Set(schritt?.treffer ?? [])
   const warn = new Set(!film && hand === null && s?.phase === 'spiel' ? (blick?.treffer ?? []) : [])
-  const offen = !film && zeige.phase === 'platzieren' ? zeige.offen[0] : undefined
-
   const kanten: { p: number; q: number }[] = []
   for (let p = 0; p < n; p++) for (const q of nachbarn(b, p)) if (p < q) kanten.push({ p, q })
 
@@ -262,7 +255,6 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
           orte.has(p) ? 'tut' : '',
           treffer.has(p) ? 'trifft' : '',
           warn.has(p) ? 'warnt' : '',
-          offen?.von === p ? 'quelle' : '',
           meldung?.ort === p ? (meldung.schlecht ? 'nein' : 'ja') : '',
         ].join(' ')
         return (
@@ -315,13 +307,6 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
           </g>
         )
       })}
-      {offen && (
-        <g transform={`translate(${mitte(b, offen.von).x + 0.55} ${mitte(b, offen.von).y - 0.55})`} pointerEvents="none">
-          <g className="faellt">
-          <Scheibe farbe="schwarz" s={0.8} />
-          </g>
-        </g>
-      )}
       <Fluss zeige={zeige} spiel={spiel} zeigt={zeigt} y={h + 0.15} w={w} />
       <TeilNamen b={b} />
     </svg>
@@ -348,12 +333,12 @@ function Fluss({ zeige, spiel, zeigt, y, w }: { zeige: GameState; spiel: Spiel; 
   const { hand, ziele, film } = spiel
   const istZiel = ziele.has('fluss')
   const k = ['platz', 'ablage-fluss', istZiel ? 'ziel' : '', hand === 'fluss' ? 'gehoben' : '', hand !== null && !istZiel && hand !== 'fluss' ? 'matt' : '', zeigt.von === 'fluss' && hand === null ? 'zeigt' : '', zeigt.nach === 'fluss' && hand === zeigt.von ? 'zeigt' : ''].join(' ')
-  const chips = [...Array(zeige.fluss.schwarz).fill('schwarz'), ...Array(zeige.fluss.gruen).fill('gruen')] as ('schwarz' | 'gruen')[]
+  const chips = Array(zeige.fluss.gruen).fill('gruen') as 'gruen'[]
   const natur = film ? 0 : (spiel.blick?.natur.risiko ?? 0)
   const muenzen = film?.steps[film.i]?.muenzen
-  const kopf = (i: number) => (muenzen ? muenzen[i - zeige.fluss.schwarz] : undefined)
+  const kopf = (i: number) => (muenzen ? muenzen[i] : undefined)
   return (
-    <g data-ort="fluss" className={k} role="button" tabIndex={film ? -1 : 0} aria-label={`Fluss, ${zeige.fluss.schwarz} schwarze Chips, ${zeige.fluss.gruen} grüne Scheiben`}>
+    <g data-ort="fluss" className={k} role="button" tabIndex={film ? -1 : 0} aria-label={`Fluss, ${zeige.fluss.gruen} grüne Scheiben`}>
       <rect x={0} y={y} width={w} height={FLUSS_HOEHE} rx={0.35} className="flaeche fluss-wasser" />
       <rect x={0} y={y} width={w} height={FLUSS_HOEHE} rx={0.35} fill="url(#wellen)" pointerEvents="none" />
       <text x={0.35} y={y + 0.75} className="flussname">
@@ -364,7 +349,7 @@ function Fluss({ zeige, spiel, zeigt, y, w }: { zeige: GameState; spiel: Spiel; 
       </g>
       {chips.slice(0, 14).map((c, i) => (
         <g key={i} transform={`translate(${2.9 + i * 0.72} ${y + 0.6})`} pointerEvents="none">
-          <g className={kopf(i) === undefined ? '' : kopf(i) ? 'muenze kopf' : 'muenze zahl'} style={{ animationDelay: `${(i - zeige.fluss.schwarz) * 60}ms` }}>
+          <g className={kopf(i) === undefined ? '' : kopf(i) ? 'muenze kopf' : 'muenze zahl'} style={{ animationDelay: `${i * 60}ms` }}>
             <Scheibe farbe={c} s={0.62} />
             {kopf(i) && <circle r={0.36} className="kopfring" />}
           </g>

@@ -90,20 +90,14 @@ export function WuerfelDrehung({ art, von, nach, s = 1, dauer, weg = false }: { 
   )
 }
 
-/** Ein Stück, wie es auf einem Platz liegt. Darunter liegt, was es mitträgt: grüne Scheibe, schwarzer Chip. vorher dreht den Würfel, wenn sich sein Wert geändert hat. */
+/** Ein Stück, wie es auf einem Platz liegt. Darunter liegt die grüne Scheibe, wenn es verseucht ist. vorher dreht den Würfel, wenn sich sein Wert geändert hat. */
 export function StueckBild({ z, s = 1, vorher = null, dauer = 0 }: { z: Stueck; s?: number; vorher?: Stueck | null; dauer?: number }) {
-  const unter = z.verseucht && z.teil !== 'schwarz'
   if (z.teil === 'netz') return null
   const art = wuerfelArt(z)
   const dreht = Boolean(dauer && vorher && art && vorher.teil === z.teil && vorher.wert !== z.wert)
   return (
     <g>
-      {z.schmutzig && (
-        <g transform={`translate(${-0.3 * s} ${0.3 * s})`}>
-          <Scheibe farbe="schwarz" s={0.7 * s} />
-        </g>
-      )}
-      {unter && (
+      {z.verseucht && (
         <g transform={`translate(${0.3 * s} ${0.3 * s})`}>
           <Scheibe farbe="gruen" s={0.7 * s} />
         </g>
@@ -114,18 +108,6 @@ export function StueckBild({ z, s = 1, vorher = null, dauer = 0 }: { z: Stueck; 
           {z.teil === 'uran' && <Wuerfel art="uran" wert={z.wert} s={0.9 * s} />}
           {z.teil === 'elektrizitaet' && <Wuerfel art="elektrizitaet" wert={z.wert} s={0.9 * s} />}
           {z.teil === 'stab' && <Wuerfel art="stab" wert={z.wert} s={0.9 * s} />}
-        </>
-      )}
-      {z.teil === 'schwarz' && (
-        <>
-          {z.verseucht && (
-            <g transform={`translate(${0.2 * s} ${0.2 * s})`}>
-              <Scheibe farbe="gruen" s={1.3 * s} />
-            </g>
-          )}
-          <g transform={z.verseucht ? `translate(${-0.12 * s} ${-0.12 * s})` : undefined}>
-            <Scheibe farbe="schwarz" s={1.3 * s} />
-          </g>
         </>
       )}
     </g>

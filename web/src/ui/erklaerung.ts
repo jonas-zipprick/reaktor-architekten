@@ -12,8 +12,6 @@ export const TEIL_TEXT: Record<Teil, string> = {
     'Ein Frequenzwürfel. Er startet bei 1. Berührt er beim Legen direkt einen Verbraucher, übernimmt er dessen Zahl. Mehrere Verbraucher: die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht. Das gilt auch, wenn ein zurückgelegter Würfel neu gelegt wird. Dampf an einer Turbine hebt den niedrigsten Frequenzwürfel, der auf einem der drei Plätze dieser Turbine liegt. Ein Würfel daneben steigt dadurch nicht. Von den erhöhten Würfeln läuft sofort eine Frequenzwelle. Danach senkt ein Verbraucher die Frequenz insgesamt um 1, aber nur wenn er mindestens eins niedriger ist. Berührt er mehrere höhere Würfel, sinkt nur der höchste. Gleiche Werte ändern nichts. Er hebt ihn nie. Davon läuft eine zweite Frequenzwelle, bis jeder erreichbare Frequenzwürfel einmal dran war. Ein Würfel ändert sich in einer Welle höchstens einmal. Steht ein berührter Würfel danach auf 1 oder 6, wird der Verbraucher zerstört.',
   stab:
     'Ein Kontrollstab, ein grauer Würfel. Er ist eine Wand mit Schwelle: Zwei Uran, die ihn berühren, verbindet er, aber nur Uran, das weniger zeigt als er, hebt durch ihn hindurch das andere. Uran direkt nebeneinander hält er nicht auf. Auf 1 lässt er nichts durch. Verbundenes Uran kühlt, wenn der Stab niedriger ist als mindestens eines der Uran. Sonst bleibt es stehen. Verstellen kostet einen Handgriff. Er wird nie verseucht.',
-  schwarz:
-    'Ein schwarzer Chip belegt einen Platz: Kesselstein. Er darf vom Ufer aus in den Fluss, oder man trägt ihn weg. Mit grüner Scheibe ist er verseucht: Dann darf er nicht in den Fluss, und er verseucht alles daneben.',
   netz: 'Ein Verbraucher, ein weißer Würfel. Er darf überall stehen. Nur wenn er einen Frequenzwürfel berührt, würfelt er 1 bis 6. Direkt danach senkt er die Frequenz insgesamt um 1, aber nur wenn er mindestens eins niedriger ist als der Würfel. Berührt er mehrere höhere Würfel, sinkt nur der höchste, bei gleichem Wert der kleinere Platz. Gleiche Werte ändern nichts. Er hebt ihn nie. Wer mindestens einen Würfel senkt, legt seinen Wurf in die Schichtkasse. Sonst zahlt er nichts. Berührt er nach der Frequenzwelle eine Frequenz von 1 oder 6, wird er zerstört. Er wird nie verseucht.',
 }
 
@@ -21,7 +19,7 @@ export const prozent = (p: number): string => (p > 0 && p < 0.01 ? 'unter 1 %' :
 
 export const ABLAGE_TEXT: Record<Ablage, string> = {
   fluss:
-    'Aus dem Fluss holst du Wasser, so viel du willst. Liegt dort ein schwarzer Chip, bringt das Wasser ihn mit und wird beim ersten Kochen zu Kesselstein. Liegt dort eine grüne Scheibe, ist das Wasser verseucht. Wasser und saubere schwarze Chips dürfen hinein. Der Fluss ist die Natur: Liegen dort mehr grüne Scheiben als die Umweltgrenze, wirft man sie am Rundenende wie Münzen. Zeigen mehr Kopf als die Grenze, ist die Partie verloren.',
+    'Aus dem Fluss holst du Wasser, so viel du willst. Liegt dort eine grüne Scheibe, ist das Wasser verseucht. Wasser darf hinein. Der Fluss ist die Natur: Liegen dort mehr grüne Scheiben als die Umweltgrenze, wirft man sie am Rundenende wie Münzen. Zeigen mehr Kopf als die Grenze, ist die Partie verloren.',
   vorrat: 'Ein Frequenzwürfel. Er startet bei 1. Berührt er beim Legen direkt einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht. Ein zurückgelegter Würfel folgt beim neuen Legen derselben Regel. Das Legen kostet einen Handgriff.',
   'vorrat-verbraucher': 'Ein weiterer Verbraucher. Er kommt mit 3 auf einen freien Platz. Er muss keinen Frequenzwürfel berühren. Höchstens so viele Verbraucher, wie das Büro erlaubt, liegen zugleich auf dem Brett. Zerstörte kommen nicht zurück. Zurückgelegte behalten ihren Wert.',
   'kiste-uran': 'Auf der Lehranlage liegt das Uran zu Beginn in der Kiste, mit 1. Ein Legen kostet einen Handgriff. Mehr Uran gibt es nicht. Zwei Uran, die sich erreichen, heben sich.',
@@ -40,7 +38,6 @@ export function stueckName(z: Stueck): string {
   if (z.teil === 'wasser') return z.wert >= 2 ? `Dampf ${z.wert}` : 'Wasser 1'
   if (z.teil === 'uran') return `Uran ${z.wert}`
   if (z.teil === 'elektrizitaet') return `Frequenz ${z.wert}`
-  if (z.teil === 'schwarz') return z.verseucht ? 'Verseuchter Chip' : 'Schwarzer Chip'
   if (z.teil === 'stab') return `Kontrollstab ${z.wert}`
   return `Verbraucher ${z.wert}`
 }
@@ -55,7 +52,7 @@ export function ortInfo(s: GameState, o: Ort): Info {
   if (typeof o === 'string') {
     const menge =
       o === 'fluss'
-        ? `Im Fluss: ${s.fluss.schwarz} schwarze Chips, ${s.fluss.gruen} grüne Scheiben.${naturRisiko(s.fluss.gruen, s.balance.umweltGrenze) > 0 ? ` Würfe die Natur jetzt, ginge die Partie mit ${prozent(naturRisiko(s.fluss.gruen, s.balance.umweltGrenze))} verloren.` : ''}`
+        ? `Im Fluss: ${s.fluss.gruen} grüne Scheiben.${naturRisiko(s.fluss.gruen, s.balance.umweltGrenze) > 0 ? ` Würfe die Natur jetzt, ginge die Partie mit ${prozent(naturRisiko(s.fluss.gruen, s.balance.umweltGrenze))} verloren.` : ''}`
         : o === 'vorrat'
           ? `${s.vorrat.netz} neue Frequenzwürfel und ${s.lager.frequenz.length} zurückgelegte.`
           : o === 'vorrat-verbraucher'
@@ -70,8 +67,7 @@ export function ortInfo(s: GameState, o: Ort): Info {
   const absaetze: string[] = []
   if (z) {
     absaetze.push(TEIL_TEXT[z.teil])
-    if (z.verseucht && z.teil !== 'schwarz') absaetze.push('Die grüne Scheibe darunter heißt: verseucht. Am Rundenende verseucht es alles direkt daneben, außer Uran, Stäben und Verbrauchern, solange keine Wand und kein Wärmetauscher dazwischen liegt. Durch ein Loch geht es.')
-    if (z.schmutzig) absaetze.push('Der schwarze Chip darunter kam aus dem Fluss. Kocht das Wasser zum ersten Mal, fällt er als Kesselstein daneben.')
+    if (z.verseucht) absaetze.push('Die grüne Scheibe darunter heißt: verseucht. Am Rundenende verseucht es alles direkt daneben, außer Uran, Stäben und Verbrauchern, solange keine Wand und kein Wärmetauscher dazwischen liegt. Durch ein Loch geht es.')
   } else absaetze.push('Ein freier Platz.')
   const lage: string[] = []
   if (b.kern[o]) lage.push('Er gehört zum aufgedruckten Reaktorkern. Der Rand des Kerns hält die Verseuchung nicht auf.')

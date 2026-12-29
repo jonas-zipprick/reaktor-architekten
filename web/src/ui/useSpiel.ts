@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { antreten, beendeWennNetzlos, darfUebergeben, mussUebergeben, neuePartie, platziere as legeHin, rundeBeenden, stilllegen, uebergeben, type Start } from '../game/partie.ts'
-import { freieNachbarn, naturRisiko } from '../game/runde.ts'
+import { antreten, beendeWennNetzlos, darfUebergeben, mussUebergeben, neuePartie, rundeBeenden, stilllegen, uebergeben, type Start } from '../game/partie.ts'
+import { naturRisiko } from '../game/runde.ts'
 import { sicherePartie, trageRekordEin, type Einstellungen } from '../game/storage.ts'
 import type { GameState, Konto, LogEntry, Ort, Step, Wirkung } from '../game/types.ts'
 import { quelleGrund, stelleStab, ziehe, ziele as zieleVon } from '../game/zuege.ts'
@@ -262,21 +262,6 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     [s, film, melde, setze],
   )
 
-  const platziere = useCallback(
-    (platz: number) => {
-      if (!s || film || s.phase !== 'platzieren') return
-      const r = legeHin(s, platz)
-      if (!r.ok) {
-        melde(r.grund, true, platz)
-        TON.nein()
-        return
-      }
-      TON.legen()
-      starteFilm(r.state, r.steps ?? [], false)
-    },
-    [s, film, melde, starteFilm],
-  )
-
   const beendeRunde = useCallback(() => {
     if (!s || film || s.phase !== 'spiel') return
     if (mussUebergeben(s)) {
@@ -362,15 +347,14 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   const ziele = useMemo(() => {
     const out = new Set<string>()
     if (!s || film) return out
-    if (s.phase === 'platzieren' && s.offen[0]) for (const q of freieNachbarn(s, s.offen[0].von)) out.add(ortKey(q))
-    else if (hand !== null) for (const o of zieleVon(s, hand)) out.add(ortKey(o))
+    if (hand !== null) for (const o of zieleVon(s, hand)) out.add(ortKey(o))
     return out
   }, [s, film, hand])
 
   return {
     s, zeige, film, hand, meldung, zuletzt, ziele, blick, rekord, stabWert, tempo: einst.tempo,
     kannZurueck: verlauf.length > 0 && !film, kannRundeZurueck: runden.length > 0,
-    beginne, lade, nimm, legZurueck, lege, stelle, setStabWert, platziere, beendeRunde, uebergib, zurueck, rundeZurueck, antritt, beendePartie, aendere,
+    beginne, lade, nimm, legZurueck, lege, stelle, setStabWert, beendeRunde, uebergib, zurueck, rundeZurueck, antritt, beendePartie, aendere,
     weiter, ueberspringen, zeigeTakt, melde,
   }
 }

@@ -1,5 +1,5 @@
 /** Was auf einem Platz des Spielbretts liegen kann. Wasser, Uran, Frequenzwürfel, Stäbe und Verbraucher sind Würfel. Elektrizität und Frequenz sind derselbe Würfel. */
-export type Teil = 'wasser' | 'uran' | 'elektrizitaet' | 'stab' | 'schwarz' | 'netz'
+export type Teil = 'wasser' | 'uran' | 'elektrizitaet' | 'stab' | 'netz'
 
 export interface Stueck {
   teil: Teil
@@ -7,8 +7,6 @@ export interface Stueck {
   wert: number
   /** Grüne Scheibe darunter. */
   verseucht: boolean
-  /** Wasser aus dem Fluss mit schwarzem Chip darunter. Wird beim ersten Kochen zu Kesselstein. */
-  schmutzig?: boolean
 }
 
 /**
@@ -51,15 +49,7 @@ export interface Brett {
   teile: TeilLage[]
 }
 
-export type Phase = 'spiel' | 'platzieren' | 'uebergabe' | 'ende'
-
-export type OffenArt = 'kesselstein'
-
-/** Ein Chip, der am Rundenende auf einen freien Platz neben seiner Quelle muss. */
-export interface Offen {
-  art: OffenArt
-  von: number
-}
+export type Phase = 'spiel' | 'uebergabe' | 'ende'
 
 export interface Player {
   name: string
@@ -112,7 +102,6 @@ export interface Balance {
   brennstoff: number
   /** Beim so vielten Schadensmarker schmilzt der Kern. */
   schadenGrenze: number
-  flussStart: number
   startkapital: number
   /** Anteil des Vermögens, den eine Kernschmelze kostet, in Prozent. */
   kernschmelzProzent: number
@@ -164,7 +153,7 @@ export interface GameState {
   plaetze: (Stueck | null)[]
   /** Leer, sobald die Partie begonnen hat. Uran und Stäbe liegen dann auf dem Brett. */
   kiste: { uran: number; stab: number }
-  fluss: { schwarz: number; gruen: number }
+  fluss: { gruen: number }
   /** Schadensmarker: Heizimpulse, die Uran am Maximum weiter bekommen hat. */
   schaden: number
   /** Was noch im Vorrat liegt und aufs Brett darf. */
@@ -173,8 +162,6 @@ export interface GameState {
   lager: { frequenz: Stueck[]; verbraucher: Stueck[] }
   /** Angefangene Brennstoffeinheit: Impulse, die noch keine ganze Einheit ergeben. */
   brennstoffRest: number
-  /** Was am Rundenende noch auf einen Platz muss, das erste zuerst. */
-  offen: Offen[]
   players: Player[]
   aktiv: number
   runde: number

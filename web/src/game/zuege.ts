@@ -16,7 +16,6 @@ export const TEIL_NAME: Record<Teil, string> = {
   uran: 'Uran',
   elektrizitaet: 'Frequenz',
   stab: 'Kontrollstab',
-  schwarz: 'Schwarzer Chip',
   netz: 'Verbraucher',
 }
 
@@ -29,7 +28,6 @@ export function cloneState(s: GameState): GameState {
     plaetze: s.plaetze.map((z) => (z ? { ...z } : null)),
     kiste: { ...s.kiste },
     fluss: { ...s.fluss },
-    offen: s.offen.map((o) => ({ ...o })),
     players: s.players.map((p) => ({ ...p })),
     log: s.log.slice(),
     kette: s.kette.slice(),
@@ -96,7 +94,6 @@ export function zielGrund(s: GameState, von: Ort, nach: Ort, zone = zonen(s.bret
   if (nach !== 'fluss') return 'Dorthin kommt nichts zurück.'
   if (!s.brett.ufer[von as number]) return 'In den Fluss kippt man nur vom Ufer aus, aus der untersten Reihe.'
   if (teil === 'wasser') return null
-  if (teil === 'schwarz') return z.verseucht ? 'Ein verseuchter Chip kommt nicht in den Fluss. Trag ihn ins Endlager.' : null
   return `${TEIL_NAME[teil]} gehört nicht in den Fluss.`
 }
 
@@ -150,11 +147,7 @@ export function ziehe(s: GameState, zug: Zug): Result {
   if (istAblage(zug.von)) {
     if (zug.von === 'fluss') {
       stueck = { teil: 'wasser', wert: 1, verseucht: false }
-      if (next.fluss.schwarz > 0) {
-        next.fluss.schwarz -= 1
-        stueck.schmutzig = true
-        text = 'Schmutziges Wasser: Es bringt einen schwarzen Chip mit.'
-      } else if (next.fluss.gruen > 0) {
+      if (next.fluss.gruen > 0) {
         next.fluss.gruen -= 1
         stueck.verseucht = true
         text = 'Das Wasser bringt eine grüne Scheibe aus dem Fluss mit.'
@@ -193,7 +186,6 @@ export function ziehe(s: GameState, zug: Zug): Result {
   if (istAblage(zug.nach)) {
     if (zug.nach === 'fluss') {
       if (stueck.verseucht) next.fluss.gruen += 1
-      if (stueck.schmutzig || stueck.teil === 'schwarz') next.fluss.schwarz += 1
     } else if (zug.nach === 'vorrat') next.lager.frequenz.push(stueck)
     else if (zug.nach === 'vorrat-verbraucher') next.lager.verbraucher.push(stueck)
     else return { ok: false, grund: 'Dorthin kommt nichts zurück.' }

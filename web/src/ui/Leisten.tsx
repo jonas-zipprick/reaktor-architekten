@@ -1,5 +1,4 @@
 import { darfUebergeben, mussUebergeben } from '../game/partie.ts'
-import { ART_NAME, freieNachbarn } from '../game/runde.ts'
 import type { GameState } from '../game/types.ts'
 import { ABLAGE_TITEL, stueckName } from './erklaerung.ts'
 import type { Tipp } from './einfuehrung.ts'
@@ -111,18 +110,6 @@ export function Ansage({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null
             </li>
           ))}
         </ul>
-      </div>
-    )
-  }
-  if (s.phase === 'platzieren' && s.offen[0]) {
-    const o = s.offen[0]
-    const rest = s.offen.length - 1
-    return (
-      <div className="ansage legen" role="status">
-        <span className="kopfwort">Rundenende</span>
-        <span className="satz">
-          <b>{ART_NAME[o.art]}</b> fällt neben {ortName(s, o.von)}. Tipp einen der {freieNachbarn(s, o.von).length} leuchtenden Plätze.{rest > 0 ? ` Danach noch ${rest}.` : ''}
-        </span>
       </div>
     )
   }

@@ -1,6 +1,6 @@
 import { abweichung, DEFAULT_BALANCE, mergeBalance } from './config.ts'
-import { balanceFuer, VERSION } from './partie.ts'
-import type { Balance, GameState } from './types.ts'
+import { balanceFuer, schliesseAltesLegen, VERSION } from './partie.ts'
+import type { Balance, GameState, Stueck } from './types.ts'
 
 const PARTIE = 'reaktor-v7-partie'
 const EINSTELLUNGEN = 'reaktor-v7-einstellungen'
@@ -65,7 +65,7 @@ const zahlen = (x: unknown, laenge?: number): boolean =>
 export function alsPartie(x: unknown): GameState | null {
   if (!x || typeof x !== 'object') return null
   const s = x as GameState
-  if (s.version !== VERSION) return null
+  if (s.version !== VERSION && s.version !== 31) return null
   if (s.szenario !== 'lehre' && s.szenario !== 'zweite' && s.szenario !== 'zufall') return null
   const b = s.brett
   if (!b || typeof b.breite !== 'number' || typeof b.hoehe !== 'number' || b.breite < 3 || b.hoehe < 2) return null
@@ -76,20 +76,36 @@ export function alsPartie(x: unknown): GameState | null {
   if (!Array.isArray(s.plaetze) || s.plaetze.length !== n) return null
   if (!s.plaetze.every((z) => z === null || (z && typeof z.teil === 'string' && typeof z.wert === 'number'))) return null
   if (!Array.isArray(s.players) || s.players.length === 0 || !s.players.every((p) => p && typeof p.name === 'string' && typeof p.rubel === 'number')) return null
-  if (!s.players[s.aktiv] || !['spiel', 'platzieren', 'uebergabe', 'ende'].includes(s.phase)) return null
+  const phaseRoh = (s as { phase?: string }).phase
+  const angehalten = phaseRoh === 'platzieren'
+  if (!s.players[s.aktiv] || !(angehalten || phaseRoh === 'spiel' || phaseRoh === 'uebergabe' || phaseRoh === 'ende')) return null
   if (!s.kiste || typeof s.kiste.uran !== 'number' || typeof s.kiste.stab !== 'number') return null
-  if (!s.stats || !Array.isArray(s.stats.schichtBuch) || typeof s.schaden !== 'number' || !Array.isArray(s.offen)) return null
-  if (!s.fluss || typeof s.fluss.schwarz !== 'number') return null
+  if (!s.stats || !Array.isArray(s.stats.schichtBuch) || typeof s.schaden !== 'number') return null
+  if (!s.fluss || typeof s.fluss.gruen !== 'number') return null
   if (!s.vorrat || typeof s.vorrat.netz !== 'number' || typeof s.vorrat.verbraucher !== 'number') return null
   if (!s.lager || !Array.isArray(s.lager.frequenz) || !Array.isArray(s.lager.verbraucher) || typeof s.brennstoffRest !== 'number') return null
-  if (s.phase === 'platzieren' && s.offen.length === 0) return null
-  if (s.phase === 'ende' && !s.ende) return null
-  return {
+  if (phaseRoh === 'ende' && !s.ende) return null
+  const plaetze = s.plaetze.map((z) => ohneKesselstein(z))
+  const sauber: GameState = {
     ...s,
+    version: VERSION,
+    phase: angehalten ? 'spiel' : s.phase,
+    plaetze,
+    fluss: { gruen: s.fluss.gruen },
     balance: mergeBalance(s.balance, balanceFuer(s.szenario)),
     log: Array.isArray(s.log) ? s.log : [],
     kette: Array.isArray(s.kette) ? s.kette : [],
   }
+  delete (sauber as { offen?: unknown }).offen
+  return angehalten ? schliesseAltesLegen(sauber) : sauber
+}
+
+/** Alte Spielstände können noch schwarze Chips und schmutziges Wasser tragen. Beides gehört nicht mehr zum Spiel. */
+function ohneKesselstein(z: Stueck | null): Stueck | null {
+  if (!z) return null
+  if ((z as { teil: string }).teil === 'schwarz') return null
+  const next = { teil: z.teil, wert: z.wert, verseucht: Boolean(z.verseucht) }
+  return next
 }
 
 export const ladePartie = (): GameState | null => alsPartie(lies(PARTIE))

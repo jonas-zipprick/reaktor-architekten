@@ -94,7 +94,7 @@ function merkmale(x: GameState, st: Stil): number {
   }
   P.forEach((z, p) => {
     if (!z) return
-    if (z.verseucht && z.teil !== 'schwarz') f -= 0.2
+    if (z.verseucht) f -= 0.2
     if (z.teil === 'uran') {
       if (gelagert(x, p)) {
         if (arbeitet >= 2) f += 1.5
@@ -113,13 +113,10 @@ function merkmale(x: GameState, st: Stil): number {
       if (heber && z.wert >= 6) f -= 12
       if (freieNachbarn(x, p).length === 0 && ww.length === 0) f -= 6
       if (!b.kern[p]) f -= 2.5
-    } else if (z.teil === 'schwarz') {
-      if (b.endlager[p]) f -= 0.3
-      else f -= (z.verseucht ? 1.5 : 1) + (offeneNachbarn(b, p).some((q) => P[q]?.teil === 'uran') ? 1.5 : 0)
     }
   })
   f -= x.schaden * 10
-  f -= (x.fluss.schwarz + x.fluss.gruen) * 0.3
+  f -= x.fluss.gruen * 0.3
   f -= naturRisiko(x.fluss.gruen, x.balance.umweltGrenze) * 300
   return f
 }
@@ -151,10 +148,6 @@ export function kandidaten(s: GameState): Plan[] {
   const eckNah = new Set([...ecken].flatMap((p) => warmeNachbarn(b, p)))
   const frei = Array.from({ length: n }, (_, p) => p).filter((p) => P[p] === null)
   const ufer = frei.filter((p) => b.ufer[p])
-  const laut = new Set(['uran', 'wasser', 'elektrizitaet'])
-  const ruhig = (p: number) => !b.kern[p] && !ecken.has(p) && offeneNachbarn(b, p).every((q) => !P[q] || !laut.has(P[q]!.teil))
-  const abstell = frei.filter((p) => b.endlager[p] && offeneNachbarn(b, p).every((q) => P[q]?.teil !== 'uran'))
-  const weg = abstell.length ? abstell.slice(0, 3) : frei.filter(ruhig).slice(0, 3)
   const arbeitet = uran.filter((p) => arbeitend(s, p)).length
   const out: Plan[] = []
   const dazu = (von: Ort, nach: Ort) => {
@@ -174,7 +167,6 @@ export function kandidaten(s: GameState): Plan[] {
     }
     if (teil === 'netz') return frei.filter((p) => offeneNachbarn(b, p).some((q) => P[q]?.teil === 'elektrizitaet' && P[q]!.wert > s.balance.zerstoerungUnten && P[q]!.wert < s.balance.zerstoerungOben))
     if (teil === 'stab') return frei.filter((p) => nebenUran.has(p))
-    if (teil === 'schwarz') return weg
     return []
   }
   // Wasser aus dem Fluss: erst an ein freies Ufer, dann gleich weiter.
@@ -215,10 +207,8 @@ export function kandidaten(s: GameState): Plan[] {
   P.forEach((z, p) => {
     if (!z || quelleGrund(s, p)) return
     if (b.ufer[p]) dazu(p, 'fluss')
-    else if (anUfer !== undefined && z.teil === 'schwarz' && !z.verseucht && zone[p] === zone[anUfer]) out.push([{ von: p, nach: anUfer }, { von: anUfer, nach: 'fluss' }])
     // Zwei arbeitende Uran genügen, sie schaukeln sich gegenseitig hoch.
     if (z.teil === 'uran' && arbeitet >= 2 && gelagert(s, p)) return
-    if (z.teil === 'schwarz' && b.endlager[p]) return
     for (const q of fuerTeil(z.teil)) dazu(p, q)
     if (z.teil === 'stab' && (b.kern[p] || nebenUran.has(p))) for (const k of [1, 3, 4, 5]) if (k !== z.wert) out.push([{ von: p, nach: p, wert: k }])
     // Frequenz an 1 oder 6 mit Verbrauchern daneben: wegnehmen, bevor sie zerstört.
