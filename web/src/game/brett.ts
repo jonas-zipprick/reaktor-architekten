@@ -41,7 +41,7 @@ export const balkenZwischen = (b: Brett, p: number, q: number): Balken | undefin
 /** Nachbarn über eine offene Kante, ohne Wand dazwischen. Ein Loch ist offen. Hier wandern Chips, Verseuchung und Uranwirkung. */
 export const offeneNachbarn = (b: Brett, p: number): number[] => nachbarn(b, p).filter((q) => !balkenZwischen(b, p, q))
 
-/** Nachbarn, mit denen sich Wasser angleicht: offen oder über einen Wärmetauscher. */
+/** Nachbarn der Wasserwelle: offen oder über einen Wärmetauscher. */
 export const warmeNachbarn = (b: Brett, p: number): number[] => nachbarn(b, p).filter((q) => balkenZwischen(b, p, q) !== 'dicht')
 
 export function mitte(b: { breite: number }, p: number): { x: number; y: number } {

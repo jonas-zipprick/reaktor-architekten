@@ -131,55 +131,6 @@ const merke = (s: GameState, text: string) => {
   if (s.kette.length > 12) s.kette.splice(0, s.kette.length - 12)
 }
 
-interface Kante {
-  hoch: number
-  tief: number
-  diff: number
-}
-
-/** Eine Angleichungsphase. Gibt die angenommenen Übertragungen zurück. */
-export function angleiche(s: GameState, art: 'wasser' | 'elektrizitaet', buch?: Laufbuch): Wirkung[] {
-  const b = s.balance
-  const nachbar = art === 'wasser' ? warmeNachbarn : offeneNachbarn
-  const vorher = s.plaetze.map((z) => (z?.teil === art ? z.wert : null))
-  const kanten: Kante[] = []
-  for (let p = 0; p < s.plaetze.length; p++) {
-    if (vorher[p] === null) continue
-    for (const q of nachbar(s.brett, p)) {
-      if (q <= p || vorher[q] === null) continue
-      const diff = Math.abs(vorher[p]! - vorher[q]!)
-      if (diff < b.angleichSchwelle) continue
-      const hoch = vorher[p]! > vorher[q]! ? p : q
-      const tief = hoch === p ? q : p
-      kanten.push({ hoch, tief, diff })
-    }
-  }
-  kanten.sort((a, c) => c.diff - a.diff || a.hoch - c.hoch || a.tief - c.tief)
-  const abgabe = new Map<number, number>()
-  const aufnahme = new Map<number, number>()
-  const wirk: Wirkung[] = []
-  const menge = Math.max(0, b.angleichMenge)
-  for (const k of kanten) {
-    const hoch = vorher[k.hoch]!
-    const tief = vorher[k.tief]!
-    const kannGeben = hoch - b.minWert - (abgabe.get(k.hoch) ?? 0)
-    const kannNehmen = b.maxWert - tief - (aufnahme.get(k.tief) ?? 0)
-    if (menge <= 0 || kannGeben < menge || kannNehmen < menge) continue
-    abgabe.set(k.hoch, (abgabe.get(k.hoch) ?? 0) + menge)
-    aufnahme.set(k.tief, (aufnahme.get(k.tief) ?? 0) + menge)
-    wirk.push({ von: k.hoch, nach: k.tief, art: art === 'wasser' ? 'wasser' : 'frequenz' })
-  }
-  const delta = new Map<number, number>()
-  for (const [p, n] of abgabe) delta.set(p, (delta.get(p) ?? 0) - n)
-  for (const [p, n] of aufnahme) delta.set(p, (delta.get(p) ?? 0) + n)
-  for (const [p, d] of [...delta.entries()].sort((a, c) => a[0] - c[0])) {
-    if (!d) continue
-    s.plaetze[p]!.wert = vorher[p]! + d
-    buch?.aendere(p, d > 0 ? `+${d} von Nachbarn` : `${d} an Nachbarn`, d)
-  }
-  return wirk
-}
-
 function phaseBedarf(s: GameState, buch: Laufbuch, wurf: boolean): void {
   const orte: number[] = []
   let n = 0
@@ -371,7 +322,6 @@ function welle(
   nachbarnVon: (p: number) => number[],
   art: Wirkung['art'],
   satz: string,
-  waermeWandert = false,
   eigenerTitel?: string,
 ): number[] {
   const b = s.balance
@@ -399,7 +349,7 @@ function welle(
     const d = wert < quelle ? 1 : -1
     const neu = wert + d
     if (neu < b.minWert || neu > b.maxWert) continue
-    if (waermeWandert && d > 0) {
+    if (d > 0) {
       const gegeben = gaben.get(zug.von) ?? 0
       if (quelle - gegeben <= b.minWert) continue
       gaben.set(zug.von, gegeben + 1)
@@ -429,9 +379,26 @@ function welle(
   return erreicht
 }
 
-function phaseWasserWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>, eigenerTitel?: string): void {
-  const erreicht = welle(s, buch, geaendert, istWasser, (p) => warmeNachbarn(s.brett, p), 'wasser', 'Die Änderung geht in diesem Zug nur zu den direkt angrenzenden Wasserwürfeln, auch durch einen Wärmetauscher. Erwärmt ein Wasser dabei ein benachbartes Wasser, kühlt es selbst um die Stufen, um die der Nachbar wirklich steigt. Im nächsten Zug kann der neu erwärmte Würfel einen Platz weitergeben.', true, eigenerTitel)
-  s.welleWeiter.wasser.push(...erreicht)
+const WASSER_WELLE = 'Die Änderung geht in diesem Zug nur zu den direkt angrenzenden Wasserwürfeln, auch durch einen Wärmetauscher. Erwärmt ein Wasser dabei ein benachbartes Wasser, kühlt es selbst um die Stufen, um die der Nachbar wirklich steigt. Im nächsten Zug kann der neu erwärmte Würfel einen Platz weitergeben.'
+const FREQUENZ_WELLE = 'Die Änderung geht in diesem Zug nur zu den direkt angrenzenden Frequenzwürfeln. Erhöht ein Frequenzwürfel dabei einen Nachbarn, sinkt er selbst um die Stufen, um die der Nachbar wirklich steigt. Im nächsten Zug kann der neu erhöhte Würfel einen Platz weitergeben.'
+
+function phaseWelle(s: GameState, buch: Laufbuch, art: 'wasser' | 'frequenz', geaendert: Set<number>, eigenerTitel?: string): void {
+  const wasser = art === 'wasser'
+  const erreicht = welle(
+    s,
+    buch,
+    geaendert,
+    wasser ? istWasser : istFreq,
+    (p) => (wasser ? warmeNachbarn(s.brett, p) : offeneNachbarn(s.brett, p)),
+    art,
+    wasser ? WASSER_WELLE : FREQUENZ_WELLE,
+    eigenerTitel,
+  )
+  s.welleWeiter[art].push(...erreicht)
+}
+
+function nimmWeiter(s: GameState, ziel: Set<number>, orte: number[], passt: (z: Stueck | null | undefined) => boolean): void {
+  for (const p of orte) if (passt(s.plaetze[p])) ziel.add(p)
 }
 
 function phaseTurbine(s: GameState, buch: Laufbuch): { wasser: Set<number>; frequenz: Set<number> } {
@@ -523,12 +490,6 @@ function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaend
   else if (versorgt) zeilen.push({ text: `${versorgt} Verbraucher ${versorgt === 1 ? 'senkt' : 'senken'} die Frequenz um 1. Der neue Wurf ist noch unbekannt.`, ton: 'info' })
   else if (kunden.length) zeilen.push({ text: 'Kein Verbraucher senkt die Frequenz.', ton: 'warn' })
   buch.schritt('Verbraucher an der Frequenz', zeilen, orte, [], wirk)
-}
-
-/** Geänderte Frequenzwürfel ziehen nur direkte Nachbarn um 1. */
-function phaseFrequenzWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
-  const erreicht = welle(s, buch, geaendert, istFreq, (p) => offeneNachbarn(s.brett, p), 'frequenz', 'Die Änderung geht in diesem Zug nur zu den direkt angrenzenden Frequenzwürfeln. Erhöht ein Frequenzwürfel dabei einen Nachbarn, sinkt er selbst um die Stufen, um die der Nachbar wirklich steigt. Im nächsten Zug kann der neu erhöhte Würfel einen Platz weitergeben.', true)
-  s.welleWeiter.frequenz.push(...erreicht)
 }
 
 function phaseZerstoerung(s: GameState, buch: Laufbuch): void {
@@ -649,20 +610,20 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
     phaseUeberschuss(s, buch, impulse)
     const wasserGeaendert = new Set<number>()
     phaseWasserUran(s, buch, wasserGeaendert)
-    for (const p of weiter.wasser) if (istWasser(s.plaetze[p])) wasserGeaendert.add(p)
-    phaseWasserWelle(s, buch, wasserGeaendert, 'Wasser gibt Wärme weiter')
+    nimmWeiter(s, wasserGeaendert, weiter.wasser, istWasser)
+    phaseWelle(s, buch, 'wasser', wasserGeaendert, 'Wasser gibt Wärme weiter')
     const turbine = phaseTurbine(s, buch)
-    phaseWasserWelle(s, buch, turbine.wasser)
+    phaseWelle(s, buch, 'wasser', turbine.wasser)
     const frequenzGeaendert = new Set(turbine.frequenz)
-    for (const p of weiter.frequenz) if (istFreq(s.plaetze[p])) frequenzGeaendert.add(p)
-    phaseFrequenzWelle(s, buch, frequenzGeaendert)
+    nimmWeiter(s, frequenzGeaendert, weiter.frequenz, istFreq)
+    phaseWelle(s, buch, 'frequenz', frequenzGeaendert)
     phaseBedarf(s, buch, wurf)
     const gesenkt = new Set<number>()
     phaseVerbraucherZug(s, buch, wurf, gesenkt)
-    phaseFrequenzWelle(s, buch, gesenkt)
+    phaseWelle(s, buch, 'frequenz', gesenkt)
     phaseZerstoerung(s, buch)
     const ufer = phaseUfer(s, buch)
-    phaseWasserWelle(s, buch, ufer)
+    phaseWelle(s, buch, 'wasser', ufer)
   }
   phaseVerseuchung(s, buch)
   const verseucht = phaseNatur(s, buch, wurf)

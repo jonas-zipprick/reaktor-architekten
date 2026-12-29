@@ -33,29 +33,17 @@ export function Wuerfel({ art, wert, s = 1 }: { art: keyof typeof WUERFEL_FARBE;
   )
 }
 
-export function Scheibe({ farbe, s = 1 }: { farbe: 'gruen' | 'schwarz' | 'grau' | 'rot'; s?: number }) {
-  const f = {
-    gruen: ['#79b52f', '#456f12', '#1f2f08'],
-    schwarz: ['#35302d', '#0f0d0c', '#8d847c'],
-    grau: ['#a9aba6', '#6c6f6a', '#33352f'],
-    rot: ['#d8402c', '#8c2115', '#ffe9d8'],
-  }[farbe]
+export function Scheibe({ s = 1 }: { s?: number }) {
+  const f = ['#79b52f', '#456f12', '#1f2f08']
   const r = 0.5 * s
   return (
     <g>
       <circle cy={0.08 * s} r={r} fill={f[1]} />
       <circle r={r} fill={f[0]} />
       <circle r={r * 0.82} fill="none" stroke={f[1]} strokeWidth={0.04 * s} opacity=".6" />
-      <g transform={`scale(${s * 0.045})`} color={f[2]}>
-        {farbe === 'gruen' && (
-          <g fill="currentColor">
-            <circle r="1.7" />
-            <path d="M-1.5-2.6L-3.5-6.2A7 7 0 0 1 3.5-6.2L1.5-2.6A3 3 0 0 0-1.5-2.6zM3 0H7A7 7 0 0 1 3.5 6.2L1.5 2.6A3 3 0 0 0 3 0zM-3 0A3 3 0 0 0-1.5 2.6L-3.5 6.2A7 7 0 0 1-7 0z" />
-          </g>
-        )}
-        {farbe === 'schwarz' && <path d="M-5.5-3L-1.5-1-2.5 2 2 .5 1 4.5 5.5 3M-1.5-1L1-5.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />}
-        {farbe === 'grau' && <path d="M-6 0h12M-4-4l8 8M-4 4l8-8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />}
-        {farbe === 'rot' && <path d="M.5-7Q6-1.5 5 3 3.5 7 0 7-4.5 7-5 2.5-5-.5-2.5-2.5-2 .5-.5 0-.5-3.5.5-7z" fill="currentColor" />}
+      <g transform={`scale(${s * 0.045})`} color={f[2]} fill="currentColor">
+        <circle r="1.7" />
+        <path d="M-1.5-2.6L-3.5-6.2A7 7 0 0 1 3.5-6.2L1.5-2.6A3 3 0 0 0-1.5-2.6zM3 0H7A7 7 0 0 1 3.5 6.2L1.5 2.6A3 3 0 0 0 3 0zM-3 0A3 3 0 0 0-1.5 2.6L-3.5 6.2A7 7 0 0 1-7 0z" />
       </g>
     </g>
   )
@@ -99,7 +87,7 @@ export function StueckBild({ z, s = 1, vorher = null, dauer = 0 }: { z: Stueck; 
     <g>
       {z.verseucht && (
         <g transform={`translate(${0.3 * s} ${0.3 * s})`}>
-          <Scheibe farbe="gruen" s={0.7 * s} />
+          <Scheibe s={0.7 * s} />
         </g>
       )}
       {dreht && art && vorher ? <WuerfelDrehung art={art === 'dampf' || art === 'wasser' ? 'wasser' : art} von={vorher.wert} nach={z.wert} s={0.9 * s} dauer={dauer} /> : (

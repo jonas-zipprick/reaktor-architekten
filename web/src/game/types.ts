@@ -73,9 +73,9 @@ export interface Balance {
   frequenzVorrat: number
   minWert: number
   maxWert: number
-  /** Früher die Angleichungsschwelle. Wasser und Frequenz laufen jetzt als Welle ohne diese Schwelle. */
+  /** Im Konstruktionsbüro gespeichert. Die Welle liest den Wert nicht. */
   angleichSchwelle: number
-  /** So viele Punkte wandern bei einer Angleichung. */
+  /** Im Konstruktionsbüro gespeichert. Die Welle liest den Wert nicht. */
   angleichMenge: number
   /** So viel hebt ein erreichendes Uran das andere. */
   uranSchub: number
@@ -180,7 +180,7 @@ export interface GameState {
   stats: Stats
   ende: EndInfo | null
   begonnen: number
-  /** Würfel, die eine Welle in diesem Zug erreicht hat. Im nächsten Zug geben sie einen Platz weiter. */
+  /** Würfel, die die letzte Welle erreicht hat. Im nächsten Zug geben sie einen Platz weiter. */
   welleWeiter: { wasser: number[]; frequenz: number[] }
 }
 

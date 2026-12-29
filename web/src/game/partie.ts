@@ -288,7 +288,7 @@ export function rundeBeenden(s: GameState, leise = false, _auto = false, wurf = 
   return abschliessen(b, leise, [])
 }
 
-/** Ein alter Spielstand stand mitten im Legen. Der Rest der Runde läuft ohne Kesselstein weiter. */
+/** Ein alter Spielstand stand mitten im früheren Legeschritt. Der Rest der Runde läuft von der Verseuchung an weiter. */
 export function schliesseAltesLegen(s: GameState): GameState {
   const b = rundenEndeRest(s, true, true)
   return abschliessen(b, true, []).state

@@ -333,7 +333,7 @@ function Fluss({ zeige, spiel, zeigt, y, w }: { zeige: GameState; spiel: Spiel; 
   const { hand, ziele, film } = spiel
   const istZiel = ziele.has('fluss')
   const k = ['platz', 'ablage-fluss', istZiel ? 'ziel' : '', hand === 'fluss' ? 'gehoben' : '', hand !== null && !istZiel && hand !== 'fluss' ? 'matt' : '', zeigt.von === 'fluss' && hand === null ? 'zeigt' : '', zeigt.nach === 'fluss' && hand === zeigt.von ? 'zeigt' : ''].join(' ')
-  const chips = Array(zeige.fluss.gruen).fill('gruen') as 'gruen'[]
+  const chips = Array.from({ length: zeige.fluss.gruen }, (_, i) => i)
   const natur = film ? 0 : (spiel.blick?.natur.risiko ?? 0)
   const muenzen = film?.steps[film.i]?.muenzen
   const kopf = (i: number) => (muenzen ? muenzen[i] : undefined)
@@ -347,10 +347,10 @@ function Fluss({ zeige, spiel, zeigt, y, w }: { zeige: GameState; spiel: Spiel; 
       <g transform={`translate(${2.0} ${y + 0.6})`} pointerEvents="none">
         <Wuerfel art="wasser" wert={1} s={0.55} />
       </g>
-      {chips.slice(0, 14).map((c, i) => (
+      {chips.slice(0, 14).map((i) => (
         <g key={i} transform={`translate(${2.9 + i * 0.72} ${y + 0.6})`} pointerEvents="none">
           <g className={kopf(i) === undefined ? '' : kopf(i) ? 'muenze kopf' : 'muenze zahl'} style={{ animationDelay: `${i * 60}ms` }}>
-            <Scheibe farbe={c} s={0.62} />
+            <Scheibe s={0.62} />
             {kopf(i) && <circle r={0.36} className="kopfring" />}
           </g>
         </g>
