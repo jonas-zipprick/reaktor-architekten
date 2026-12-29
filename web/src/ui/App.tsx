@@ -48,37 +48,34 @@ export function App() {
   const lehrt = Boolean(s && s.szenario === 'lehre' && !einst.einfuehrungFertig && s.phase === 'spiel')
   const tipp = useMemo(() => (lehrt && s && !film ? naechsterTipp(s) : null), [lehrt, s, film])
 
-  const { hand, weiter, legZurueck, zurueck, beendeRunde, brichRichtung, richtungOffen, waehleRundeRichtung } = spiel
+  const { hand, weiter, legZurueck, zurueck, waehleRundeRichtung } = spiel
   useEffect(() => {
     if (!amTisch) return
     const taste = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return
       if (e.key === 'Escape') {
         if (offen) setOffen(null)
-        else if (richtungOffen) brichRichtung()
         else if (hand !== null) legZurueck()
         return
       }
       if (offen) return
-      if (richtungOffen) {
-        const wahl = { '1': 'NS', n: 'NS', '2': 'SN', s: 'SN', '3': 'WO', o: 'WO', '4': 'OW', w: 'OW' }[e.key.toLowerCase()]
-        if (wahl === 'NS' || wahl === 'SN' || wahl === 'WO' || wahl === 'OW') {
-          e.preventDefault()
-          waehleRundeRichtung(wahl)
-        }
-        return
-      }
       if (film && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault()
         weiter()
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault()
         zurueck()
-      } else if (e.key.toLowerCase() === 'e' && !e.ctrlKey && !e.metaKey && !e.altKey) beendeRunde()
+      } else if (!film) {
+        const wahl = { '1': 'NS', n: 'NS', '2': 'SN', s: 'SN', '3': 'WO', o: 'WO', '4': 'OW', w: 'OW' }[e.key.toLowerCase()]
+        if (wahl === 'NS' || wahl === 'SN' || wahl === 'WO' || wahl === 'OW') {
+          e.preventDefault()
+          waehleRundeRichtung(wahl)
+        }
+      }
     }
     window.addEventListener('keydown', taste)
     return () => window.removeEventListener('keydown', taste)
-  }, [amTisch, offen, hand, film, weiter, legZurueck, zurueck, beendeRunde, brichRichtung, richtungOffen, waehleRundeRichtung])
+  }, [amTisch, offen, hand, film, weiter, legZurueck, zurueck, waehleRundeRichtung])
 
   const zu = () => setOffen(null)
   const blaetter = (

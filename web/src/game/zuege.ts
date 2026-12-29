@@ -123,7 +123,7 @@ export function stelleStab(s: GameState, p: number, wert: number): Result {
   if (s.phase !== 'spiel') return { ok: false, grund: 'Gerade nicht.' }
   const k = stabWert(s, wert)
   if (k === z.wert) return { ok: false, grund: `Der Stab steht schon auf ${k}.` }
-  if (s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Beende die Runde.' }
+  if (s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Wähle eine Richtung.' }
   const next = cloneState(s)
   next.plaetze[p] = { ...z, wert: k }
   next.handgriffe -= 1
@@ -134,7 +134,7 @@ export function stelleStab(s: GameState, p: number, wert: number): Result {
 /** Ein Handgriff: einen Chip von einem Ort an einen anderen tragen. Ist von gleich nach und ein Wert dabei, wird ein Stab verstellt. */
 export function ziehe(s: GameState, zug: Zug): Result {
   if (zug.von === zug.nach && typeof zug.von === 'number' && zug.wert !== undefined) return stelleStab(s, zug.von, zug.wert)
-  if (s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Beende die Runde.' }
+  if (s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Wähle eine Richtung.' }
   const q = quelleGrund(s, zug.von)
   if (q) return { ok: false, grund: q }
   const z = zielGrund(s, zug.von, zug.nach)

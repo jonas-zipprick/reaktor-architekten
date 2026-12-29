@@ -220,22 +220,13 @@ export function Fuss({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; 
           <span className="lang">Schicht übergeben</span>
           <span className="kurz">Übergeben</span>
         </button>
-        {spiel.richtungOffen ? (
-          <div className="richtungswahl" role="group" aria-label="Richtung wählen">
-            {RICHTUNGEN.map((richtung) => (
-              <button key={richtung} className="knopf haupt richtung-knopf" onClick={() => spiel.waehleRundeRichtung(richtung)}>
-                {RICHTUNG_TEXT[richtung]}
-              </button>
-            ))}
-            <button className="textknopf" onClick={spiel.brichRichtung}>
-              Abbrechen
+        <div className={`richtungswahl ${leer && !gesperrt ? 'zeigt' : ''}`} role="group" aria-label="Richtung wählen">
+          {RICHTUNGEN.map((richtung) => (
+            <button key={richtung} className={`knopf haupt richtung-knopf ${muss ? 'matt' : ''}`} disabled={gesperrt} onClick={() => spiel.waehleRundeRichtung(richtung)}>
+              {RICHTUNG_TEXT[richtung]}
             </button>
-          </div>
-        ) : (
-          <button className={`knopf haupt ende-knopf ${muss ? 'matt' : ''} ${leer && !gesperrt ? 'zeigt' : ''}`} disabled={gesperrt} onClick={spiel.beendeRunde}>
-            Runde beenden
-          </button>
-        )}
+          ))}
+        </div>
       </div>
     </footer>
   )

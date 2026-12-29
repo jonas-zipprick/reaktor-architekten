@@ -88,7 +88,6 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   const [verlauf, setVerlauf] = useState<GameState[]>([])
   const [runden, setRunden] = useState<GameState[]>([])
   const [rekord, setRekord] = useState(false)
-  const [richtungOffen, setRichtungOffen] = useState(false)
   /** Zuletzt gewählter Stabwert. Liegende Stäbe verstellt man direkt. */
   const [stabWert, setStabWert] = useState(1)
   const nr = useRef(0)
@@ -176,7 +175,6 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     setRunden([])
     setZuletzt([])
     setFilm(null)
-    setRichtungOffen(false)
   }, [])
 
   const beginne = useCallback(
@@ -210,7 +208,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
         return false
       }
       if (s.phase === 'spiel' && s.handgriffe <= 0) {
-        melde('Keine Handgriffe mehr. Beende die Runde.', true)
+        melde('Keine Handgriffe mehr. Wähle eine Richtung.', true)
         TON.nein()
         return false
       }
@@ -262,35 +260,22 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     [s, film, melde, setze],
   )
 
-  const beendeRunde = useCallback(() => {
-    if (!s || film || s.phase !== 'spiel') return
-    if (mussUebergeben(s)) {
-      melde('Keine Handgriffe mehr. Die Schicht ist vorbei, übergib.', true)
-      return
-    }
-    if (richtungOffen) {
-      setRichtungOffen(false)
-      return
-    }
-    TON.hebel()
-    setHand(null)
-    setRichtungOffen(true)
-    melde('Wähle eine Richtung. Neutronen, Wärmeteilchen, Verbraucherschüsse und Turbinenschüsse fliegen dorthin.', false)
-  }, [s, film, richtungOffen, melde])
-
-  const brichRichtung = useCallback(() => setRichtungOffen(false), [])
-
   const waehleRundeRichtung = useCallback(
     (richtung: Richtung) => {
-      if (!s || film || s.phase !== 'spiel' || !richtungOffen) return
+      if (!s || film || s.phase !== 'spiel') return
+      if (mussUebergeben(s)) {
+        melde('Keine Handgriffe mehr. Die Schicht ist vorbei, übergib.', true)
+        return
+      }
+      TON.hebel()
+      setHand(null)
       if (s.szenario === 'lehre' && !einst.einfuehrungFertig && istEingefuehrt(s)) setEinst({ ...einst, einfuehrungFertig: true })
-      setRichtungOffen(false)
       const a = rundeBeenden(s, false, false, true, richtung)
       setRunden((r) => [...r.slice(-60), verlauf[0] ?? s])
       setVerlauf([])
       starteFilm(a.state, a.steps, false)
     },
-    [s, film, richtungOffen, verlauf, einst, setEinst, starteFilm],
+    [s, film, verlauf, einst, setEinst, melde, starteFilm],
   )
 
   const uebergib = useCallback(() => {
@@ -369,9 +354,9 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   }, [s, film, hand])
 
   return {
-    s, zeige, film, hand, meldung, zuletzt, ziele, blick, rekord, stabWert, tempo: einst.tempo, richtungOffen,
+    s, zeige, film, hand, meldung, zuletzt, ziele, blick, rekord, stabWert, tempo: einst.tempo,
     kannZurueck: verlauf.length > 0 && !film, kannRundeZurueck: runden.length > 0,
-    beginne, lade, nimm, legZurueck, lege, stelle, setStabWert, beendeRunde, waehleRundeRichtung, brichRichtung, uebergib, zurueck, rundeZurueck, antritt, beendePartie, aendere,
+    beginne, lade, nimm, legZurueck, lege, stelle, setStabWert, waehleRundeRichtung, uebergib, zurueck, rundeZurueck, antritt, beendePartie, aendere,
     weiter, ueberspringen, zeigeTakt, melde,
   }
 }

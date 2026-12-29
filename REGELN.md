@@ -44,11 +44,10 @@ Jeder bekommt 10 Rubel. Es gibt keine Schadensmarker.
 
 1. Angeschlossene Verbraucher haben ihren Bedarf schon. Wer keinen Frequenzwürfel berührt, würfelt nicht und zahlt nichts.
 2. Der aktive Spieler macht seine Handgriffe in beliebiger Reihenfolge.
-3. Der Spieler beendet die Runde freiwillig.
-4. Der Spieler wählt eine Richtung: Nord nach Süd, Süd nach Nord, West nach Ost oder Ost nach West. Vorher ist die Richtung offen. Eine zweite Richtung gibt es nicht.
-5. Die gewählte Richtung läuft vollständig. Neutronen, Wärmeteilchen, Verbraucherschüsse und Turbinenschüsse fliegen nur in diese Richtung.
-6. Uran, das Wasser getroffen und kein Neutron abbekommen hat, kühlt. Das Ufer kühlt. Verseuchung, Natur und Brennstoff folgen. Turbine und Verbraucher haben schon in der gewählten Richtung geschossen.
-7. Die Schichtkasse steht. Der Spieler darf in der nächsten Runde weitermachen oder, vor dem ersten Handgriff, die Schicht übergeben.
+3. Der Spieler wählt eine Richtung: Nord nach Süd, Süd nach Nord, West nach Ost oder Ost nach West. Dieser Klick beendet die Runde. Vorher ist die Richtung offen. Eine zweite Richtung gibt es nicht.
+4. Die gewählte Richtung läuft vollständig. Neutronen, Wärmeteilchen, Verbraucherschüsse und Turbinenschüsse fliegen nur in diese Richtung.
+5. Uran, das Wasser getroffen und kein Neutron abbekommen hat, kühlt. Das Ufer kühlt. Verseuchung, Natur und Brennstoff folgen. Turbine und Verbraucher haben schon in der gewählten Richtung geschossen.
+6. Die Schichtkasse steht. Der Spieler darf in der nächsten Runde weitermachen oder, vor dem ersten Handgriff, die Schicht übergeben.
 
 ### Handgriffe
 
