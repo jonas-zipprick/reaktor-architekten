@@ -129,13 +129,12 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
 
   const ecke = B.turbinen[0] ?? []
   const dampf = ecke.filter((p) => P[p]?.teil === 'wasser' && P[p]!.wert >= 2)
-  const freiesUfer = P.findIndex((z, p) => z === null && B.ufer[p] && offeneNachbarn(B, p).every((q) => P[q]?.teil !== 'uran'))
   const leer = ecke.find((p) => P[p] === null && uran.some((u) => offeneNachbarn(B, u).includes(p)))
   if (leer !== undefined) {
-    const amUfer = P.findIndex((z, p) => z?.teil === 'wasser' && B.ufer[p] && z.wert === 1 && !ecke.includes(p))
-    if (amUfer >= 0 && geht(s, amUfer, leer)) return { text: 'Jetzt trag das Wasser vom Ufer an die Turbine, auf den leuchtenden Platz.', von: amUfer, nach: leer }
-    if (amUfer < 0 && freiesUfer >= 0 && geht(s, 'fluss', freiesUfer) && s.fluss.schwarz === 0) {
-      return { text: 'An der Turbine fehlt Wasser. Hol es aus dem Fluss: Wasser kommt immer erst ans Ufer, in die unterste Reihe.', von: 'fluss', nach: freiesUfer }
+    const wasser = P.findIndex((z, p) => z?.teil === 'wasser' && z.wert === 1 && !ecke.includes(p))
+    if (wasser >= 0 && geht(s, wasser, leer)) return { text: 'Jetzt trag das Wasser an die Turbine, auf den leuchtenden Platz.', von: wasser, nach: leer }
+    if (wasser < 0 && geht(s, 'fluss', leer) && s.fluss.schwarz === 0) {
+      return { text: 'An der Turbine fehlt Wasser. Hol es aus dem Fluss direkt auf den leuchtenden Platz an der Turbine.', von: 'fluss', nach: leer }
     }
   }
 

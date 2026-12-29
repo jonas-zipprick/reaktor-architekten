@@ -9,7 +9,7 @@ Alle bedienen nacheinander dasselbe Kraftwerk. Angeschlossene Verbraucher würfe
 ## Drei Grundsätze
 
 1. **Was neben was liegt, entscheidet alles.** Das ganze Kraftwerk ist ein Sechseckgitter, auch das Lager, das Endlager und das Netz. Auf jedem Platz liegt höchstens ein Teil. Uran hebt Uran, Uran hebt berührtes Wasser, Dampf an einer Turbine hebt die Frequenz, Verbraucher senken die Frequenz. Sicher liegt etwas nur, weil Wände, Wärmetauscher und Stäbe es abschirmen.
-2. **Ein Handgriff trägt ein Teil:** erst antippen, dann den Zielort antippen. Wasser, Uran, Stäbe und Chips bleiben in ihrer Zone. Frequenzwürfel und Verbraucher dürfen auf jeden freien Platz. Nur der Fluss am Ufer kommt sonst von außen. Bewegte Teile behalten Wert und Verseuchung.
+2. **Ein Handgriff trägt ein Teil:** erst antippen, dann den Zielort antippen. Wasser, Uran, Stäbe und Chips bleiben in ihrer Zone. Frequenzwürfel, Verbraucher und Wasser aus dem Fluss dürfen auf jeden freien Platz. Nur der Fluss kommt sonst von außen. Bewegte Teile behalten Wert und Verseuchung.
 3. **Der Kern schmilzt** beim 5. Schadensmarker. Uran am Maximum bleibt auf 6. Jeder weitere Heizimpuls, den dieses Uran bekommt, gibt einen Schadensmarker. Die Wärme geht nicht ins Wasser. **Die Natur gibt auf,** wenn zu viele grüne Scheiben im Fluss liegen und der Wurf schlecht ausgeht.
 
 ## Material
@@ -36,7 +36,7 @@ Das Brett besteht aus **Brettteilen** mit je 6 Plätzen in 2 Reihen zu 3, jede z
 - **Wärmetauscher** (orange gestrichelt) auf Kanten. Nur die Wasserwelle läuft hindurch, ohne zu verseuchen. Uran heizt nicht hindurch. Für alles andere, auch für Handgriffe, ist er dicht.
 - **Turbinen** auf Ecken zwischen drei Plätzen.
 
-Die unterste Reihe ist das **Ufer**, darunter fließt der **Fluss**.
+Die unterste Reihe kühlt Wasser am Rundenende. Darunter fließt der **Fluss**. Alle Plätze haben dieselbe Grundfarbe.
 
 Eine **Zone** sind alle Plätze, die man über offene Kanten erreicht. Jedes normale Brettteil hat am Rand vier **Durchgänge**, die nie eine Wand haben: oben rechts nach oben, oben rechts nach rechts, oben links nach links und unten rechts nach unten. Deshalb hängt jedes Brett zusammen. Wände schirmen ab, aber sie sperren nichts ein.
 
@@ -85,7 +85,7 @@ Ein Stab ist eine **Wand mit Schwelle**.
 1. **Übergeben oder anfangen.** Nach mindestens einer Runde darfst du übergeben, solange du in dieser Runde noch nichts angefasst hast.
 2. **Handgriffe.** Du hast 6 Handgriffe, ab der vierten Runde deiner Schicht 5. Ein Handgriff ist:
    - Wasser, Uran, einen Stab oder einen Chip in seiner Zone an einen freien Platz tragen,
-   - Wasser aus dem Fluss auf einen freien Uferplatz holen. Liegen im Fluss schwarze Chips, bringt es erst einen davon als schmutziges Wasser mit, sonst eine grüne Scheibe, falls dort eine liegt,
+   - Wasser aus dem Fluss auf einen freien Platz holen. Liegen im Fluss schwarze Chips, bringt es erst einen davon als schmutziges Wasser mit, sonst eine grüne Scheibe, falls dort eine liegt,
    - Wasser, Dampf oder einen sauberen schwarzen Chip vom Ufer in den Fluss kippen,
    - einen Frequenzwürfel oder einen Verbraucher legen, tragen oder in seinen Vorrat zurücknehmen,
    - einen Stab verstellen.
@@ -130,7 +130,7 @@ Wer am meisten Rubel hat, gewinnt. Allein zählt die Bestleistung.
 
 - Zwei Uran direkt nebeneinander heben sich jede Runde gegenseitig, bis 6, und kein Stab hält sie auf. Steht Uran schon auf 6 und wird weiter erhitzt, bleibt es auf 6 und jeder weitere Impuls gibt einen Schadensmarker. Zwei Uran mit einer Lücke dazwischen tun nichts, bis ein Stab in der Lücke sie verbindet: Auf 1 lässt er nichts durch. Verbundenes Uran kühlt nicht ab. Auf 4 steigt ein Paar deshalb bis 4 und bleibt dort stehen, solange keines einen Impuls von woanders bekommt.
 - Gelagertes Uran erreicht kein anderes, solange es weder daneben liegt noch über einen Stab über 1 verbunden ist. Im Lagerhof passen 2 Uran mit Stäben dazwischen.
-- Das Wasser am Uran wird zu Dampf. Dampf an der Turbine hebt die Frequenz, und von den erhöhten Würfeln läuft sofort eine Frequenzwelle. Danach senken Verbraucher die Frequenz, und davon läuft eine zweite Frequenzwelle. Ein weiterer Frequenzwürfel verbindet die Turbine mit den Verbrauchern. Wasser holt man erst ans Ufer und trägt es dann weiter.
+- Das Wasser am Uran wird zu Dampf. Dampf an der Turbine hebt die Frequenz, und von den erhöhten Würfeln läuft sofort eine Frequenzwelle. Danach senken Verbraucher die Frequenz, und davon läuft eine zweite Frequenzwelle. Ein weiterer Frequenzwürfel verbindet die Turbine mit den Verbrauchern. Wasser holt man aus dem Fluss direkt auf einen freien Platz.
 - Nur Verbraucher zahlen, die mindestens einen Frequenzwürfel um 1 senken. Wer viele Verbraucher legt, braucht eine Frequenz, die das Senken aushält. 1 und 6 zerstören jeden Verbraucher, der den Würfel nach der Frequenzwelle berührt.
 - Verseuchung wandert über das Wasser zur Turbine und in die Frequenz, und von dort weiter. Ein Wärmetauscher gibt die Wärme weiter, aber nicht die Verseuchung. Ein Loch lässt beides durch.
 - Verseuchtes Wasser am Ufer und verseuchte Teile, die man in den Fluss trägt, bringen grüne Scheiben in die Natur. Frisches Wasser holt eine davon zurück, sobald keine schwarzen Chips mehr im Fluss liegen. Bleib bei 4 oder weniger.

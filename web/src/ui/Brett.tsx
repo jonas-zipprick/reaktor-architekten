@@ -204,10 +204,9 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
       {Array.from({ length: n }, (_, p) => {
         const m = mitte(b, p)
         const netz = zeige.plaetze[p]?.teil === 'netz'
-        const fuell = netz ? '#3a312b' : b.kern[p] ? '#e3d9a6' : b.endlager[p] ? '#d3cdbf' : b.lagerhof[p] ? '#e6dcc0' : b.ufer[p] ? '#cfe2ea' : '#f1e7cf'
+        const fuell = netz ? '#3a312b' : b.kern[p] ? '#e3d9a6' : b.endlager[p] ? '#d3cdbf' : b.lagerhof[p] ? '#e6dcc0' : '#f1e7cf'
         return <polygon key={`f${p}`} points={sechseck(m.x, m.y, 0.97)} fill={fuell} stroke={netz ? '#1d1a17' : '#b19d74'} strokeWidth={0.03} />
       })}
-      {Array.from({ length: n }, (_, p) => (b.ufer[p] ? <polygon key={`u${p}`} points={sechseck(mitte(b, p).x, mitte(b, p).y, 0.9)} fill="url(#wellen)" pointerEvents="none" /> : null))}
       {/* Fugen der Brettteile. */}
       {kanten.map(({ p, q }) => {
         if (teilVon(b, p) === teilVon(b, q) || balkenZwischen(b, p, q)) return null

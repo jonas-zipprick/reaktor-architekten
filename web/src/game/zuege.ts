@@ -83,8 +83,7 @@ export function zielGrund(s: GameState, von: Ort, nach: Ort, zone = zonen(s.bret
   if (!istAblage(nach)) {
     if (nach < 0 || nach >= plaetzeZahl(s.brett)) return 'Kein Platz.'
     if (s.plaetze[nach]) return 'Der Platz ist belegt.'
-    if (von === 'fluss') return s.brett.ufer[nach] ? null : 'Wasser aus dem Fluss kommt nur am Ufer an, in der untersten Reihe.'
-    if (istAblage(von)) return null
+    if (von === 'fluss' || istAblage(von)) return null
     if (zone[von as number] !== zone[nach]) return 'Eine Wand trennt die Zonen. Durch ein Loch ginge es.'
     return null
   }
