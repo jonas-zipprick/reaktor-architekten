@@ -98,6 +98,25 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
   const uran = P.flatMap((z, p) => (z?.teil === 'uran' ? [p] : []))
   const staebe = P.flatMap((z, p) => (z?.teil === 'stab' ? [p] : []))
   if (mussUebergeben(s)) return { text: 'Keine Handgriffe mehr. Übergib die Schicht.', knopf: 'uebergabe' }
+  if (s.handgriffe > 0 && s.kiste.uran > 0) {
+    const platz = LEHR.uran.find((p) => P[p] === null && geht(s, 'kiste-uran', p))
+    if (platz !== undefined) {
+      const erstes = uran.length === 0
+      return {
+        text: erstes
+          ? 'Auf dem Brett liegen nur die Verbraucher. Uran, Stäbe, Wasser und Frequenz legst du selbst, jeder Zug kostet einen Handgriff. Nimm ein Uran aus der Kiste und leg es auf den leuchtenden Platz im Kern.'
+          : 'Noch ein Uran, ein Platz weiter. Dazwischen bleibt die Lücke. Über die Lücke wirken die beiden erst, wenn dort ein Stab liegt.',
+        von: 'kiste-uran',
+        nach: platz,
+      }
+    }
+  }
+  if (s.handgriffe > 0 && s.kiste.stab > 0 && uran.length >= 2) {
+    const lueckeFrei = P[LEHR.luecke] === null && geht(s, 'kiste-stab', LEHR.luecke)
+    const zweiter = LEHR.staebe.find((p) => p !== LEHR.luecke && P[p] === null && geht(s, 'kiste-stab', p))
+    if (lueckeFrei) return { text: 'Nimm einen Stab aus der Kiste. Er beginnt auf 1 und lässt dann nichts durch. Leg ihn in die Lücke zwischen dem Uran, auf den leuchtenden Platz.', von: 'kiste-stab', nach: LEHR.luecke, wert: 1 }
+    if (zweiter !== undefined) return { text: 'Der zweite Stab liegt noch in der Kiste. Leg ihn auf den leuchtenden Platz, auf 1. Dort versperrt er den Weg zur Frequenz nicht dauerhaft, du kannst ihn später wegtragen.', von: 'kiste-stab', nach: zweiter, wert: 1 }
+  }
   if (schmilzt) {
     const offen = staebe.find((r) => P[r]!.wert > 1 && uran.some((u) => offeneNachbarn(B, r).includes(u)))
     if (offen !== undefined && s.handgriffe > 0) return { text: 'Ohne Eingriff schmilzt der Kern am Rundenende. Dreh den Stab auf 1, dann lässt er nichts mehr durch. Das verbundene Uran kühlt nicht ab, es steigt aber nicht weiter.', von: offen, nach: offen, wert: 1 }
@@ -105,7 +124,7 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
 
   const luecke = P[LEHR.luecke]
   if (uran.length >= 2 && luecke?.teil === 'stab' && luecke.wert === 1 && s.handgriffe > 0) {
-    return { text: 'Das Uran liegt schon im Kern, mit einer Lücke dazwischen. Der Stab in der Lücke steht auf 1 und lässt nichts durch. Dreh ihn auf 4: Tipp ihn an und wähl die 4. Uran unter 4 wirkt durch ihn hindurch und hebt das andere. Verbundenes Uran kühlt nicht ab. Auf 4 steigt das Paar deshalb bis 4 und bleibt stehen. Jedes Uran mit Impuls zählt für den Brennstoff.', von: LEHR.luecke, nach: LEHR.luecke, wert: 4 }
+    return { text: 'Das Uran liegt im Kern, mit einer Lücke dazwischen. Der Stab in der Lücke steht auf 1 und lässt nichts durch. Dreh ihn auf 4: Tipp ihn an und wähl die 4. Uran unter 4 wirkt durch ihn hindurch und hebt das andere. Verbundenes Uran kühlt nicht ab. Auf 4 steigt das Paar deshalb bis 4 und bleibt stehen. Jedes Uran mit Impuls zählt für den Brennstoff.', von: LEHR.luecke, nach: LEHR.luecke, wert: 4 }
   }
 
   const ecke = B.turbinen[0] ?? []

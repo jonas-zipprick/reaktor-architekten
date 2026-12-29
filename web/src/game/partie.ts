@@ -5,7 +5,7 @@ import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB, verbraucherOrte } 
 import type { Balance, GameState, Player, Result, Step, Stueck, Szenario, TeilLage } from './types.ts'
 import { cloneState, frequenzBeimLegen, handgriffeFuer } from './zuege.ts'
 
-export const VERSION = 30
+export const VERSION = 31
 
 export type { Szenario }
 
@@ -20,8 +20,8 @@ export interface Start {
 }
 
 /**
- * Lehranlage: Startbrett. Uran mit einer Lücke dazwischen, der Stab in der Lücke
- * und der zweite Stab auf einem ruhigen Platz. Stäbe beginnen auf 1.
+ * Lehranlage: Zielplätze für die Einführung. Zu Beginn liegen nur die Verbraucher
+ * auf dem Brett. Uran, Stäbe, Wasser und Frequenz legt der Spieler selbst.
  */
 export const LEHR = {
   wasser: [13, 14, 15, 21],
@@ -57,10 +57,11 @@ const freq = (wert: number): Stueck => ({ teil: 'elektrizitaet', wert, verseucht
 const verbraucher = (wert: number): Stueck => ({ teil: 'netz', wert, verseucht: false })
 
 /**
- * Uran und Stäbe des Szenarios liegen schon zu Beginn auf dem Brett, Uran mit 1, Stäbe auf 1.
- * Frequenzwürfel und weitere Verbraucher aus dem Vorrat bleiben im Vorrat.
+ * Auf der Zweiten Anlage und im Fünfjahresplan liegen Uran und Stäbe schon auf dem Brett.
+ * Die Lehranlage lässt sie in der Kiste. Frequenzwürfel und weitere Verbraucher bleiben im Vorrat.
  */
 function legeStartlager(plaetze: (Stueck | null)[], brett: GameState['brett'], szenario: Szenario, balance: Balance): void {
+  if (szenario === 'lehre') return
   let uran = balance.uran
   let stab = balance.staebe
   const nimm = (p: number, teil: 'uran' | 'stab') => {
@@ -74,15 +75,10 @@ function legeStartlager(plaetze: (Stueck | null)[], brett: GameState['brett'], s
     }
     plaetze[p] = { teil, wert: 1, verseucht: false }
   }
-  if (szenario === 'lehre') {
-    for (const p of LEHR.uran) nimm(p, 'uran')
-    for (const p of LEHR.staebe) nimm(p, 'stab')
-  } else {
-    const hof = brett.teile.find((l) => seiteVon(l)?.lagerhof)
-    if (hof) {
-      const muster: [number, 'uran' | 'stab'][] = [[0, 'uran'], [1, 'stab'], [4, 'uran'], [3, 'stab'], [2, 'stab']]
-      for (const [l, teil] of muster) nimm(ortVon(brett.breite, hof, l), teil)
-    }
+  const hof = brett.teile.find((l) => seiteVon(l)?.lagerhof)
+  if (hof) {
+    const muster: [number, 'uran' | 'stab'][] = [[0, 'uran'], [1, 'stab'], [4, 'uran'], [3, 'stab'], [2, 'stab']]
+    for (const [l, teil] of muster) nimm(ortVon(brett.breite, hof, l), teil)
   }
   const ecken = new Set(brett.turbinen.flat())
   const ruhig = (p: number) => !plaetze[p] && !brett.kern[p] && !ecken.has(p) && !brett.ufer[p]
@@ -137,9 +133,6 @@ export function neuePartie(start: Start): GameState {
   const brett = baueBrett(spalten, reihen, teile)
   const plaetze: (Stueck | null)[] = Array(plaetzeZahl(brett)).fill(null)
   legeStartnetz(plaetze, brett, teile, start.szenario, holder, balance.startVerbraucher, balance.minWert)
-  if (lehre && !start.teile) {
-    for (const p of LEHR.wasser) if (!plaetze[p]) plaetze[p] = { teil: 'wasser', wert: 1, verseucht: false }
-  }
   legeStartlager(plaetze, brett, start.szenario, balance)
   const frequenzGelegt = plaetze.filter((z) => z?.teil === 'elektrizitaet').length
   const verbraucherGelegt = plaetze.filter((z) => z?.teil === 'netz').length
@@ -154,7 +147,7 @@ export function neuePartie(start: Start): GameState {
     phase: 'spiel',
     brett,
     plaetze,
-    kiste: { uran: 0, stab: 0 },
+    kiste: lehre ? { uran: balance.uran, stab: balance.staebe } : { uran: 0, stab: 0 },
     fluss: { schwarz: balance.flussStart, gruen: 0 },
     schaden: 0,
     vorrat: { netz: Math.max(0, balance.frequenzVorrat + balance.frequenzNetz - frequenzGelegt), verbraucher: Math.max(0, balance.verbraucherVorrat + balance.verbraucherStart - verbraucherGelegt) },

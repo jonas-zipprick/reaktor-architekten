@@ -54,7 +54,8 @@ export const verbraucherImSpiel = (s: GameState): number => s.plaetze.filter((z)
 
 /** Was eine Ablage hergibt, oder warum nicht. */
 function ausAblage(s: GameState, a: Ablage): { teil: Teil } | { grund: string } {
-  if (a === 'kiste-uran' || a === 'kiste-stab') return { grund: 'Uran und Stäbe liegen schon auf dem Brett.' }
+  if (a === 'kiste-uran') return s.kiste.uran > 0 ? { teil: 'uran' } : { grund: 'Die Urankiste ist leer.' }
+  if (a === 'kiste-stab') return s.kiste.stab > 0 ? { teil: 'stab' } : { grund: 'Die Stabkiste ist leer.' }
   if (a === 'vorrat') return s.lager.frequenz.length > 0 || s.vorrat.netz > 0 ? { teil: 'elektrizitaet' } : { grund: 'Der Frequenzvorrat ist leer.' }
   if (a === 'fluss') return { teil: 'wasser' }
   if (verbraucherImSpiel(s) >= s.balance.maxVerbraucher) return { grund: `Es liegen schon ${s.balance.maxVerbraucher} Verbraucher auf dem Brett.` }
@@ -159,6 +160,12 @@ export function ziehe(s: GameState, zug: Zug): Result {
         stueck.verseucht = true
         text = 'Das Wasser bringt eine grüne Scheibe aus dem Fluss mit.'
       }
+    } else if (zug.von === 'kiste-uran') {
+      next.kiste.uran -= 1
+      stueck = { teil: 'uran', wert: 1, verseucht: false }
+    } else if (zug.von === 'kiste-stab') {
+      next.kiste.stab -= 1
+      stueck = { teil: 'stab', wert: stabWert(next, zug.wert), verseucht: false }
     } else if (zug.von === 'vorrat') {
       const zurueck = next.lager.frequenz.pop()
       if (zurueck) stueck = { ...zurueck }

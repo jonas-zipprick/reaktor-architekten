@@ -14,7 +14,7 @@ export interface Stueck {
 /**
  * Was nicht auf dem Brett liegt: der Fluss, der Vorrat öffentlicher Frequenzwürfel,
  * der Vorrat der Frequenzwürfel des Kraftwerks, der Vorrat weiterer Verbraucher
- * und die leeren Kisten, aus denen früher das Lager kam.
+ * und die Kisten, aus denen die Lehranlage Uran und Stäbe legt.
  */
 export type Ablage = 'fluss' | 'vorrat' | 'vorrat-verbraucher' | 'kiste-uran' | 'kiste-stab'
 

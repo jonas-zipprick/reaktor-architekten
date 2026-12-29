@@ -426,6 +426,16 @@ function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: Ga
     <aside className="seitenleiste">
       <Netz zeige={zeige} onInfo={() => onInfo('netz')} />
       <div className="ablagen">
+        {zeige.szenario === 'lehre' && (
+          <>
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="kiste-uran" titel={ABLAGE_TITEL['kiste-uran']} kurz="Uran" zahl={`${zeige.kiste.uran}`} voll={zeige.kiste.uran === 0}>
+              <Stapel n={zeige.kiste.uran} max={4} bild={<Wuerfel art="uran" wert={1} s={0.62} />} />
+            </Ablagefeld>
+            <Ablagefeld spiel={spiel} zeigt={zeigt} ort="kiste-stab" titel={ABLAGE_TITEL['kiste-stab']} kurz="Stäbe" zahl={`${zeige.kiste.stab}`} voll={zeige.kiste.stab === 0}>
+              <Stapel n={zeige.kiste.stab} max={4} bild={<Wuerfel art="stab" wert={spiel.stabWert} s={0.62} />} />
+            </Ablagefeld>
+          </>
+        )}
         <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} kurz="Frequenz" zahl={`${zeige.vorrat.netz + zeige.lager.frequenz.length}`} voll={zeige.vorrat.netz + zeige.lager.frequenz.length === 0}>
           <Stapel n={zeige.vorrat.netz + zeige.lager.frequenz.length} max={4} bild={<Wuerfel art="elektrizitaet" wert={zeige.lager.frequenz.at(-1)?.wert ?? 1} s={0.62} />} />
         </Ablagefeld>
