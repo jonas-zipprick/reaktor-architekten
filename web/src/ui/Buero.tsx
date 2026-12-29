@@ -3,6 +3,11 @@ import { BOT_ARTEN, type BotArt } from '../game/bots.ts'
 import { DEFAULT_BALANCE, abweichung, mergeBalance } from '../game/config.ts'
 import { balanceFuer, SZENARIO_NAME } from '../game/partie.ts'
 import { fasseZusammen, spielePartie, type PartieErgebnis } from '../game/report.ts'
+import { eineKante, simulationsTakt } from '../game/simulation.ts'
+import { RICHTUNG_TEXT, W8_PHASEN } from '../game/ausbreitung.ts'
+import { baueBrett, nachbarn } from '../game/brett.ts'
+import { cloneState } from '../game/zuege.ts'
+import type { Teil } from '../game/types.ts'
 import { alsPartie, ladeStaende, sichereStaende, werkseinstellung, type Einstellungen, type Spielstand } from '../game/storage.ts'
 import type { Balance, GameState, Szenario } from '../game/types.ts'
 import { Blatt } from './Blaetter.tsx'
@@ -43,6 +48,18 @@ const WERTE: Record<keyof Balance, string> = {
   schadenGrenze: 'Kernschmelze beim Schadensmarker',
   startkapital: 'Startkapital',
   kernschmelzProzent: 'Kernschmelze kostet Vermögen in %',
+  breite: 'Spielfeldbreite',
+  hoehe: 'Spielfeldhöhe',
+  waermeDiff: 'Mindestunterschied für den Austausch',
+  waermeMenge: 'Höchste Übertragung je Kante',
+  w8Fest: 'W8 fest, 0 würfelt',
+  quellenWaerme: 'Wärme der Wärmequellen',
+  wasserTausch: 'Wasser tauscht Wärme',
+  uranWasser: 'Uran heizt Wasser',
+  uranUran: 'Uran hebt Uran',
+  stabWirkung: 'Kontrollstab wirkt',
+  frequenzTausch: 'Frequenz gleicht sich aus',
+  turbineWirkung: 'Turbine wirkt',
 }
 
 function Zahl({ wert, onWert, label }: { wert: number; onWert: (n: number) => void; label: string }) {
@@ -70,6 +87,12 @@ function Zahl({ wert, onWert, label }: { wert: number; onWert: (n: number) => vo
     </span>
   )
 }
+
+const TEMPO: [Einstellungen['tempo'], string][] = [
+  ['ruhig', 'Ruhig'],
+  ['flott', 'Flott'],
+  ['aus', 'Aus'],
+]
 
 export function Buero({ spiel, einst, setEinst, onZu, onSeed }: {
   spiel: Spiel
@@ -116,7 +139,16 @@ function Werte({ einst, setEinst, spiel, sag }: { einst: Einstellungen; setEinst
   const s = spiel.s
   return (
     <>
-      <p>Die Werte gelten für jede neue Partie. Lehranlage und Zweite Anlage haben weniger Uran, Stäbe und Brennstoff, solange hier nichts anderes steht.</p>
+      <p>Die Werte gelten für jede neue Partie. Lehranlage und Zweite Anlage haben weniger Uran, Stäbe und Brennstoff, solange hier nichts anderes steht. Gespeicherte Spielstände sind zugleich Testszenarien.</p>
+      <fieldset className="wahl klein">
+        <legend>Animationstempo</legend>
+        {TEMPO.map(([id, name]) => (
+          <label key={id} className={einst.tempo === id ? 'an' : ''}>
+            <input type="radio" name="buero-tempo" checked={einst.tempo === id} onChange={() => setEinst({ ...einst, tempo: id })} />
+            {name}
+          </label>
+        ))}
+      </fieldset>
       <div className="wertetabelle">
         {(Object.keys(WERTE) as (keyof Balance)[]).map((k) => (
           <label key={k} className={b[k] !== DEFAULT_BALANCE[k] ? 'anders' : ''}>
@@ -140,11 +172,152 @@ function Werte({ einst, setEinst, spiel, sag }: { einst: Einstellungen; setEinst
           disabled={!s}
           onClick={() => {
             if (!s) return
-            spiel.aendere({ ...s, balance: balanceFuer(s.szenario, einst.balance) })
+            const balance = balanceFuer(s.szenario, einst.balance)
+            if (balance.breite !== s.brett.breite || balance.hoehe !== s.brett.hoehe) {
+              const brett = baueBrett(balance.breite, balance.hoehe, { turbinen: [Math.min(s.brett.turbinen[0] ?? 0, balance.breite * balance.hoehe - 1)], kern: [Math.floor(balance.hoehe / 2) * balance.breite + Math.floor(balance.breite / 2)] })
+              const plaetze = Array.from({ length: balance.breite * balance.hoehe }, (_, p) => {
+                const r = Math.floor(p / balance.breite)
+                const c = p % balance.breite
+                if (r >= s.brett.hoehe || c >= s.brett.breite) return null
+                return s.plaetze[r * s.brett.breite + c] ?? null
+              })
+              spiel.aendere({ ...s, balance, brett, plaetze })
+            } else spiel.aendere({ ...s, balance })
             sag('Die laufende Partie nutzt jetzt diese Werte.')
           }}
         >
           Auf laufende Partie anwenden
+        </button>
+      </div>
+      {s && <W8Vergleich spiel={spiel} sag={sag} />}
+    </>
+  )
+}
+
+const TEILE: Teil[] = ['wasser', 'uran', 'stab', 'elektrizitaet', 'netz']
+
+function W8Vergleich({ spiel, sag }: { spiel: Spiel; sag: (t: string) => void }) {
+  const s = spiel.s
+  const [platz, setPlatz] = useState(0)
+  const [teil, setTeil] = useState<Teil>('wasser')
+  const [wert, setWert] = useState(1)
+  const [kanteA, setKanteA] = useState(0)
+  const [kanteB, setKanteB] = useState(1)
+  const vorher = useRef<GameState | null>(null)
+  if (!s) return null
+  const merken = () => {
+    vorher.current = cloneState(s)
+  }
+  return (
+    <>
+      <h3>Ausbreitung</h3>
+      <div className="reihe">
+        <button
+          className="knopf leise"
+          onClick={() => {
+            const zeilen = [1, 2, 3, 4, 5, 6, 7, 8].map((w8) => {
+              const lauf = simulationsTakt(s, { leise: true, wurf: false, w8, nurAusbreitung: true })
+              const werte = lauf.state.plaetze.map((z) => (z ? `${z.teil[0]}${z.wert}` : '.')).join(' ')
+              return `W8 ${w8} ${RICHTUNG_TEXT[W8_PHASEN[w8][0]]} / ${RICHTUNG_TEXT[W8_PHASEN[w8][1]]}: ${werte}`
+            })
+            sag(zeilen.join(' · '))
+          }}
+        >
+          Alle acht W8 vergleichen
+        </button>
+        <button
+          className="knopf leise"
+          onClick={() => {
+            merken()
+            const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: s.balance.w8Fest || 1, nurPhase: 0 })
+            spiel.aendere(lauf.state)
+            sag('Eine Ausbreitungsphase ist gelaufen.')
+          }}
+        >
+          Eine Phase
+        </button>
+        <button
+          className="knopf leise"
+          onClick={() => {
+            if (!vorher.current) {
+              sag('Noch kein Stand vor der Ausbreitung.')
+              return
+            }
+            spiel.aendere(vorher.current)
+            sag('Stand vor der Ausbreitung.')
+          }}
+        >
+          Vor die Ausbreitung
+        </button>
+      </div>
+      <div className="reihe">
+        <label>
+          Kante
+          <input type="number" value={kanteA} onChange={(e) => setKanteA(Number(e.target.value))} aria-label="Erster Platz der Kante" />
+          <input type="number" value={kanteB} onChange={(e) => setKanteB(Number(e.target.value))} aria-label="Zweiter Platz der Kante" />
+        </label>
+        <button
+          className="knopf leise"
+          onClick={() => {
+            if (!nachbarn(s.brett, kanteA).includes(kanteB)) {
+              sag('Diese Plätze sind keine Nachbarn.')
+              return
+            }
+            merken()
+            const lauf = eineKante(s, kanteA, kanteB)
+            spiel.aendere(lauf.state)
+            sag(lauf.text)
+          }}
+        >
+          Eine Kante
+        </button>
+      </div>
+      <h3>Würfel setzen</h3>
+      <div className="reihe">
+        <label>
+          Platz
+          <input type="number" value={platz} onChange={(e) => setPlatz(Number(e.target.value))} aria-label="Platz" />
+        </label>
+        <label>
+          Art
+          <select value={teil} onChange={(e) => setTeil(e.target.value as Teil)} aria-label="Würfelart">
+            {TEILE.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Wert
+          <input type="number" value={wert} onChange={(e) => setWert(Number(e.target.value))} aria-label="Augenzahl" />
+        </label>
+        <button
+          className="knopf leise"
+          onClick={() => {
+            if (platz < 0 || platz >= s.plaetze.length) {
+              sag('Diesen Platz gibt es nicht.')
+              return
+            }
+            const next = cloneState(s)
+            next.plaetze[platz] = { teil, wert: Math.max(s.balance.minWert, Math.min(s.balance.maxWert, Math.round(wert))), verseucht: false }
+            spiel.aendere(next)
+            sag('Würfel gesetzt.')
+          }}
+        >
+          Setzen
+        </button>
+        <button
+          className="knopf leise"
+          onClick={() => {
+            if (platz < 0 || platz >= s.plaetze.length) return
+            const next = cloneState(s)
+            next.plaetze[platz] = null
+            spiel.aendere(next)
+            sag('Platz geleert.')
+          }}
+        >
+          Entfernen
         </button>
       </div>
     </>
@@ -269,7 +442,7 @@ function berichtText(s: GameState): string {
     `Am Netz ab Runde ${st.anfahrRunde || '-'}, Lieferungen ${st.lieferungen}, Strom ${st.strom}`,
     `Brennstoff ${st.abbrand} von ${s.balance.brennstoff} verbraucht, zerstörte Verbraucher ${st.zerstoert}, verseucht ${st.verseucht}`,
     `Schichten: ${st.schichtBuch.map((b) => `${b.spieler} ${b.runden}R ${b.rubel} Rubel`).join(', ') || 'noch keine'}`,
-    `Teile: ${s.brett.teile.map((t) => `${t.id}/${t.seite}`).join(' ')}`,
+    `Brett ${s.brett.breite} mal ${s.brett.hoehe}, Turbinen ${s.brett.turbinen.join(', ') || 'keine'}`,
     ...brett,
     `Kiste ${s.kiste.uran} Uran ${s.kiste.stab} Stäbe, Fluss ${s.fluss.gruen} grün`,
     `Abweichungen: ${Object.entries(abw).map(([k, v]) => `${k} ${v}`).join(', ') || 'keine'}`,

@@ -1,6 +1,6 @@
 import { neuePartie, type Szenario } from './partie.ts'
 import { botZug, type BotArt } from './bots.ts'
-import type { Balance, GameState, TeilLage } from './types.ts'
+import type { Balance, GameState } from './types.ts'
 
 export interface PartieErgebnis {
   seed: string
@@ -18,8 +18,8 @@ export interface PartieErgebnis {
   ende: GameState
 }
 
-export function spielePartie(opt: { seed: string; szenario: Szenario; arten: BotArt[]; balance?: Partial<Balance>; teile?: TeilLage[]; maxRunden?: number }): PartieErgebnis {
-  let s = neuePartie({ seed: opt.seed, szenario: opt.szenario, spieler: opt.arten.map((a, i) => `${a} ${i + 1}`), balance: opt.balance, teile: opt.teile })
+export function spielePartie(opt: { seed: string; szenario: Szenario; arten: BotArt[]; balance?: Partial<Balance>; maxRunden?: number }): PartieErgebnis {
+  let s = neuePartie({ seed: opt.seed, szenario: opt.szenario, spieler: opt.arten.map((a, i) => `${a} ${i + 1}`), balance: opt.balance })
   const max = opt.maxRunden ?? 120
   let schutz = 0
   let naturWuerfe = 0

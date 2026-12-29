@@ -1,4 +1,4 @@
-import { offeneNachbarn, plaetzeZahl, zonen } from './brett.ts'
+import { offeneNachbarn, plaetzeZahl } from './brett.ts'
 import type { Ablage, GameState, Ort, Result, Stueck, Teil, Zug } from './types.ts'
 
 export const ABLAGEN: Ablage[] = ['fluss', 'vorrat', 'vorrat-verbraucher', 'kiste-uran', 'kiste-stab']
@@ -35,7 +35,7 @@ export function cloneState(s: GameState): GameState {
     lager: { frequenz: s.lager.frequenz.map((z) => ({ ...z })), verbraucher: s.lager.verbraucher.map((z) => ({ ...z })) },
     stats: { ...s.stats, schichtBuch: s.stats.schichtBuch.map((b) => ({ ...b })) },
     ende: s.ende ? { ...s.ende, kette: s.ende.kette.slice() } : null,
-    welleWeiter: { wasser: [...(s.welleWeiter?.wasser ?? [])], frequenz: [...(s.welleWeiter?.frequenz ?? [])] },
+    letzterW8: s.letzterW8 ?? null,
   }
 }
 
@@ -74,7 +74,7 @@ export function quelleGrund(s: GameState, von: Ort): string | null {
 }
 
 /** Warum der Chip von „von“ nicht nach „nach“ darf, oder null. */
-export function zielGrund(s: GameState, von: Ort, nach: Ort, zone = zonen(s.brett)): string | null {
+export function zielGrund(s: GameState, von: Ort, nach: Ort): string | null {
   if (von === nach) return 'Da liegt er schon.'
   const teil = istAblage(von) ? (ausAblage(s, von) as { teil?: Teil }).teil : s.plaetze[von]?.teil
   if (!teil) return 'Hier liegt nichts.'
@@ -82,8 +82,6 @@ export function zielGrund(s: GameState, von: Ort, nach: Ort, zone = zonen(s.bret
   if (!istAblage(nach)) {
     if (nach < 0 || nach >= plaetzeZahl(s.brett)) return 'Kein Platz.'
     if (s.plaetze[nach]) return 'Der Platz ist belegt.'
-    if (von === 'fluss' || istAblage(von)) return null
-    if (zone[von as number] !== zone[nach]) return 'Eine Wand trennt die Zonen. Durch ein Loch ginge es.'
     return null
   }
   const z = s.plaetze[von as number] as Stueck
@@ -101,10 +99,9 @@ export function zielGrund(s: GameState, von: Ort, nach: Ort, zone = zonen(s.bret
 /** Alle Ziele, auf die der Chip von „von“ darf. */
 export function ziele(s: GameState, von: Ort): Ort[] {
   if (quelleGrund(s, von)) return []
-  const zone = zonen(s.brett)
   const out: Ort[] = []
-  for (let q = 0; q < plaetzeZahl(s.brett); q++) if (zielGrund(s, von, q, zone) === null) out.push(q)
-  for (const a of ABLAGEN) if (zielGrund(s, von, a, zone) === null) out.push(a)
+  for (let q = 0; q < plaetzeZahl(s.brett); q++) if (zielGrund(s, von, q) === null) out.push(q)
+  for (const a of ABLAGEN) if (zielGrund(s, von, a) === null) out.push(a)
   return out
 }
 

@@ -46,7 +46,7 @@ export function App() {
   }
 
   const lehrt = Boolean(s && s.szenario === 'lehre' && !einst.einfuehrungFertig && s.phase === 'spiel')
-  const tipp = useMemo(() => (lehrt && s && !film ? naechsterTipp(s, blick?.schmilzt ?? false) : null), [lehrt, s, film, blick])
+  const tipp = useMemo(() => (lehrt && s && !film ? naechsterTipp(s) : null), [lehrt, s, film])
 
   const { hand, weiter, legZurueck, zurueck, beendeRunde } = spiel
   useEffect(() => {
@@ -129,6 +129,10 @@ export function App() {
             <label className="haken">
               <input type="checkbox" checked={einst.ton} onChange={(e) => setEinst({ ...einst, ton: e.target.checked })} />
               Töne
+            </label>
+            <label className="haken">
+              <input type="checkbox" checked={einst.einzelschritt} onChange={(e) => setEinst({ ...einst, einzelschritt: e.target.checked })} />
+              Einzelschritt
             </label>
             {s?.szenario === 'lehre' && (
               <label className="haken">

@@ -2,10 +2,10 @@ import { abweichung, DEFAULT_BALANCE, mergeBalance } from './config.ts'
 import { balanceFuer, schliesseAltesLegen, VERSION } from './partie.ts'
 import type { Balance, GameState, Stueck } from './types.ts'
 
-const PARTIE = 'reaktor-v7-partie'
-const EINSTELLUNGEN = 'reaktor-v7-einstellungen'
-const STAENDE = 'reaktor-v7-spielstaende'
-const REKORDE = 'reaktor-v7-rekorde'
+const PARTIE = 'reaktor-v8-partie'
+const EINSTELLUNGEN = 'reaktor-v8-einstellungen'
+const STAENDE = 'reaktor-v8-spielstaende'
+const REKORDE = 'reaktor-v8-rekorde'
 /** Die Einstellungen der dritten Fassung mit Ablagen. Ton, Tempo und Namen werden übernommen. */
 const VORHER = 'reaktor-v6-einstellungen'
 const ALT = [
@@ -14,6 +14,7 @@ const ALT = [
   'reaktor-v4-partie', 'reaktor-v4-einstellungen', 'reaktor-v4-spielstaende',
   'reaktor-v5-partie', 'reaktor-v5-spielstaende', 'reaktor-v5-rekorde', 'reaktor-v5-einstellungen',
   'reaktor-v6-partie', 'reaktor-v6-spielstaende', 'reaktor-v6-rekorde',
+  'reaktor-v7-partie', 'reaktor-v7-einstellungen', 'reaktor-v7-spielstaende', 'reaktor-v7-rekorde',
 ]
 
 export interface Einstellungen {
@@ -23,6 +24,7 @@ export interface Einstellungen {
   ton: boolean
   namen: string[]
   einfuehrungFertig: boolean
+  einzelschritt: boolean
 }
 
 export interface Rekord {
@@ -58,21 +60,18 @@ export function raeumeAltesAuf(): void {
   }
 }
 
-const zahlen = (x: unknown, laenge?: number): boolean =>
-  Array.isArray(x) && x.every((v) => typeof v === 'number' && Number.isFinite(v)) && (laenge === undefined || x.length === laenge)
-
 /** Prüft fremde oder alte Daten so weit, dass die Oberfläche nicht daran zerbricht. */
 export function alsPartie(x: unknown): GameState | null {
   if (!x || typeof x !== 'object') return null
   const s = x as GameState
-  if (s.version !== VERSION && s.version !== 31) return null
+  if (s.version !== VERSION) return null
   if (s.szenario !== 'lehre' && s.szenario !== 'zweite' && s.szenario !== 'zufall') return null
   const b = s.brett
   if (!b || typeof b.breite !== 'number' || typeof b.hoehe !== 'number' || b.breite < 3 || b.hoehe < 2) return null
   const n = b.breite * b.hoehe
   if (!Array.isArray(b.kern) || b.kern.length !== n || !Array.isArray(b.ufer) || b.ufer.length !== n) return null
   if (!Array.isArray(b.loecher) || !Array.isArray(b.endlager) || b.endlager.length !== n || !Array.isArray(b.lagerhof) || b.lagerhof.length !== n) return null
-  if (!b.balken || typeof b.balken !== 'object' || !Array.isArray(b.turbinen) || !b.turbinen.every((t) => zahlen(t, 3)) || !Array.isArray(b.teile)) return null
+  if (!b.balken || typeof b.balken !== 'object' || !Array.isArray(b.turbinen) || !b.turbinen.every((t) => typeof t === 'number')) return null
   if (!Array.isArray(s.plaetze) || s.plaetze.length !== n) return null
   if (!s.plaetze.every((z) => z === null || (z && typeof z.teil === 'string' && typeof z.wert === 'number'))) return null
   if (!Array.isArray(s.players) || s.players.length === 0 || !s.players.every((p) => p && typeof p.name === 'string' && typeof p.rubel === 'number')) return null
@@ -95,10 +94,7 @@ export function alsPartie(x: unknown): GameState | null {
     balance: mergeBalance(s.balance, balanceFuer(s.szenario)),
     log: Array.isArray(s.log) ? s.log : [],
     kette: Array.isArray(s.kette) ? s.kette : [],
-    welleWeiter: {
-      wasser: Array.isArray(s.welleWeiter?.wasser) ? s.welleWeiter.wasser.filter((p) => typeof p === 'number') : [],
-      frequenz: Array.isArray(s.welleWeiter?.frequenz) ? s.welleWeiter.frequenz.filter((p) => typeof p === 'number') : [],
-    },
+    letzterW8: typeof s.letzterW8 === 'number' ? s.letzterW8 : null,
   }
   delete (sauber as { offen?: unknown }).offen
   return angehalten ? schliesseAltesLegen(sauber) : sauber
@@ -133,6 +129,7 @@ export function ladeEinstellungen(): Einstellungen {
     namen: Array.isArray(x?.namen) ? x.namen.filter((n): n is string => typeof n === 'string').slice(0, 4) : [],
     // Die vierte Fassung hat eine neue Lehranlage. Wassili erklärt sie auch denen, die die alte kannten.
     einfuehrungFertig: neu?.einfuehrungFertig === true,
+    einzelschritt: neu?.einzelschritt === true,
   }
 }
 

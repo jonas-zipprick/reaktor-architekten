@@ -70,14 +70,11 @@ export function kontenAusSchritten(steps: Step[]): Record<number, Konto> {
 }
 
 export function vorschau(s: GameState): Blick {
-  const a = rundeBeenden({ ...s, log: [], kette: [] }, false, true, false)
-  const zeilen = a.steps.flatMap((x) => x.zeilen)
-  const schmilzt = a.state.phase === 'ende' && a.state.ende?.art === 'schmelze'
-  // Gewürfelt wird nur, wenn die Runde nicht vorher endet. Ohne Wurf zeigt der Stand danach, wie viele Scheiben fliegen würden.
-  const scheiben = schmilzt ? 0 : a.state.fluss.gruen
+  const scheiben = s.fluss.gruen
   const risiko = naturRisiko(scheiben, s.balance.umweltGrenze)
+  const zeilen: Blick['zeilen'] = [{ text: 'Nach den Handgriffen wird der W8 geworfen. Die Richtung ist vorher nicht bekannt.', ton: 'info' }]
   if (risiko > 0) zeilen.unshift({ text: `Die Natur wirft ${scheiben} grüne Scheiben: Zeigen mehr als ${s.balance.umweltGrenze} Kopf, ist die Partie verloren (${prozent(risiko)}).`, ton: risiko >= 0.2 ? 'schlimm' : 'warn' })
-  return { zeilen, schmilzt, treffer: [...new Set(a.steps.flatMap((x) => x.treffer))], natur: { scheiben, risiko }, schritte: a.steps, konten: kontenAusSchritten(a.steps), wirkungen: a.steps.flatMap((x) => x.wirkungen ?? []) }
+  return { zeilen, schmilzt: false, treffer: [], natur: { scheiben, risiko }, schritte: [], konten: {}, wirkungen: [] }
 }
 
 export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst: (e: Einstellungen) => void) {
@@ -135,7 +132,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       setMeldung(null)
       // Der neue Stand wird sofort gesichert. Wer mitten in der Animation neu lädt, verliert nichts.
       sicherePartie(ziel)
-      if (steps.length === 0 || einst.tempo === 'aus') {
+      if (steps.length === 0 || (einst.tempo === 'aus' && !einst.einzelschritt)) {
         fertig({ steps, i: 0, ziel, wassili })
         return
       }
@@ -160,11 +157,11 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
     else if (schritt.treffer.length > 0) TON.rost()
     else if (schritt.zeilen.some((z) => z.text.includes('Rubel') && z.ton === 'gut')) TON.geld()
     const d = DAUER[einst.tempo]
-    // Der Wurf bleibt nur kurz stehen. Danach wirkt genau dieser Wert auf die Frequenz.
-    const wurf = schritt.titel === 'Verbraucherbedarf' && d.deckel > 0
+    if (einst.einzelschritt) return
+    const wurf = schritt.titel === 'W8' && d.deckel > 0
     const t = setTimeout(weiter, schritt.muenzen && d.deckel > 0 ? d.deckel * 2 : wurf ? d.wurf : Math.min(d.deckel, d.schritt + d.zeile * schritt.zeilen.length))
     return () => clearTimeout(t)
-  }, [film, einst.tempo, fertig, weiter])
+  }, [film, einst.tempo, einst.einzelschritt, fertig, weiter])
 
   const ueberspringen = useCallback(() => {
     if (film) fertig(film)

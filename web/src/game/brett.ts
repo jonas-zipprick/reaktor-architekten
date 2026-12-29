@@ -1,377 +1,43 @@
-import { nextInt, shuffled } from './rng.ts'
-import type { Balken, Brett, Stueck, TeilLage } from './types.ts'
+import type { Balken, Brett } from './types.ts'
 
-/**
- * Das Brett ist ein Sechseckgitter mit versetzten Reihen: Jede ungerade Reihe ist um einen halben Platz nach rechts verschoben.
- * Ein Platz hat die Nummer reihe * breite + spalte.
- */
-export type Richtung = 'O' | 'W' | 'NO' | 'NW' | 'SO' | 'SW'
-export const RICHTUNGEN: Richtung[] = ['O', 'SO', 'SW', 'W', 'NW', 'NO']
-
-export function schritt(b: { breite: number; hoehe: number }, p: number, r: Richtung): number | null {
-  const reihe = Math.floor(p / b.breite)
-  const spalte = p % b.breite
-  const ungerade = reihe % 2 === 1
-  let rr = reihe
-  let ss = spalte
-  if (r === 'O') ss += 1
-  else if (r === 'W') ss -= 1
-  else {
-    rr += r[0] === 'N' ? -1 : 1
-    if (r[1] === 'O') ss += ungerade ? 1 : 0
-    else ss += ungerade ? 0 : -1
-  }
-  if (rr < 0 || rr >= b.hoehe || ss < 0 || ss >= b.breite) return null
-  return rr * b.breite + ss
-}
-
-export function nachbarn(b: { breite: number; hoehe: number }, p: number): number[] {
-  const out: number[] = []
-  for (const r of RICHTUNGEN) {
-    const q = schritt(b, p, r)
-    if (q !== null) out.push(q)
-  }
-  return out
-}
+export const plaetzeZahl = (b: { breite: number; hoehe: number }): number => b.breite * b.hoehe
 
 export const kante = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`)
 
+export function nachbarn(b: { breite: number; hoehe: number }, p: number): number[] {
+  const r = Math.floor(p / b.breite)
+  const c = p % b.breite
+  const out: number[] = []
+  if (r > 0) out.push(p - b.breite)
+  if (c + 1 < b.breite) out.push(p + 1)
+  if (r + 1 < b.hoehe) out.push(p + b.breite)
+  if (c > 0) out.push(p - 1)
+  return out
+}
+
 export const balkenZwischen = (b: Brett, p: number, q: number): Balken | undefined => b.balken[kante(p, q)]
 
-/** Nachbarn über eine offene Kante, ohne Wand dazwischen. Ein Loch ist offen. Hier laufen Handgriffe, Verseuchung und Uranwirkung. */
-export const offeneNachbarn = (b: Brett, p: number): number[] => nachbarn(b, p).filter((q) => !balkenZwischen(b, p, q))
+export const offeneNachbarn = (b: Brett, p: number): number[] => nachbarn(b, p).filter((q) => balkenZwischen(b, p, q) !== 'dicht')
 
-/** Nachbarn der Wasserwelle: offen oder über einen Wärmetauscher. */
-export const wasserNachbarn = (b: Brett, p: number): number[] => nachbarn(b, p).filter((q) => balkenZwischen(b, p, q) !== 'dicht')
+export const wasserNachbarn = (b: Brett, p: number): number[] => offeneNachbarn(b, p)
 
-export function mitte(b: { breite: number }, p: number): { x: number; y: number } {
-  const reihe = Math.floor(p / b.breite)
-  const spalte = p % b.breite
-  return { x: spalte + (reihe % 2) * 0.5, y: reihe * 0.866 }
-}
-
-export const plaetzeZahl = (b: Brett): number => b.breite * b.hoehe
-
-/** Zonen sind die Gebiete, die Wände voneinander trennen. Ein Handgriff bleibt in seiner Zone. */
+/** Ohne Wände ist das ganze Brett eine Zone. */
 export function zonen(b: Brett): number[] {
-  const n = plaetzeZahl(b)
-  const eltern = Array.from({ length: n }, (_, i) => i)
-  const wurzel = (i: number): number => (eltern[i] === i ? i : (eltern[i] = wurzel(eltern[i])))
-  for (let p = 0; p < n; p++) for (const q of offeneNachbarn(b, p)) eltern[wurzel(p)] = wurzel(q)
-  return eltern.map((_, i) => wurzel(i))
+  return Array.from({ length: plaetzeZahl(b) }, () => 0)
 }
 
-/**
- * Uran, das Uran auf p erreicht: jedes Uran direkt daneben, und jedes Uran, das mit p denselben Stab über 1 berührt.
- * Der Stabwert begrenzt den Anstieg, er filtert die Quelle nicht. Alles nur über offene Kanten.
- */
-export function uranWirkt(b: Brett, plaetze: (Stueck | null)[], p: number): number[] {
-  const out = new Set<number>()
-  for (const q of offeneNachbarn(b, p)) {
-    const z = plaetze[q]
-    if (z?.teil === 'uran') out.add(q)
-    if (z?.teil !== 'stab' || z.wert <= 1) continue
-    for (const r of offeneNachbarn(b, q)) {
-      const u = plaetze[r]
-      if (r !== p && u?.teil === 'uran') out.add(r)
-    }
-  }
-  return [...out]
-}
-
-/* ---------- Brettteile ---------- */
-
-/** Ein Teil hat 3 × 2 Plätze. Örtliche Nummern: obere Reihe 0 1 2, untere Reihe 3 4 5 (um einen halben Platz nach rechts versetzt). */
-export interface Seite {
-  name: string
-  text: string
-  kern?: boolean
-  turbine?: [number, number, number]
-  /** Kanten innen „a-b“ oder zum Nachbarteil „a:Richtung“. */
-  dicht?: string[]
-  tauscher?: string[]
-  /** Gedruckte Löcher: offene Kanten in einer Wand. */
-  loch?: string[]
-  /** Das Netzteil: sechs Plätze, offen zu allen Seiten. */
-  netz?: boolean
-  endlager?: boolean
-  /** Die ummauerten Plätze des Lagerhofs. */
-  lagerhof?: number[]
-  lehre?: boolean
-}
-
-export interface TeilBauplan {
-  id: string
-  name: string
-  seiten: [Seite, Seite]
-}
-
-/** Alle Kanten am Rand eines Teils. */
-export const RAND = [
-  '0:NW', '0:NO', '1:NW', '1:NO', '2:NW', '2:NO',
-  '0:W', '0:SW', '3:W',
-  '2:O', '5:O',
-  '3:SW', '3:SO', '4:SW', '4:SO', '5:SW', '5:SO',
-]
-
-/**
- * Die Durchgänge: An diesen vier Randkanten hat ein normales Teil nie eine Wand. Oben rechts nach oben und nach rechts,
- * oben links nach links, unten rechts nach unten. Dieselbe Kante ist beim Nachbarn ebenfalls ein Durchgang, deshalb hängt
- * jedes Brett zusammen, wie man die Teile auch legt.
- */
-export const DURCHGAENGE = { N: '2:NO', O: '2:O', W: '0:W', S: '5:SW' } as const
-const DURCH = Object.values(DURCHGAENGE) as string[]
-
-const ringsum = (offen: string[]): string[] => RAND.filter((k) => !offen.includes(k))
-
-const LAGER_WAND = ['0:NW', '0:NO', '1:NW', '1:NO', '0:W', '0:SW', '3:W', '3:SW', '3:SO', '4:SW', '4:SO']
-
-export const TEILE: TeilBauplan[] = [
-  {
-    id: 'K1',
-    name: 'Kernteil 1',
-    seiten: [
-      { name: 'A', text: 'Reaktorkern, dichte Wand unten links, Wärmetauscher rechts.', kern: true, dicht: ['3:SW', '3:SO'], tauscher: ['5:O'] },
-      { name: 'Lehrseite', text: 'Reaktorkern ohne Wand.', kern: true, lehre: true },
-    ],
-  },
-  {
-    id: 'K2',
-    name: 'Kernteil 2',
-    seiten: [
-      { name: 'A', text: 'Reaktorkern, Wand mit Loch in der Mitte, Wärmetauscher links.', kern: true, dicht: ['1-2', '3-4'], loch: ['1-4'], tauscher: ['3:W'] },
-      { name: 'B', text: 'Reaktorkern, dichte Wand nach unten mit Loch.', kern: true, dicht: ['3:SW', '3:SO', '4:SW', '4:SO'], loch: ['5:SW'] },
-    ],
-  },
-  {
-    id: 'T1',
-    name: 'Turbinenteil 1',
-    seiten: [
-      { name: 'A', text: 'Turbine oben links, dichte Wand unten links.', turbine: [0, 1, 3], dicht: ['3:SW', '3:SO', '4:SO'] },
-      { name: 'Lehrseite', text: 'Turbine oben links.', turbine: [0, 1, 3], lehre: true },
-    ],
-  },
-  {
-    id: 'T2',
-    name: 'Turbinenteil 2',
-    seiten: [
-      { name: 'A', text: 'Turbine rechts, dichte Wand oben, Wärmetauscher rechts.', turbine: [4, 5, 2], dicht: ['0:NW', '0:NO', '1:NO'], tauscher: ['5:O'] },
-      { name: 'B', text: 'Turbine oben, dichte Wand rechts mit Loch.', turbine: [1, 2, 4], dicht: ['5:O', '5:SO'], loch: ['2:O'] },
-    ],
-  },
-  {
-    id: 'U1',
-    name: 'Turbinenteil 3',
-    seiten: [
-      { name: 'A', text: 'Turbine unten, dichte Wand links mit Loch.', turbine: [3, 4, 1], dicht: ['0:SW', '3:W'], loch: ['0:W'] },
-      { name: 'B', text: 'Turbine rechts, Wärmetauscher links.', turbine: [1, 2, 4], tauscher: ['0:SW', '3:W'], dicht: ['5:SO'] },
-    ],
-  },
-  {
-    id: 'P1',
-    name: 'Rohrteil 1',
-    seiten: [
-      { name: 'A', text: 'Dichte Wand oben mit Loch, ein Wärmetauscher innen.', dicht: ['0:NO', '1:NW', '1:NO', '2:NW'], loch: ['2:NO'], tauscher: ['1-4'] },
-      { name: 'Lehrseite', text: 'Halbe Wand nach rechts mit einem Loch.', dicht: ['5:O'], loch: ['2:O'], lehre: true },
-    ],
-  },
-  {
-    id: 'P2',
-    name: 'Rohrteil 2',
-    seiten: [
-      { name: 'A', text: 'Dichte Wand rechts mit Loch.', dicht: ['5:O', '5:SO'], loch: ['2:O'] },
-      { name: 'Lehrseite', text: 'Offen, mit Ufer.', lehre: true },
-    ],
-  },
-  {
-    id: 'P3',
-    name: 'Rohrteil 3',
-    seiten: [
-      { name: 'A', text: 'Schräge dichte Wand innen, Wärmetauscher rechts.', dicht: ['0-3', '1-3', '1-4'], tauscher: ['5:O'] },
-      { name: 'B', text: 'Dichte Wand unten mit Loch.', dicht: ['3:SW', '3:SO', '4:SW', '4:SO'], loch: ['5:SW'] },
-    ],
-  },
-  {
-    id: 'P4',
-    name: 'Rohrteil 4',
-    seiten: [
-      { name: 'A', text: 'Dichte Wand links mit Loch, Wärmetauscher unten.', dicht: ['0:SW', '3:W'], loch: ['0:W'], tauscher: ['3:SW', '3:SO', '4:SW', '4:SO'] },
-      { name: 'B', text: 'Dichter Winkel innen, Wärmetauscher oben.', dicht: ['2-5', '2-4'], tauscher: ['0:NW', '0:NO', '1:NW'] },
-    ],
-  },
-  {
-    id: 'N',
-    name: 'Netzteil',
-    seiten: [
-      { name: 'A', text: 'Sechs Verbraucher, ohne Wand.', netz: true },
-      { name: 'B', text: 'Sechs Verbraucher, ohne Wand.', netz: true },
-    ],
-  },
-  {
-    id: 'E',
-    name: 'Endlagerteil',
-    seiten: [
-      { name: 'A', text: 'Sechs Plätze, ummauert, ein Loch oben und eins unten.', endlager: true, dicht: ringsum([DURCHGAENGE.N, DURCHGAENGE.S]), loch: [DURCHGAENGE.N, DURCHGAENGE.S] },
-      { name: 'B', text: 'Sechs Plätze, ummauert, ein Loch oben und eins unten.', endlager: true, dicht: ringsum([DURCHGAENGE.N, DURCHGAENGE.S]), loch: [DURCHGAENGE.N, DURCHGAENGE.S] },
-    ],
-  },
-  {
-    id: 'L',
-    name: 'Lagerhof',
-    seiten: [
-      { name: 'A', text: 'Vier Plätze hinter dichter Wand mit einem Loch, davor ein offener Gang.', lagerhof: [0, 1, 3, 4], dicht: [...LAGER_WAND, '1-2', '4-5'], loch: ['2-4'] },
-      { name: 'B', text: 'Vier Plätze hinter dichter Wand mit einem Loch, davor ein offener Gang.', lagerhof: [0, 1, 3, 4], dicht: [...LAGER_WAND, '2-4', '4-5'], loch: ['1-2'] },
-    ],
-  },
-]
-
-/** Netzteil, Endlagerteil und Lagerhof. Für sie gelten die Durchgänge nicht. */
-export const SONDERTEILE = ['N', 'E', 'L']
-
-export const teilPlan = (id: string): TeilBauplan | undefined => TEILE.find((t) => t.id === id)
-
-export function seiteVon(lage: TeilLage): Seite | undefined {
-  return teilPlan(lage.id)?.seiten.find((s) => s.name === lage.seite)
-}
-
-/** Globale Platznummer eines örtlichen Platzes 0 bis 5 eines Teils. */
-export const ortVon = (breite: number, lage: { x: number; y: number }, lokal: number): number =>
-  (lage.y * 2 + Math.floor(lokal / 3)) * breite + lage.x * 3 + (lokal % 3)
-
-/** Die Kante zu einer Angabe „a-b“ oder „a:Richtung“ eines Teils, oder null am Brettrand. */
-export function kanteVon(b: { breite: number; hoehe: number }, lage: { x: number; y: number }, spec: string): string | null {
-  let a: number
-  let c: number | null
-  if (spec.includes(':')) {
-    const [l, r] = spec.split(':')
-    a = ortVon(b.breite, lage, Number(l))
-    c = schritt(b, a, r as Richtung)
-  } else {
-    const [l1, l2] = spec.split('-').map(Number)
-    a = ortVon(b.breite, lage, l1)
-    c = ortVon(b.breite, lage, l2)
-  }
-  return c === null ? null : kante(a, c)
-}
-
-/** Baut aus gelegten Teilen das Brett. Seiten, die nicht in TEILE stehen, kann man direkt mitgeben. */
-export function baueBrett(spalten: number, reihen: number, teile: TeilLage[], seiten?: Map<TeilLage, Seite>): Brett {
-  const breite = spalten * 3
-  const hoehe = reihen * 2
+export function baueBrett(breite: number, hoehe: number, opt: { kern?: number[]; turbinen?: number[]; endlager?: number[]; lagerhof?: number[] } = {}): Brett {
   const n = breite * hoehe
-  const b: Brett = {
+  const mark = (xs: number[] | undefined) => Array.from({ length: n }, (_, p) => Boolean(xs?.includes(p)))
+  return {
     breite,
     hoehe,
-    kern: Array(n).fill(false),
+    kern: mark(opt.kern),
     ufer: Array.from({ length: n }, (_, p) => Math.floor(p / breite) === hoehe - 1),
     balken: {},
     loecher: [],
-    endlager: Array(n).fill(false),
-    lagerhof: Array(n).fill(false),
-    turbinen: [],
-    teile,
+    endlager: mark(opt.endlager),
+    lagerhof: mark(opt.lagerhof),
+    turbinen: [...(opt.turbinen ?? [])],
   }
-  const setze = (spec: string, lage: TeilLage, art: Balken) => {
-    const k = kanteVon(b, lage, spec)
-    if (k !== null && b.balken[k] !== 'dicht') b.balken[k] = art
-  }
-  for (const lage of teile) {
-    const seite = seiten?.get(lage) ?? seiteVon(lage)
-    if (!seite) continue
-    for (let l = 0; l < 6; l++) {
-      const p = ortVon(breite, lage, l)
-      if (seite.kern) b.kern[p] = true
-      if (seite.endlager) b.endlager[p] = true
-    }
-    for (const l of seite.lagerhof ?? []) b.lagerhof[ortVon(breite, lage, l)] = true
-    if (seite.turbine) b.turbinen.push(seite.turbine.map((l) => ortVon(breite, lage, l)).sort((x, y) => x - y))
-    for (const s of seite.dicht ?? []) setze(s, lage, 'dicht')
-    for (const s of seite.tauscher ?? []) setze(s, lage, 'tauscher')
-  }
-  for (const lage of teile) {
-    const seite = seiten?.get(lage) ?? seiteVon(lage)
-    for (const s of seite?.loch ?? []) {
-      const k = kanteVon(b, lage, s)
-      if (k !== null && !b.balken[k] && !b.loecher.includes(k)) b.loecher.push(k)
-    }
-  }
-  return b
-}
-
-/** Die sechs Plätze des Netzteils, auf jedem ein Verbraucher. */
-export function netzOrte(teile: TeilLage[], breite: number): number[] {
-  const lage = teile.find((l) => seiteVon(l)?.netz)
-  return lage ? [0, 1, 2, 3, 4, 5].map((l) => ortVon(breite, lage, l)) : []
-}
-
-/** Die Lehranlage: zwei mal drei Teile, immer gleich gelegt. Oben Endlager und Netz, darunter Kern und Turbine, unten zwei Rohrteile am Ufer. */
-export const LEHR_TEILE: TeilLage[] = [
-  { id: 'E', seite: 'A', x: 0, y: 0 },
-  { id: 'N', seite: 'A', x: 1, y: 0 },
-  { id: 'K1', seite: 'Lehrseite', x: 0, y: 1 },
-  { id: 'T1', seite: 'Lehrseite', x: 1, y: 1 },
-  { id: 'P1', seite: 'Lehrseite', x: 0, y: 2 },
-  { id: 'P2', seite: 'Lehrseite', x: 1, y: 2 },
-]
-
-/** Die Zweite Anlage: drei mal drei Teile, immer gleich. Der Wärmetauscher am Kern bringt die Wärme sauber an die Turbine. */
-export const ZWEITE_TEILE: TeilLage[] = [
-  { id: 'L', seite: 'A', x: 0, y: 0 },
-  { id: 'N', seite: 'A', x: 1, y: 0 },
-  { id: 'E', seite: 'A', x: 2, y: 0 },
-  { id: 'K1', seite: 'A', x: 0, y: 1 },
-  { id: 'T1', seite: 'A', x: 1, y: 1 },
-  { id: 'U1', seite: 'B', x: 2, y: 1 },
-  { id: 'P3', seite: 'A', x: 0, y: 2 },
-  { id: 'P2', seite: 'A', x: 1, y: 2 },
-  { id: 'P4', seite: 'A', x: 2, y: 2 },
-]
-
-/** Fünfjahresplan: alle zwölf Teile verdeckt gemischt, in drei mal vier gelegt und je mit einer zufälligen Seite nach oben. Lehrteile liegen mit Seite A oben. */
-export function zufallsTeile(holder: { rng: number }): TeilLage[] {
-  const gemischt = shuffled(holder, TEILE)
-  return gemischt.map((t, i) => {
-    const lehr = t.seiten.some((s) => s.lehre)
-    const seite = lehr ? 'A' : t.seiten[nextInt(holder, 2)].name
-    return { id: t.id, seite, x: i % 3, y: Math.floor(i / 3) }
-  })
-}
-
-/* ---------- Ist ein Brett spielbar? ---------- */
-
-/** Innere Kanten eines Teils. */
-export const INNEN = ['0-1', '1-2', '3-4', '4-5', '0-3', '1-3', '1-4', '2-4', '2-5']
-
-/** Fehler einer Seite eines normalen Teils: eine Wand auf einem Durchgang oder Plätze, die innen nicht zusammenhängen. */
-export function pruefeSeite(seite: Seite): string[] {
-  const fehler: string[] = []
-  const zu = [...(seite.dicht ?? []), ...(seite.tauscher ?? [])]
-  for (const d of DURCH) if (zu.includes(d)) fehler.push(`Wand auf dem Durchgang ${d}`)
-  const eltern = [0, 1, 2, 3, 4, 5]
-  const w = (i: number): number => (eltern[i] === i ? i : (eltern[i] = w(eltern[i])))
-  for (const k of INNEN) if (!zu.includes(k)) {
-    const [a, c] = k.split('-').map(Number)
-    eltern[w(a)] = w(c)
-  }
-  if (new Set([0, 1, 2, 3, 4, 5].map(w)).size > 1) fehler.push('Plätze hängen innen nicht zusammen')
-  return fehler
-}
-
-/**
- * Prüft ein Brett mit dem festen Netz: Alle freien Plätze müssen in einer Zone liegen, also jeder Kern, jede Turbine,
- * das Endlager und der Lagerhof. Und es muss einen freien Uferplatz geben, an dem Wasser ankommt. Das Netz muss von dort erreichbar sein.
- */
-export function pruefeBrett(b: Brett, fest: Set<number>): string[] {
-  const fehler: string[] = []
-  const z = zonen(b)
-  const frei = Array.from({ length: plaetzeZahl(b) }, (_, p) => p).filter((p) => !fest.has(p))
-  const groesse = new Map<number, number>()
-  for (const p of frei) groesse.set(z[p], (groesse.get(z[p]) ?? 0) + 1)
-  const haupt = [...groesse.entries()].sort((x, y) => y[1] - x[1])[0]?.[0]
-  const abseits = frei.filter((p) => z[p] !== haupt)
-  if (abseits.length) fehler.push(`Plätze abseits: ${abseits.join(', ')}`)
-  if (!frei.some((p) => b.ufer[p] && z[p] === haupt)) fehler.push('Kein freier Uferplatz')
-  const netz = [...fest]
-  if (netz.length && !netz.some((t) => offeneNachbarn(b, t).some((q) => !fest.has(q) && z[q] === haupt))) fehler.push('Das Netz ist eingemauert')
-  return fehler
 }

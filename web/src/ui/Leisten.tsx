@@ -97,6 +97,15 @@ export function Ansage({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null
             className="textknopf"
             onClick={(e) => {
               e.stopPropagation()
+              spiel.weiter()
+            }}
+          >
+            Weiter
+          </button>
+          <button
+            className="textknopf"
+            onClick={(e) => {
+              e.stopPropagation()
               spiel.ueberspringen()
             }}
           >
@@ -210,7 +219,7 @@ export function Fuss({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; 
           <span className="lang">Schicht übergeben</span>
           <span className="kurz">Übergeben</span>
         </button>
-        <button className={`knopf haupt ende-knopf ${muss ? 'matt' : ''} ${(tipp?.knopf === 'runde' || leer) && !gesperrt ? 'zeigt' : ''}`} disabled={gesperrt} onClick={spiel.beendeRunde}>
+        <button className={`knopf haupt ende-knopf ${muss ? 'matt' : ''} ${leer && !gesperrt ? 'zeigt' : ''}`} disabled={gesperrt} onClick={spiel.beendeRunde}>
           Runde beenden
         </button>
       </div>

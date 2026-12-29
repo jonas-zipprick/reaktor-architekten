@@ -16,7 +16,7 @@ const zeichen = (s: GameState, p: number): string => {
 const bild = (s: GameState) => {
   const b = s.brett
   for (let r = 0; r < b.hoehe; r++) {
-    let z = r % 2 ? '  ' : ''
+    let z = ''
     for (let c = 0; c < b.breite; c++) z += zeichen(s, r * b.breite + c)
     console.log('   ' + z)
   }

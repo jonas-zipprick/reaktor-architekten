@@ -21,15 +21,6 @@ export type Ort = number | Ablage
 
 export type Balken = 'dicht' | 'tauscher'
 
-export interface TeilLage {
-  /** Name des Brettteils, z. B. „K1“. */
-  id: string
-  seite: string
-  /** Lage im Raster der Teile, in Teilen gezählt. */
-  x: number
-  y: number
-}
-
 export interface Brett {
   breite: number
   hoehe: number
@@ -37,16 +28,13 @@ export interface Brett {
   kern: boolean[]
   /** Unterste Reihe: Wasser kühlt dort ab. */
   ufer: boolean[]
-  /** Kante „a-b“ mit a < b. */
+  /** Gesperrte Kante „a-b“ mit a < b. Leer, solange das Büro keine Wand setzt. */
   balken: Record<string, Balken>
-  /** Gedruckte Löcher in Wänden. Für die Regeln sind sie offene Kanten, hier stehen sie nur fürs Zeichnen. */
   loecher: string[]
-  /** Plätze des Endlagerteils und des ummauerten Lagerhofs, zum Einfärben. */
   endlager: boolean[]
   lagerhof: boolean[]
-  /** Turbinen sitzen auf einer Ecke zwischen drei Plätzen. */
-  turbinen: number[][]
-  teile: TeilLage[]
+  /** Turbinenplätze. Dampf daneben oder darauf gibt einmal je Runde ab. */
+  turbinen: number[]
 }
 
 export type Phase = 'spiel' | 'uebergabe' | 'ende'
@@ -99,6 +87,24 @@ export interface Balance {
   startkapital: number
   /** Anteil des Vermögens, den eine Kernschmelze kostet, in Prozent. */
   kernschmelzProzent: number
+  /** Spielfeldbreite einer neuen Partie. */
+  breite: number
+  hoehe: number
+  /** Mindestunterschied, ab dem zwei gleiche Würfel 1 übertragen. */
+  waermeDiff: number
+  /** Höchstens so viel wird bei einer Kanteninteraktion übertragen. */
+  waermeMenge: number
+  /** 0 würfelt den W8, 1 bis 8 legt ihn fest. */
+  w8Fest: number
+  /** Wärme, die Uran bei einer Interaktion höchstens abgibt. */
+  quellenWaerme: number
+  /** Einzelne Interaktionen. 0 schaltet sie ab. */
+  wasserTausch: number
+  uranWasser: number
+  uranUran: number
+  stabWirkung: number
+  frequenzTausch: number
+  turbineWirkung: number
 }
 
 export interface LogEntry {
@@ -174,8 +180,8 @@ export interface GameState {
   stats: Stats
   ende: EndInfo | null
   begonnen: number
-  /** Würfel, die die letzte Welle erhöht hat. Im nächsten Zug geben sie einen Platz weiter. */
-  welleWeiter: { wasser: number[]; frequenz: number[] }
+  /** W8 der zuletzt beendeten Runde. Vor dem Rundenende bleibt er leer. */
+  letzterW8: number | null
 }
 
 export interface Zug {
@@ -209,6 +215,11 @@ export interface Step {
   muenzen?: boolean[]
   wirkungen?: Wirkung[]
   konten?: Record<number, Konto>
+  /** Gewürfelter W8, erst ab dem Wurf sichtbar. */
+  w8?: number
+  phase?: string
+  linie?: number[]
+  paar?: [number, number]
 }
 
 export type Result<T = GameState> = { ok: true; state: T; text?: string } | { ok: false; grund: string }

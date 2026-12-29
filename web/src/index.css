@@ -334,6 +334,36 @@ p {
   cursor: grabbing;
 }
 
+.w8-zahl {
+  font-family: var(--titel);
+  font-size: 0.42px;
+  fill: #2b2420;
+}
+
+.w8-pfeil {
+  font-size: 0.28px;
+  fill: #f4efe4;
+}
+
+.w8-wurf {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: w8wurf 0.55s ease;
+}
+
+@keyframes w8wurf {
+  from { transform: rotate(-18deg) scale(0.7); }
+  to { transform: rotate(0) scale(1); }
+}
+
+.stueck.waerme {
+  animation: waerme 0.45s ease;
+}
+
+@keyframes waerme {
+  50% { filter: brightness(1.25); }
+}
+
 .brett-svg {
   grid-column: 1 / -1;
   grid-row: 1;

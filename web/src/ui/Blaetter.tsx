@@ -1,5 +1,4 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { seiteVon, teilPlan } from '../game/brett.ts'
 import { DEFAULT_BALANCE } from '../game/config.ts'
 import type { GameState, LogEntry, Stueck } from '../game/types.ts'
 import type { InfoZiel } from './Brett.tsx'
@@ -41,7 +40,7 @@ const LEGENDE: { z: Stueck; name: string; text: string }[] = [
   { z: { teil: 'uran', wert: 3, verseucht: false }, name: 'Uran', text: TEIL_TEXT.uran },
   { z: { teil: 'elektrizitaet', wert: 3, verseucht: false }, name: 'Frequenz', text: TEIL_TEXT.elektrizitaet },
   { z: { teil: 'stab', wert: 4, verseucht: false }, name: 'Kontrollstab', text: TEIL_TEXT.stab },
-  { z: { teil: 'wasser', wert: 2, verseucht: true }, name: 'Grüne Scheibe', text: 'Liegt unter einem Teil und heißt: verseucht. Am Rundenende verseucht es alles direkt daneben, außer Uran, Stäben und Verbrauchern. Uran verseucht immer. Wände und Wärmetauscher halten die Verseuchung auf, Löcher nicht. Der Rand des Reaktorkerns hält sie nicht auf.' },
+  { z: { teil: 'wasser', wert: 2, verseucht: true }, name: 'Grüne Scheibe', text: 'Liegt unter einem Teil und heißt: verseucht. Am Rundenende verseucht es die vier Nachbarn, außer Uran, Stäben und Verbrauchern. Uran verseucht immer. Der Rand des Reaktorkerns hält die Verseuchung nicht auf.' },
   { z: { teil: 'netz', wert: 3, verseucht: false }, name: 'Verbraucher', text: TEIL_TEXT.netz },
 ]
 
@@ -54,16 +53,16 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Ziel.</b> Alle bedienen nacheinander dasselbe Kraftwerk. Angeschlossene Verbraucher würfeln jede Runde. Nur wer Leistung bekommt, zahlt seinen Wurf in die Schichtkasse, und erst die Übergabe macht sie zu deinem Geld. Wer am Schalter sitzt, wenn der Kern schmilzt, verliert die Schichtkasse und die Hälfte seines Vermögens. Am Ende gewinnt, wer am meisten hat.
         </p>
         <p>
-          <b>Das Brett.</b> Ein großes Sechseckgitter aus Brettteilen, auch Lager, Endlager und Netz liegen darauf. Auf jedem Platz liegt höchstens ein Teil. Dichte Wände schirmen ab, ein Loch in der Wand lässt alles durch, ein Wärmetauscher nur die Wasserwelle. Der Reaktorkern ist gelb, sein Rand hält die Verseuchung nicht auf. Die unterste Reihe kühlt Wasser am Rundenende. Darunter fließt der Fluss. Alle Plätze haben dieselbe Grundfarbe. Turbinen sitzen auf Ecken zwischen drei Plätzen. Das Netzteil hat keine Wand. Zu Beginn liegt ein Frequenzwürfel mit 1 an einer Turbine, noch getrennt von den Verbrauchern. Auf der Lehranlage liegen zwei Verbraucher im Endlager und zwei weiter unten, sonst liegen die Verbraucher auf dem Netzteil. Gewöhnliche Teile lassen vier Durchgänge am Rand offen, Endlager und Lagerhof haben Löcher. Deshalb hängt jedes Brett zusammen.
+          <b>Das Brett.</b> Ein quadratisches Raster. Jeder Platz hat höchstens vier Nachbarn: Norden, Osten, Süden und Westen. Diagonalen zählen nicht. Auf jedem Platz liegt höchstens ein Würfel. Der Reaktorkern ist markiert, sein Rand hält die Verseuchung nicht auf. Die Turbine sitzt auf einem Platz. Die unterste Reihe kühlt Wasser am Rundenende. Darunter fließt der Fluss.
         </p>
         <p>
-          <b>Start.</b> Die Partie beginnt in der normalen Spielphase. {s?.szenario === 'lehre' ? 'Auf der Lehranlage liegen nur die Verbraucher schon auf dem Brett. Uran und Stäbe liegen in der Kiste, Wasser holt man aus dem Fluss, Frequenzwürfel aus dem Vorrat.' : `${b.uran} Uran mit 1 und ${b.staebe} Kontrollstäbe auf 1 liegen schon auf dem Brett, so wie das Level es festlegt.`} Zwei Uran, die sich erreichen, heben sich. Ein Stab auf 1 dazwischen verbindet nichts. Frequenzwürfel und weitere Verbraucher bleiben im Vorrat, bis du sie legst. Jedes Legen kostet einen Handgriff.
+          <b>Start.</b> Die Partie beginnt in der normalen Spielphase. Angeschlossene Verbraucher haben ihren Bedarf schon gewürfelt. {s?.szenario === 'lehre' ? 'Auf der Lehranlage liegen nur die Verbraucher schon auf dem Brett, in den Ecken. Uran und Stäbe liegen in der Kiste, Wasser holt man aus dem Fluss, Frequenzwürfel aus dem Vorrat.' : `${b.uran} Uran mit 1 und ${b.staebe} Kontrollstäbe auf 1 liegen schon auf dem Brett.`} Der W8 wird erst geworfen, wenn du die Runde beendest. Vorher ist die Richtung unbekannt.
         </p>
         <p>
-          <b>Handgriffe.</b> Ein Handgriff trägt ein Teil: erst antippen, dann den Zielort antippen. Wasser, Uran und Stäbe bleiben in ihrer Zone. Wasser aus dem Fluss, ein Frequenzwürfel oder ein Verbraucher darf auf jeden freien Platz. Ein Frequenzwürfel startet bei 1. Berührt er beim Legen direkt einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht. Ein zurückgelegter Würfel folgt beim neuen Legen derselben Regel. Einen Stab verstellen kostet auch einen Handgriff. Du hast {b.handgriffe} Handgriffe je Runde, ab der vierten Runde einer Schicht einen weniger, nie unter {b.minHandgriffe}.
+          <b>Handgriffe.</b> Ein Handgriff trägt ein Teil: erst antippen, dann den Zielort antippen. Jeder freie Platz ist erlaubt, auch ungünstige Lagen. Ein Frequenzwürfel startet bei 1. Berührt er beim Legen direkt einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht. Einen Stab verstellen kostet auch einen Handgriff. Du hast {b.handgriffe} Handgriffe je Runde, ab der vierten Runde einer Schicht einen weniger, nie unter {b.minHandgriffe}.
         </p>
         <p>
-          <b>Kontrollstäbe.</b> Ein Stab ist eine Obergrenze. Zwei Uran, die denselben Stab berühren, sind über ihn verbunden und heben sich, aber keines steigt über den Stabwert. Kann eines deshalb nicht steigen, geht der Anstieg auf das andere, höchstens bis zum Stabwert. Uran direkt nebeneinander hält er nicht auf, das schaukelt sich bis {b.maxWert} hoch. Auf 1 lässt er nichts durch. Ohne Impuls kühlt Uran um {b.uranKuehlung}, auch wenn es über einen Stab verbunden ist, sofern der Stab niedriger ist als mindestens eines der Uran. Ist der Stab nicht niedriger als die Uranwürfel, bleibt das verbundene Uran stehen. Wer durch den umgeleiteten Anstieg gestiegen ist, kühlt nicht, und die Wärmeabgabe nimmt diesen Anstieg in derselben Runde nicht zurück, auch wenn das hebende Uran schon mindestens den Stabwert zeigt.
+          <b>Kontrollstäbe.</b> Ein Stab ist eine Obergrenze. Zwei Uran, die denselben Stab berühren, sind über ihn verbunden und steigen höchstens bis zum Stabwert. Kann eines deshalb nicht steigen, geht der Anstieg auf das andere, höchstens bis zum Stabwert. Uran direkt nebeneinander hält er nicht auf. Auf 1 verbindet er nichts. Ohne Impuls kühlt Uran um {b.uranKuehlung}, außer der Stab ist nicht niedriger als das Uran und ein zweites Uran berührt denselben Stab.
         </p>
         <p>
           <b>Ende.</b> Jedes Uran, das in einer Runde mindestens einen Impuls bekommt, zählt einen Brennstoffpunkt. Je {b.brennstoffTeiler} Punkte wird eine Einheit Brennstoff verbraucht, der Rest bleibt liegen. Der Vorrat reicht {b.brennstoff} Einheiten. Ist er leer, fährt das Werk nach dieser Runde herunter und es wird abgerechnet. Sind alle Verbraucher zerstört, endet die Partie ebenso und wird ohne Strafe abgerechnet. Vorher endet die Partie, wenn der Kern schmilzt, beim {b.schadenGrenze}. Schadensmarker, oder wenn die Natur verseucht ist: Von den grünen Scheiben im Fluss zeigen beim Wurf mehr als {b.umweltGrenze} Kopf. Wer am Schalter sitzt, verliert dann.
@@ -71,15 +70,11 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
       </section>
       <h3>Das passiert am Rundenende</h3>
       <ol className="ablauf">
-        <li><b>Uranreaktion.</b> Jedes erreichbare Uran hebt das andere um {b.uranSchub}, höchstens bis {b.maxWert}. Über einen Stab steigt Uran nicht über den Stabwert. Ein blockierter Anstieg geht auf das andere verbundene Uran, höchstens bis zum Stabwert. Ohne Impuls kühlt Uran um {b.uranKuehlung}, nicht unter {b.minWert}. Verbundenes Uran kühlt, wenn der Stab niedriger ist als mindestens eines der Uran. Sonst bleibt es stehen. Wer durch den umgeleiteten Anstieg gestiegen ist, kühlt nicht, und die Wärmeabgabe nimmt diesen Anstieg in derselben Runde nicht zurück, auch wenn das hebende Uran schon mindestens den Stabwert zeigt.</li>
-        <li><b>Uran am Maximum.</b> Uran auf {b.maxWert} bleibt stehen. Jeder weitere Heizimpuls gibt einen Schadensmarker. Die Wärme geht nicht ins Wasser. Beim {b.schadenGrenze}. Marker schmilzt der Kern.</li>
-        <li><b>Wasser am Uran.</b> Uran hebt berührtes Wasser höchstens bis auf den eigenen Wert, aber nur wenn das Uran höher ist. Uran 6 neben Wasser 1 setzt das Wasser auf 6. Uran 1 hebt Wasser 1 nicht. Uran senkt Wasser nie. Gibt es Wärme ab, sinkt es um die Stufen, um die die berührten Wasserwürfel in diesem Schritt steigen, nicht unter 1. Uran 4, das zwei Wärme abgibt, wird Uran 2. Ohne Abgabe bleibt der Wert. Die Erhöhung gilt einmal und verteilt sich auf mehrere niedrigere Wasser so gleichmäßig wie möglich, zuerst auf das kühlste. Ein Wärmetauscher trägt diese Änderung nicht. Die Änderung läuft sofort durch das Wasser weiter, auch durch einen Wärmetauscher, in einem Zug aber nur zum direkt angrenzenden Wasser. Im nächsten Zug kann der neu erwärmte Würfel einen Platz weitergeben. Erwärmt ein Wasser dabei ein benachbartes Wasser, kühlt es selbst um die Stufen, um die der Nachbar wirklich steigt, bei mehreren Nachbarn um die Summe. Wasser fällt dabei nicht unter 1. Die Wärme wandert.</li>
-        <li><b>Turbinen.</b> Dampf ab 2 gibt {b.turbinenLeistung} ab und hebt den niedrigsten Frequenzwürfel auf einem der drei Plätze dieser Turbine. Ein Würfel daneben steigt dadurch nicht. Ohne Platz an der Frequenz wird kein Dampf verbraucht. Verseuchter Dampf verseucht den Würfel, den er hebt. Vom gesunkenen Dampf läuft keine Wasserwelle. Von den erhöhten Frequenzwürfeln läuft die Änderung sofort weiter, in einem Zug aber nur zum direkt angrenzenden Würfel. Im nächsten Zug kann der neu erhöhte Würfel einen Platz weitergeben. Erhöht ein Frequenzwürfel dabei einen Nachbarn, sinkt er selbst um die Stufen, um die der Nachbar wirklich steigt, bei mehreren Nachbarn um die Summe, nicht unter 1.</li>
-        <li><b>Verbraucherbedarf.</b> Jeder Verbraucher, der einen Frequenzwürfel berührt, würfelt 1 bis 6. Wer keinen berührt, würfelt nicht. Die Würfel drehen sich kurz. Der Wurf ist in der Vorschau noch unbekannt.</li>
-        <li><b>Verbraucher an der Frequenz.</b> Direkt nach dem Wurf senkt jeder angeschlossene Verbraucher die Frequenz insgesamt um 1, aber nur wenn er mindestens eins niedriger ist. Berührt er mehrere höhere Würfel, sinkt nur der höchste, bei gleichem Wert der kleinere Platz. Gleiche Werte ändern nichts. Er hebt nie. Wer mindestens einen Würfel senkt, zahlt seinen Wurf. Ein Würfel ändert sich dabei höchstens einmal. Die Senkung startet keine Frequenzwelle. Der Nachbar des gesenkten Würfels bleibt unverändert.</li>
-        <li><b>Verbraucherschäden.</b> Wer danach eine Frequenz von {b.zerstoerungUnten} oder {b.zerstoerungOben} berührt, ist zerstört. Zwischenwerte während der Runde zerstören nicht.</li>
-        <li><b>Ufer.</b> Wasser in der untersten Reihe kühlt um 1. Verseuchtes Wasser bringt eine grüne Scheibe in den Fluss. Die Kühlung startet keine Wasserwelle. Der Nachbar des gekühlten Würfels bleibt unverändert.</li>
-        <li><b>Verseuchung.</b> Uran und verseuchte Teile verseuchen empfängliche Nachbarn über offene Kanten, eine Kante je Runde. Wände und Wärmetauscher halten sie auf. Uran, Stäbe und Verbraucher bleiben frei.</li>
+        <li><b>W8.</b> Nach den Handgriffen zeigt der W8 zwei Richtungen. Zuerst die eine Achse, dann die andere. Jede gemeinsame Kante kommt genau einmal dran. Änderungen gelten sofort und wirken auf die nächste Kante. Leere Felder unterbrechen den Austausch. Es gibt keine zweite Welle.</li>
+        <li><b>Wasser.</b> Die Augenzahl ist nur die Temperatur. Zwei benachbarte Wasser tauschen {b.waermeMenge}, wenn der Unterschied mindestens {b.waermeDiff} ist. 6 neben 1 wird 5 und 2. 4 neben 3 bleibt stehen. Die Summe bleibt gleich.</li>
+        <li><b>Uran und Stab.</b> Zwei Uran direkt nebeneinander heben sich um {b.uranSchub}, wenn ihre Kante drankommt. Über einen Stab gilt der Stabwert als Obergrenze. Auf {b.maxWert} gibt ein weiterer Impuls einen Schadensmarker. Beim {b.schadenGrenze}. Marker schmilzt der Kern. Uran gibt an kälteres Wasser höchstens {b.quellenWaerme} Wärme je Kante ab und sinkt um dieselbe Zahl, nicht unter {b.minWert}.</li>
+        <li><b>Danach.</b> Uran ohne Impuls kühlt um {b.uranKuehlung}. Dampf ab 2 an der Turbine gibt {b.turbinenLeistung} ab und hebt den niedrigsten Frequenzwürfel auf der Turbine oder direkt daneben, einmal je Dampf. Dann senkt jeder angeschlossene Verbraucher die höchste höhere Frequenz um 1 und zahlt seinen schon gewürfelten Bedarf. Frequenz {b.zerstoerungUnten} oder {b.zerstoerungOben} zerstört den Verbraucher daneben. Wasser in der untersten Reihe kühlt um 1.</li>
+        <li><b>Verseuchung.</b> Uran und verseuchte Teile verseuchen empfängliche Nachbarn, eine Kante je Runde. Uran, Stäbe und Verbraucher bleiben frei.</li>
         <li><b>Natur.</b> Liegen mehr als {b.umweltGrenze} grüne Scheiben im Fluss, werden sie geworfen. Mehr Kopf als {b.umweltGrenze} verlieren die Partie.</li>
         <li><b>Brennstoff.</b> Die gesammelten Impulse verbrauchen Brennstoff. Kernschmelze und Natur gehen einer normalen Abrechnung vor.</li>
       </ol>
@@ -155,24 +150,8 @@ export function Lieferschein({ s, onZu }: { s: GameState; onZu: () => void }) {
   return (
     <Blatt titel="Lieferschein" onZu={onZu}>
       <p>
-        {s.szenario === 'zufall'
-          ? 'Zwölf Brettteile, verdeckt gemischt und mit einer zufälligen Seite nach oben gelegt. Was wo liegt, entscheidet, wo Dampf und Strom hinkommen und wo das Lager sicher ist.'
-          : 'Neun Brettteile, immer gleich gelegt. Der Wärmetauscher rechts am Kern gibt die Wärme an die Turbine weiter, ohne sie zu verseuchen.'}
-        {' Uran und Stäbe liegen schon auf dem Brett.'}
+        Quadratisches Brett, {s.brett.breite} mal {s.brett.hoehe} Plätze. Jeder Platz hat vier Nachbarn. Die Turbine liegt auf Platz {s.brett.turbinen.join(', ') || 'keinem'}. Uran und Stäbe liegen schon auf dem Brett. Ein Frequenzwürfel liegt an der Turbine.
       </p>
-      <ul className="lieferliste">
-        {s.brett.teile.map((t) => {
-          const seite = seiteVon(t)
-          return (
-            <li key={t.id}>
-              <b>
-                {teilPlan(t.id)?.name}, Seite {seite?.name}
-              </b>{' '}
-              {seite?.text}
-            </li>
-          )
-        })}
-      </ul>
       <button className="knopf haupt gross" onClick={onZu}>
         Empfang bestätigen
       </button>

@@ -1,4 +1,6 @@
-import { offeneNachbarn, wasserNachbarn } from './brett.ts'
+import { kantenDerRichtung, RICHTUNG_TEXT, W8_PHASEN } from './ausbreitung.ts'
+import { offeneNachbarn } from './brett.ts'
+import { neuerKontext, werteKante } from './interaktion.ts'
 import { nextInt } from './rng.ts'
 import type { GameState, Konto, LogEntry, Step, Stueck, Wirkung } from './types.ts'
 import { cloneState } from './zuege.ts'
@@ -9,83 +11,29 @@ export interface Lauf {
   geschmolzen: number | null
   verseucht: boolean
   konten: Record<number, Konto>
+  kanten: number
 }
 
-type Zeile = Step['zeilen'][number]
+export interface TaktOpt {
+  leise?: boolean
+  wurf?: boolean
+  /** Festes W8, sonst gilt der Bürowert oder der Wurf. */
+  w8?: number
+  /** Nur eine Achse, für das Büro. */
+  nurPhase?: 0 | 1
+  /** Nur die beiden Ausbreitungsphasen, ohne Turbine, Ufer und Abrechnung. */
+  nurAusbreitung?: boolean
+  abVerseuchung?: boolean
+}
 
 const istWasser = (z: Stueck | null | undefined): z is Stueck => z?.teil === 'wasser'
-const istUran = (z: Stueck | null | undefined): z is Stueck => z?.teil === 'uran'
 const istFreq = (z: Stueck | null | undefined): z is Stueck => z?.teil === 'elektrizitaet'
 
 export const frequenzOrte = (s: GameState): number[] => s.plaetze.flatMap((z, p) => (z?.teil === 'elektrizitaet' ? [p] : []))
 export const verbraucherOrte = (s: GameState): number[] => s.plaetze.flatMap((z, p) => (z?.teil === 'netz' ? [p] : []))
 
-/** Eine Turbine sitzt auf einer Ecke. Sie berührt nur die drei Plätze dieser Ecke. */
-export function beruehrtTurbine(ecke: number[], p: number): boolean {
-  return ecke.includes(p)
-}
-
-/** Zwei Uran, die denselben Stab berühren, sind über ihn verbunden. Der Stabwert ändert diese Verbindung nicht. */
-export function uranUeberStab(s: GameState, p: number, plaetze = s.plaetze): boolean {
-  if (!istUran(plaetze[p])) return false
-  for (const q of offeneNachbarn(s.brett, p)) {
-    if (plaetze[q]?.teil !== 'stab') continue
-    if (offeneNachbarn(s.brett, q).some((r) => r !== p && istUran(plaetze[r]))) return true
-  }
-  return false
-}
-
-/**
- * Verbundenes Uran bleibt ohne Impuls stehen, solange ein verbindender Stab nicht niedriger ist
- * als mindestens eines der Uran, die diesen Stab berühren. Ist der Stab niedriger, kühlt das Uran.
- */
-export function stabHaeltKuehlung(s: GameState, p: number, plaetze = s.plaetze): boolean {
-  if (!istUran(plaetze[p])) return false
-  for (const q of offeneNachbarn(s.brett, p)) {
-    if (plaetze[q]?.teil !== 'stab') continue
-    const andere = offeneNachbarn(s.brett, q).filter((r) => r !== p && istUran(plaetze[r]))
-    if (!andere.length) continue
-    const stab = plaetze[q]!.wert
-    const niedriger = stab < plaetze[p]!.wert || andere.some((r) => stab < plaetze[r]!.wert)
-    if (!niedriger) return true
-  }
-  return false
-}
-
-/** Uran, das Uran auf p in diesem Takt erreicht. Jedes Quell-Uran zählt höchstens einmal. Stab auf 1 lässt nichts durch. */
-export function uranQuellen(s: GameState, p: number, plaetze = s.plaetze): number[] {
-  const out = new Set<number>()
-  for (const q of offeneNachbarn(s.brett, p)) {
-    if (istUran(plaetze[q])) out.add(q)
-    if (plaetze[q]?.teil !== 'stab' || plaetze[q]!.wert <= s.balance.minWert) continue
-    for (const r of offeneNachbarn(s.brett, q)) {
-      if (r !== p && istUran(plaetze[r])) out.add(r)
-    }
-  }
-  return [...out].sort((a, b) => a - b)
-}
-
-interface Stoss {
-  von: number
-  deckel: number
-  stab: number | null
-}
-
-/** Nachbaruran hebt bis zum Maximum. Uran nur über einen Stab hebt höchstens bis zu diesem Stabwert. */
-function uranStoesse(s: GameState, p: number, plaetze: (Stueck | null)[]): Stoss[] {
-  const out = new Map<number, Stoss>()
-  for (const q of offeneNachbarn(s.brett, p)) {
-    if (istUran(plaetze[q])) out.set(q, { von: q, deckel: s.balance.maxWert, stab: null })
-    if (plaetze[q]?.teil !== 'stab' || plaetze[q]!.wert <= s.balance.minWert) continue
-    const deckel = plaetze[q]!.wert
-    for (const r of offeneNachbarn(s.brett, q)) {
-      if (r === p || !istUran(plaetze[r])) continue
-      const alt = out.get(r)
-      if (alt?.stab === null) continue
-      if (!alt || deckel > alt.deckel) out.set(r, { von: r, deckel, stab: q })
-    }
-  }
-  return [...out.values()].sort((a, b) => a.von - b.von)
+export function beruehrtTurbine(turbine: number, p: number, s: GameState): boolean {
+  return p === turbine || offeneNachbarn(s.brett, turbine).includes(p)
 }
 
 class Laufbuch {
@@ -97,490 +45,188 @@ class Laufbuch {
     this.s = s
     this.leise = leise
   }
-
-  konto(p: number, start: number): Konto {
-    const k = this.konten[p] ?? { start, ende: start, teile: [] }
-    this.konten[p] = k
-    return k
+  konto(p: number, start: number): void {
+    if (!this.konten[p]) this.konten[p] = { start, ende: start, teile: [] }
   }
-
   aendere(p: number, text: string, d: number): void {
     const z = this.s.plaetze[p]
     if (!z || d === 0) return
-    const k = this.konto(p, z.wert - d)
-    k.teile.push({ text, d })
-    k.ende = z.wert
+    this.konto(p, z.wert - d)
+    this.konten[p].teile.push({ text, d })
+    this.konten[p].ende = z.wert
   }
-
-  /** Die Welle gehört zur vorherigen Änderung und bekommt keinen eigenen Schritt. */
-  welleDazu(zeilen: Zeile[], orte: number[], wirkungen: Wirkung[]): void {
-    for (const z of zeilen) this.log(z.text, z.ton)
-    if (this.leise) return
-    const letzt = this.steps.at(-1)
-    if (!letzt) return
-    letzt.zeilen.push(...zeilen)
-    letzt.orte = [...new Set([...letzt.orte, ...orte])]
-    letzt.wirkungen = [...(letzt.wirkungen ?? []), ...wirkungen]
-    letzt.nachher = cloneState(this.s)
-    letzt.konten = structuredClone(this.konten)
-  }
-
-  schritt(titel: string, zeilen: Zeile[], orte: number[], treffer: number[] = [], wirkungen: Wirkung[] = [], muenzen?: boolean[]): void {
-    if (zeilen.length === 0) zeilen = [{ text: 'Nichts geschehen.', ton: 'info' }]
-    for (const z of zeilen) this.log(z.text, z.ton)
-    if (this.leise) return
-    this.steps.push({
-      titel,
-      zeilen,
-      orte: [...new Set(orte)],
-      treffer: [...new Set(treffer)],
-      nachher: cloneState(this.s),
-      wirkungen,
-      konten: structuredClone(this.konten),
-      ...(muenzen ? { muenzen } : {}),
-    })
-  }
-
-  log(text: string, ton: LogEntry['ton']): void {
-    this.s.log.push({ runde: this.s.runde, text, ton })
-    if (this.s.log.length > 400) this.s.log.splice(0, this.s.log.length - 400)
+  schritt(schritt: Step): void {
+    for (const z of schritt.zeilen) {
+      this.s.log.push({ runde: this.s.runde, text: z.text, ton: z.ton })
+      if (this.s.log.length > 400) this.s.log.splice(0, this.s.log.length - 400)
+    }
+    if (!this.leise) this.steps.push(schritt)
   }
 }
 
-const merke = (s: GameState, text: string) => {
-  s.kette.push(`Runde ${s.runde}: ${text}`)
-  if (s.kette.length > 12) s.kette.splice(0, s.kette.length - 12)
+export function wuerfleW8(s: GameState): number {
+  if (s.balance.w8Fest >= 1 && s.balance.w8Fest <= 8) return s.balance.w8Fest
+  return 1 + nextInt(s, 8)
 }
 
-function phaseBedarf(s: GameState, buch: Laufbuch, wurf: boolean): void {
-  const orte: number[] = []
-  let n = 0
+/** Angeschlossene Verbraucher würfeln zu Rundenbeginn, vor den Spieleraktionen. */
+export function wuerfleBedarf(s: GameState): void {
   for (const p of verbraucherOrte(s)) {
-    const verbunden = offeneNachbarn(s.brett, p).some((q) => istFreq(s.plaetze[q]))
-    if (!verbunden) continue
-    n++
+    if (!offeneNachbarn(s.brett, p).some((q) => istFreq(s.plaetze[q]))) continue
+    s.plaetze[p]!.wert = 1 + nextInt(s, 6)
+  }
+}
+
+function schrittVon(s: GameState, titel: string, text: string, orte: number[], extra: Partial<Step> = {}): Step {
+  return {
+    titel,
+    zeilen: text ? [{ text, ton: 'info' }] : [],
+    orte,
+    treffer: [],
+    nachher: cloneState(s),
+    ...extra,
+  }
+}
+
+function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: Set<number>, nurPhase?: 0 | 1): number {
+  const phasen = W8_PHASEN[w8]
+  const liste = nurPhase === undefined ? [0, 1] : [nurPhase]
+  let kanten = 0
+  const gesehen = new Set<string>()
+  const kontext = neuerKontext()
+  for (const i of liste) {
+    const richtung = phasen[i]
+    const kantenPhase = kantenDerRichtung(s.brett.breite, s.brett.hoehe, richtung)
+    buch.schritt(schrittVon(s, RICHTUNG_TEXT[richtung], `${RICHTUNG_TEXT[richtung]}.`, [], { w8, phase: RICHTUNG_TEXT[richtung] }))
+    for (const kante of kantenPhase) {
+      const key = kante.a < kante.b ? `${kante.a}-${kante.b}` : `${kante.b}-${kante.a}`
+      if (gesehen.has(key)) throw new Error(`Kante ${key} doppelt.`)
+      gesehen.add(key)
+      kanten++
+      const vorher = s.plaetze.map((z) => (z ? z.wert : null))
+      const wirk = werteKante(s, kante.a, kante.b, kontext)
+      if (wirk.schaden) s.schaden += wirk.schaden
+      for (const p of wirk.gestiegen) gestiegen.add(p)
+      for (const p of wirk.geaendert) {
+        const alt = vorher[p]
+        const neu = s.plaetze[p]?.wert
+        if (alt !== null && neu !== undefined && neu !== alt) buch.aendere(p, wirk.text, neu - alt)
+      }
+      if (!wirk.text && !s.plaetze[kante.a] && !s.plaetze[kante.b]) continue
+      if (!wirk.text) continue
+      buch.schritt({
+        titel: 'Kante',
+        zeilen: [{ text: wirk.text, ton: wirk.schaden ? 'schlimm' : 'info' }],
+        orte: [kante.a, kante.b, ...wirk.geaendert],
+        treffer: wirk.schaden ? wirk.geaendert : [],
+        nachher: cloneState(s),
+        wirkungen: [{ von: kante.a, nach: kante.b, art: 'wasser' }],
+        konten: structuredClone(buch.konten),
+        w8,
+        phase: RICHTUNG_TEXT[richtung],
+        linie: kante.linie,
+        paar: [kante.a, kante.b],
+      })
+    }
+  }
+  return kanten
+}
+
+function phaseUranKuehlung(s: GameState, buch: Laufbuch, gestiegen: Set<number>): void {
+  const orte: number[] = []
+  s.plaetze.forEach((z, p) => {
+    if (z?.teil !== 'uran' || gestiegen.has(p) || z.wert <= s.balance.minWert) return
+    const stabHaelt = offeneNachbarn(s.brett, p).some((q) => {
+      const stab = s.plaetze[q]
+      if (stab?.teil !== 'stab') return false
+      const andere = offeneNachbarn(s.brett, q).some((r) => r !== p && s.plaetze[r]?.teil === 'uran')
+      return andere && stab.wert >= z.wert
+    })
+    if (stabHaelt) return
+    z.wert -= s.balance.uranKuehlung
+    if (z.wert < s.balance.minWert) z.wert = s.balance.minWert
+    buch.aendere(p, 'ohne Anstieg', -s.balance.uranKuehlung)
     orte.push(p)
-    if (!wurf) continue
-    const wert = 1 + nextInt(s, 6)
-    const alt = s.plaetze[p]!.wert
-    s.plaetze[p]!.wert = wert
-    buch.konto(p, alt)
-    buch.konten[p].ende = wert
-    buch.konten[p].teile.push({ text: `würfelt ${wert}`, d: wert - alt })
-  }
-  const zeilen: Zeile[] = n
-    ? [{ text: wurf ? `${n} angeschlossene Verbraucher würfeln ihren Bedarf.` : `${n} angeschlossene Verbraucher würfeln gleich. Der Wurf ist noch unbekannt.`, ton: 'info' }]
-    : []
-  buch.schritt('Verbraucherbedarf', zeilen, orte)
+  })
+  if (orte.length) buch.schritt(schrittVon(s, 'Uran', `${orte.length} Uran kühlt ab.`, orte, { konten: structuredClone(buch.konten) }))
 }
 
-function phaseUran(s: GameState, buch: Laufbuch): { impulse: Map<number, number>; gehalten: Map<number, number> } {
-  const vorher = s.plaetze.map((z) => (z ? { ...z } : null))
-  const impulse = new Map<number, number>()
-  const hub = new Map<number, number>()
-  const gehalten = new Map<number, number>()
+function phaseTurbine(s: GameState, buch: Laufbuch): void {
+  if (!s.balance.turbineWirkung) return
   const wirk: Wirkung[] = []
   const orte: number[] = []
-  let steigt = 0
-  let kuehlt = 0
-  const schub = s.balance.uranSchub
-  const start = (p: number) => vorher[p]!.wert
-  const schon = (p: number) => hub.get(p) ?? 0
-  const nimm = (p: number, deckel: number): boolean => {
-    if (start(p) + schon(p) + schub > Math.min(deckel, s.balance.maxWert)) return false
-    hub.set(p, schon(p) + schub)
-    impulse.set(p, (impulse.get(p) ?? 0) + 1)
-    return true
-  }
-  const blockiert: { ziel: number; stoss: Stoss }[] = []
-  vorher.forEach((z, p) => {
-    if (!istUran(z)) return
-    impulse.set(p, 0)
-    buch.konto(p, z.wert)
-    for (const stoss of uranStoesse(s, p, vorher)) {
-      if (stoss.stab === null) {
-        wirk.push({ von: stoss.von, nach: p, art: 'uran' })
-        if (!nimm(p, s.balance.maxWert) && start(p) + schon(p) >= s.balance.maxWert) impulse.set(p, (impulse.get(p) ?? 0) + 1)
-        continue
-      }
-      wirk.push({ von: stoss.stab, nach: p, art: 'stab' })
-      if (z.wert >= stoss.deckel) blockiert.push({ ziel: p, stoss })
-      else if (nimm(p, stoss.deckel)) {
-        if (vorher[stoss.von]!.wert >= stoss.deckel) gehalten.set(p, z.wert)
-      } else if (start(p) + schon(p) >= s.balance.maxWert) impulse.set(p, (impulse.get(p) ?? 0) + 1)
-    }
-  })
-  for (const { stoss } of blockiert) {
-    if (nimm(stoss.von, stoss.deckel)) {
-      gehalten.set(stoss.von, start(stoss.von))
-      wirk.push({ von: stoss.stab!, nach: stoss.von, art: 'stab' })
+  const gegeben = new Set<number>()
+  for (const t of s.brett.turbinen) {
+    const nah = [t, ...offeneNachbarn(s.brett, t)]
+    const dampf = nah.filter((p) => istWasser(s.plaetze[p]) && s.plaetze[p]!.wert >= 2 && !gegeben.has(p)).sort((a, b) => a - b)
+    const freq = nah.filter((p) => istFreq(s.plaetze[p]) && s.plaetze[p]!.wert < s.balance.maxWert).sort((a, b) => s.plaetze[a]!.wert - s.plaetze[b]!.wert || a - b)
+    for (const p of dampf) {
+      const ziel = freq.find((f) => s.plaetze[f]!.wert < s.balance.maxWert)
+      if (ziel === undefined) break
+      gegeben.add(p)
+      s.plaetze[p]!.wert -= s.balance.turbinenLeistung
+      s.plaetze[ziel]!.wert += s.balance.turbinenLeistung
+      if (s.plaetze[p]!.verseucht) s.plaetze[ziel]!.verseucht = true
+      buch.aendere(p, 'Turbine', -s.balance.turbinenLeistung)
+      buch.aendere(ziel, 'Turbine', s.balance.turbinenLeistung)
+      wirk.push({ von: p, nach: ziel, art: 'turbine' })
+      orte.push(p, ziel)
     }
   }
-  vorher.forEach((z, p) => {
-    if (!istUran(z)) return
-    const n = impulse.get(p) ?? 0
-    const u = s.plaetze[p] as Stueck
-    if (n > 0) {
-      s.brennstoffRest += 1
-      const ziel = z.wert + schon(p)
-      if (ziel > s.balance.maxWert) {
-        u.wert = s.balance.maxWert
-        buch.aendere(p, `+${schon(p)} durch Uran, bleibt auf ${s.balance.maxWert}`, s.balance.maxWert - z.wert)
-      } else if (ziel !== z.wert) {
-        u.wert = ziel
-        buch.aendere(p, `+${ziel - z.wert} durch Uran`, ziel - z.wert)
-      }
-      if (u.wert !== z.wert) {
-        steigt++
-        orte.push(p)
-      }
-    } else if (z.wert > s.balance.minWert && !stabHaeltKuehlung(s, p, vorher)) {
-      u.wert = Math.max(s.balance.minWert, z.wert - s.balance.uranKuehlung)
-      buch.aendere(p, `−${z.wert - u.wert} ohne Impuls`, u.wert - z.wert)
-      kuehlt++
-      orte.push(p)
-    }
-  })
-  const zeilen: Zeile[] = []
-  if (steigt) zeilen.push({ text: `${steigt} Uran ${steigt === 1 ? 'steigt' : 'steigen'}.`, ton: 'info' })
-  if (kuehlt) zeilen.push({ text: `${kuehlt} Uran ${kuehlt === 1 ? 'kühlt' : 'kühlen'} ab.`, ton: 'info' })
-  buch.schritt('Uranreaktion', zeilen, orte, [], wirk)
-  return { impulse, gehalten }
+  if (orte.length) buch.schritt(schrittVon(s, 'Turbinen', 'Dampf an der Turbine hebt die Frequenz.', orte, { wirkungen: wirk, konten: structuredClone(buch.konten) }))
 }
 
-function phaseUeberschuss(s: GameState, buch: Laufbuch, impulse: Map<number, number>): void {
-  const b = s.balance
-  const treffer: number[] = []
-  let schaden = 0
-  ;[...impulse.keys()].sort((a, c) => a - c).forEach((p) => {
-    const n = impulse.get(p) ?? 0
-    if (n <= 0 || !istUran(s.plaetze[p])) return
-    const start = buch.konten[p]?.start ?? s.plaetze[p]!.wert
-    const frei = Math.max(0, b.maxWert - start)
-    const hebungen = b.uranSchub > 0 ? Math.min(n, Math.floor(frei / b.uranSchub)) : 0
-    const extra = n - hebungen
-    for (let i = 0; i < extra; i++) {
-      schaden++
-      s.schaden += 1
-      treffer.push(p)
-    }
-  })
-  const zeilen: Zeile[] = []
-  if (schaden) {
-    zeilen.push({ text: `${schaden} Heizimpuls${schaden === 1 ? '' : 'e'} über ${b.maxWert}. Schadensmarker ${s.schaden} von ${b.schadenGrenze}.`, ton: 'schlimm' })
-    merke(s, `${schaden} Schadensmarker, weil Uran am Maximum weiter erhitzt wurde.`)
-  }
-  buch.schritt('Uran am Maximum', zeilen, treffer, treffer)
-}
-
-/** Ein Punkt nach dem anderen geht an den gerade niedrigsten Würfel. Bei gleichem Wert zuerst der kleinere Platz. */
-function verteileHoch(plaetze: number[], start: Map<number, number>, budget: number, deckel: number): Map<number, number> {
-  const stand = new Map(plaetze.map((p) => [p, start.get(p)!]))
-  for (let i = 0; i < budget; i++) {
-    let ziel = -1
-    for (const p of plaetze) {
-      const wert = stand.get(p)!
-      if (wert >= deckel) continue
-      if (ziel < 0 || wert < stand.get(ziel)! || (wert === stand.get(ziel) && p < ziel)) ziel = p
-    }
-    if (ziel < 0) break
-    stand.set(ziel, stand.get(ziel)! + 1)
-  }
-  return stand
-}
-
-/** Uran hebt berührtes Wasser bis auf den eigenen Wert, nur wenn es höher ist. Die Erhöhung gilt einmal und verteilt sich auf die niedrigeren Wasserwürfel, Stufe für Stufe auf den gerade kühlsten. Danach sinkt das Uran um die Wärme, die seine berührten Wasserwürfel in diesem Schritt wirklich bekommen, nicht unter 1. */
-function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>, gehalten: Map<number, number>): void {
-  const vorher = s.plaetze.map((z) => (z ? { ...z } : null))
-  const zug = new Map<number, number>()
-  const gaben = new Map<number, Map<number, number>>()
-  const wirk: Wirkung[] = []
+function phaseVerbraucher(s: GameState, buch: Laufbuch): void {
   const orte: number[] = []
-  vorher.forEach((z, u) => {
-    if (!istUran(z)) return
-    const heizwert = gehalten.get(u) ?? z.wert
-    const wasser = offeneNachbarn(s.brett, u)
-      .filter((p) => istWasser(vorher[p]) && vorher[p]!.wert < heizwert && vorher[p]!.wert < s.balance.maxWert)
-      .sort((a, c) => a - c)
-    if (!wasser.length) return
-    const start = new Map(wasser.map((p) => [p, vorher[p]!.wert]))
-    const budget = heizwert - Math.min(...wasser.map((p) => vorher[p]!.wert))
-    const stand = verteileHoch(wasser, start, budget, Math.min(heizwert, s.balance.maxWert))
-    const gabe = new Map<number, number>()
-    for (const p of wasser) {
-      const d = stand.get(p)! - vorher[p]!.wert
-      if (d <= 0) continue
-      gabe.set(p, d)
-      zug.set(p, (zug.get(p) ?? 0) + d)
-      wirk.push({ von: u, nach: p, art: 'uran' })
-      orte.push(u, p)
-    }
-    if (gabe.size) gaben.set(u, gabe)
-  })
-  const bekommen = new Map<number, number>()
-  let rauf = 0
-  for (const p of [...zug.keys()].sort((a, c) => a - c)) {
-    const alt = s.plaetze[p]!.wert
-    const neu = Math.min(s.balance.maxWert, alt + zug.get(p)!)
-    const d = neu - alt
-    bekommen.set(p, Math.max(0, d))
-    if (d <= 0) continue
-    s.plaetze[p]!.wert = neu
-    geaendert.add(p)
-    buch.aendere(p, `+${d} durch Uran`, d)
-    rauf++
+  let gezahlt = 0
+  for (const kunde of verbraucherOrte(s).sort((a, b) => a - b)) {
+    const ziele = offeneNachbarn(s.brett, kunde)
+      .filter((p) => istFreq(s.plaetze[p]) && s.plaetze[p]!.wert > s.plaetze[kunde]!.wert && s.plaetze[p]!.wert > s.balance.minWert)
+      .sort((a, b) => s.plaetze[b]!.wert - s.plaetze[a]!.wert || a - b)
+    const ziel = ziele[0]
+    if (ziel === undefined) continue
+    s.plaetze[ziel]!.wert -= 1
+    buch.aendere(ziel, 'durch Verbraucher', -1)
+    s.schichtkasse += s.plaetze[kunde]!.wert
+    gezahlt += s.plaetze[kunde]!.wert
+    orte.push(kunde, ziel)
   }
-  let runter = 0
-  for (const u of [...gaben.keys()].sort((a, c) => a - c)) {
-    const gabe = gaben.get(u)!
-    let waerme = 0
-    for (const [p, geplant] of gabe) {
-      const summe = zug.get(p) ?? 0
-      const wirklich = bekommen.get(p) ?? 0
-      waerme += summe > 0 ? Math.round((geplant * wirklich) / summe) : 0
-    }
-    if (waerme <= 0) continue
-    const uran = s.plaetze[u]
-    if (!istUran(uran)) continue
-    const alt = uran.wert
-    uran.wert = Math.max(s.balance.minWert, alt - waerme)
-    const d = uran.wert - alt
-    if (d === 0) continue
-    buch.aendere(u, `−${-d} durch abgegebene Wärme`, d)
-    orte.push(u)
-    runter++
-  }
-  const zeilen: Zeile[] = []
-  if (rauf) zeilen.push({ text: `${rauf} Wasser ${rauf === 1 ? 'steigt' : 'steigen'} durch Uran.`, ton: 'info' })
-  if (runter) zeilen.push({ text: `${runter} Uran ${runter === 1 ? 'gibt' : 'geben'} Wärme ab und ${runter === 1 ? 'sinkt' : 'sinken'}.`, ton: 'info' })
-  buch.schritt('Wasser am Uran', zeilen, orte, [], wirk)
-}
-
-/** Ein erhöhter Würfel zieht nur seine direkten Nachbarn um 1 zu sich. Eine Senkung startet keine Welle. Der gebende Würfel sinkt um die Stufen, um die die Nachbarn wirklich steigen, nicht unter 1. Die Änderung wandert einen Platz je Zug und entsteht nicht zusätzlich. */
-function welle(
-  s: GameState,
-  buch: Laufbuch,
-  geaendert: Set<number>,
-  passt: (z: Stueck | null | undefined) => boolean,
-  nachbarnVon: (p: number) => number[],
-  art: Wirkung['art'],
-  satz: string,
-  eigenerTitel?: string,
-): number[] {
-  const b = s.balance
-  const wirk: Wirkung[] = []
-  const orte: number[] = []
-  const erreicht: number[] = []
-  const rand = [...geaendert].sort((a, c) => a - c)
-  const kandidaten = new Map<number, { von: number; diff: number }>()
-  for (const von of rand) {
-    const quelle = s.plaetze[von]
-    if (!passt(quelle)) continue
-    for (const nach of nachbarnVon(von)) {
-      if (!passt(s.plaetze[nach]) || geaendert.has(nach)) continue
-      const diff = Math.abs(quelle!.wert - s.plaetze[nach]!.wert)
-      if (diff === 0) continue
-      const alt = kandidaten.get(nach)
-      if (!alt || diff > alt.diff || (diff === alt.diff && von < alt.von)) kandidaten.set(nach, { von, diff })
-    }
-  }
-  const gaben = new Map<number, number>()
-  for (const nach of [...kandidaten.keys()].sort((a, c) => a - c)) {
-    const zug = kandidaten.get(nach)!
-    const quelle = s.plaetze[zug.von]!.wert
-    const wert = s.plaetze[nach]!.wert
-    const d = wert < quelle ? 1 : -1
-    const neu = wert + d
-    if (neu < b.minWert || neu > b.maxWert) continue
-    if (d > 0) {
-      const gegeben = gaben.get(zug.von) ?? 0
-      if (quelle - gegeben <= b.minWert) continue
-      gaben.set(zug.von, gegeben + 1)
-    }
-    s.plaetze[nach]!.wert = neu
-    geaendert.add(nach)
-    buch.aendere(nach, d > 0 ? `+1 von ${zug.von}` : `−1 zu ${zug.von}`, d)
-    wirk.push({ von: zug.von, nach, art })
-    orte.push(zug.von, nach)
-    if (d > 0) erreicht.push(nach)
-  }
-  for (const [von, summe] of [...gaben.entries()].sort((a, c) => a[0] - c[0])) {
-    const z = s.plaetze[von]
-    if (!z || summe <= 0) continue
-    const alt = z.wert
-    z.wert = Math.max(b.minWert, alt - summe)
-    const d = z.wert - alt
-    if (d === 0) continue
-    buch.aendere(von, `−${-d} an Nachbarn`, d)
-    orte.push(von)
-  }
-  if (wirk.length) {
-    const zeilen = [{ text: satz, ton: 'info' as const }]
-    if (eigenerTitel) buch.schritt(eigenerTitel, zeilen, orte, [], wirk)
-    else buch.welleDazu(zeilen, orte, wirk)
-  }
-  return erreicht
-}
-
-const WASSER_WELLE = 'Nur ein erhöhter Wasserwürfel gibt die Änderung weiter, in diesem Zug nur zu den direkt angrenzenden Wasserwürfeln, auch durch einen Wärmetauscher. Eine Senkung startet keine Welle. Erwärmt ein Wasser dabei ein benachbartes Wasser, kühlt es selbst um die Stufen, um die der Nachbar wirklich steigt. Im nächsten Zug kann der neu erwärmte Würfel einen Platz weitergeben.'
-const FREQUENZ_WELLE = 'Nur ein erhöhter Frequenzwürfel gibt die Änderung weiter, in diesem Zug nur zu den direkt angrenzenden Frequenzwürfeln. Eine Senkung startet keine Welle. Erhöht ein Frequenzwürfel dabei einen Nachbarn, sinkt er selbst um die Stufen, um die der Nachbar wirklich steigt. Im nächsten Zug kann der neu erhöhte Würfel einen Platz weitergeben.'
-
-function phaseWelle(s: GameState, buch: Laufbuch, art: 'wasser' | 'frequenz', geaendert: Set<number>, eigenerTitel?: string): void {
-  const wasser = art === 'wasser'
-  const erreicht = welle(
-    s,
-    buch,
-    geaendert,
-    wasser ? istWasser : istFreq,
-    (p) => (wasser ? wasserNachbarn(s.brett, p) : offeneNachbarn(s.brett, p)),
-    art,
-    wasser ? WASSER_WELLE : FREQUENZ_WELLE,
-    eigenerTitel,
-  )
-  s.welleWeiter[art].push(...erreicht)
-}
-
-function nimmWeiter(s: GameState, ziel: Set<number>, orte: number[], passt: (z: Stueck | null | undefined) => boolean): void {
-  for (const p of orte) if (passt(s.plaetze[p])) ziel.add(p)
-}
-
-function phaseTurbine(s: GameState, buch: Laufbuch): { wasser: Set<number>; frequenz: Set<number> } {
-  const b = s.balance
-  const wasserVor = s.plaetze.map((z) => (istWasser(z) ? z.wert : null))
-  const freqVor = s.plaetze.map((z) => (istFreq(z) ? z.wert : null))
-  const freqRaum = new Map<number, number>()
-  freqVor.forEach((w, p) => {
-    if (w !== null) freqRaum.set(p, b.maxWert - w)
-  })
-  type Angebot = { wasser: number; turbine: number; freq: number }
-  const angebote: Angebot[] = []
-  s.brett.turbinen.forEach((ecke, ti) => {
-    const freq = frequenzOrte(s).filter((p) => beruehrtTurbine(ecke, p))
-    for (const p of ecke) {
-      if ((wasserVor[p] ?? 0) < b.minWert + b.turbinenLeistung) continue
-      for (const f of freq) angebote.push({ wasser: p, turbine: ti, freq: f })
-    }
-  })
-  angebote.sort((a, c) => (freqVor[a.freq]! - freqVor[c.freq]!) || a.freq - c.freq || a.wasser - c.wasser || a.turbine - c.turbine)
-  const benutzt = new Set<number>()
-  const wasserGeaendert = new Set<number>()
-  const frequenzGeaendert = new Set<number>()
-  const wirk: Wirkung[] = []
-  const orte: number[] = []
-  let n = 0
-  for (const a of angebote) {
-    if (benutzt.has(a.wasser)) continue
-    if ((freqRaum.get(a.freq) ?? 0) < b.turbinenLeistung) continue
-    if ((wasserVor[a.wasser] ?? 0) - b.turbinenLeistung < b.minWert) continue
-    benutzt.add(a.wasser)
-    freqRaum.set(a.freq, (freqRaum.get(a.freq) ?? 0) - b.turbinenLeistung)
-    const w = s.plaetze[a.wasser]!
-    const f = s.plaetze[a.freq]!
-    w.wert -= b.turbinenLeistung
-    f.wert += b.turbinenLeistung
-    wasserGeaendert.add(a.wasser)
-    frequenzGeaendert.add(a.freq)
-    if (w.verseucht && !f.verseucht) f.verseucht = true
-    buch.aendere(a.wasser, `−${b.turbinenLeistung} durch Turbine`, -b.turbinenLeistung)
-    buch.aendere(a.freq, `+${b.turbinenLeistung} durch Turbine`, b.turbinenLeistung)
-    wirk.push({ von: a.wasser, nach: a.freq, art: 'turbine' })
-    orte.push(a.wasser, a.freq)
-    n++
-  }
-  buch.schritt('Turbinen', n ? [{ text: `${n} Dampf ${n === 1 ? 'gibt' : 'geben'} Wärme an die Frequenz ab.`, ton: 'gut' }] : [], orte, [], wirk)
-  return { wasser: wasserGeaendert, frequenz: frequenzGeaendert }
-}
-
-/** Verbraucher senken insgesamt um 1, nur Würfel, die mindestens eins höher sind. Die Senkung gilt einmal und geht an den höchsten solchen Würfel, bei gleichem Wert an den kleineren Platz. Sie heben nie. Ein Würfel ändert sich dabei höchstens einmal. */
-function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaendert: Set<number>): void {
-  const b = s.balance
-  const kunden = verbraucherOrte(s)
-    .filter((p) => offeneNachbarn(s.brett, p).some((q) => istFreq(s.plaetze[q])))
-    .sort((a, c) => a - c)
-  const wirk: Wirkung[] = []
-  const orte: number[] = []
-  let summe = 0
-  let versorgt = 0
-  for (const kunde of kunden) {
-    const ziel = s.plaetze[kunde]!.wert
-    let gewaehlt = -1
-    for (const q of offeneNachbarn(s.brett, kunde).filter((p) => istFreq(s.plaetze[p])).sort((a, c) => a - c)) {
-      if (geaendert.has(q)) continue
-      const wert = s.plaetze[q]!.wert
-      if (ziel >= wert || wert <= b.minWert) continue
-      if (gewaehlt < 0 || wert > s.plaetze[gewaehlt]!.wert || (wert === s.plaetze[gewaehlt]!.wert && q < gewaehlt)) gewaehlt = q
-    }
-    if (gewaehlt < 0) continue
-    s.plaetze[gewaehlt]!.wert -= 1
-    geaendert.add(gewaehlt)
-    buch.aendere(gewaehlt, `−1 durch Verbraucher ${ziel}`, -1)
-    wirk.push({ von: kunde, nach: gewaehlt, art: 'verbrauch' })
-    orte.push(kunde, gewaehlt)
-    versorgt++
-    if (wurf) summe += ziel
-  }
-  if (wurf && summe) {
-    s.schichtkasse += summe
-    s.players[s.aktiv].strom += summe
-    s.stats.strom += summe
-    s.stats.lieferungen += 1
-    if (s.stats.anfahrRunde === 0) s.stats.anfahrRunde = s.runde
-  } else if (versorgt && s.stats.anfahrRunde === 0 && wurf) {
-    s.stats.anfahrRunde = s.runde
-  }
-  const zeilen: Zeile[] = []
-  if (versorgt && wurf) zeilen.push({ text: `${versorgt} Verbraucher ${versorgt === 1 ? 'senkt' : 'senken'} die Frequenz um 1: +${summe} Rubel.`, ton: 'gut' })
-  else if (versorgt) zeilen.push({ text: `${versorgt} Verbraucher ${versorgt === 1 ? 'senkt' : 'senken'} die Frequenz um 1. Der neue Wurf ist noch unbekannt.`, ton: 'info' })
-  else if (kunden.length) zeilen.push({ text: 'Kein Verbraucher senkt die Frequenz.', ton: 'warn' })
-  buch.schritt('Verbraucher an der Frequenz', zeilen, orte, [], wirk)
-}
-
-function phaseZerstoerung(s: GameState, buch: Laufbuch): void {
-  const b = s.balance
-  const tot = verbraucherOrte(s).filter((p) => offeneNachbarn(s.brett, p).some((q) => istFreq(s.plaetze[q]) && (s.plaetze[q]!.wert <= b.zerstoerungUnten || s.plaetze[q]!.wert >= b.zerstoerungOben)))
+  if (orte.length) buch.schritt(schrittVon(s, 'Verbraucher an der Frequenz', `Verbraucher senken die Frequenz und zahlen ${gezahlt}.`, orte, { konten: structuredClone(buch.konten) }))
+  const tot = verbraucherOrte(s).filter((p) => offeneNachbarn(s.brett, p).some((q) => istFreq(s.plaetze[q]) && (s.plaetze[q]!.wert <= s.balance.zerstoerungUnten || s.plaetze[q]!.wert >= s.balance.zerstoerungOben)))
   for (const p of tot) {
     s.plaetze[p] = null
-    s.stats.zerstoert += 1
+    s.stats.zerstoert++
   }
-  buch.schritt('Verbraucherschäden', tot.length ? [{ text: `${tot.length} Verbraucher ${tot.length === 1 ? 'ist' : 'sind'} zerstört. Die Frequenz stand auf ${b.zerstoerungUnten} oder ${b.zerstoerungOben}.`, ton: 'schlimm' }] : [], tot, tot)
+  if (tot.length) buch.schritt(schrittVon(s, 'Verbraucherschäden', `${tot.length} Verbraucher zerstört.`, tot, { treffer: tot }))
 }
 
-function phaseUfer(s: GameState, buch: Laufbuch): Set<number> {
+function phaseUfer(s: GameState, buch: Laufbuch): void {
   const orte: number[] = []
-  const geaendert = new Set<number>()
-  let gruen = 0
   s.plaetze.forEach((z, p) => {
     if (!s.brett.ufer[p] || !istWasser(z) || z.wert <= s.balance.minWert) return
     z.wert -= 1
-    geaendert.add(p)
-    buch.aendere(p, '−1 am Ufer', -1)
+    if (z.verseucht) s.fluss.gruen += 1
+    buch.aendere(p, 'Ufer', -1)
     orte.push(p)
-    if (z.verseucht) {
-      s.fluss.gruen += 1
-      gruen++
-    }
   })
-  const zeilen: Zeile[] = orte.length ? [{ text: `Am Ufer kühlen ${orte.length} Wasser um 1 ab.`, ton: 'info' }] : []
-  if (gruen) zeilen.push({ text: `${gruen} grüne Scheibe${gruen === 1 ? '' : 'n'} gelangen in den Fluss.`, ton: 'warn' })
-  buch.schritt('Ufer', zeilen, orte)
-  return geaendert
+  if (orte.length) buch.schritt(schrittVon(s, 'Ufer', 'Wasser am Ufer kühlt.', orte, { konten: structuredClone(buch.konten) }))
 }
 
 function phaseVerseuchung(s: GameState, buch: Laufbuch): void {
   const neu = new Set<number>()
-  const wirk: Wirkung[] = []
   s.plaetze.forEach((z, p) => {
-    if (!z || !(z.verseucht || z.teil === 'uran')) return
+    if (!z || (z.teil !== 'uran' && !z.verseucht)) return
     for (const q of offeneNachbarn(s.brett, p)) {
       const y = s.plaetze[q]
       if (!y || y.verseucht || y.teil === 'uran' || y.teil === 'stab' || y.teil === 'netz') continue
       neu.add(q)
-      wirk.push({ von: p, nach: q, art: 'verseuchung' })
     }
   })
-  for (const q of [...neu].sort((a, b) => a - b)) s.plaetze[q]!.verseucht = true
-  s.stats.verseucht = s.plaetze.filter((z) => z?.verseucht).length
-  buch.schritt('Verseuchung', neu.size ? [{ text: `Verseuchung breitet sich aus: ${neu.size} Teil${neu.size === 1 ? '' : 'e'} bekommen eine grüne Scheibe.`, ton: 'warn' }] : [], [...neu], [], wirk)
+  for (const p of neu) s.plaetze[p]!.verseucht = true
+  if (neu.size) {
+    s.stats.verseucht += neu.size
+    buch.schritt(schrittVon(s, 'Verseuchung', `Verseuchung erreicht ${neu.size} Teil.`, [...neu], { treffer: [...neu] }))
+  }
 }
 
 export function naturRisiko(n: number, grenze = 4): number {
@@ -599,45 +245,35 @@ function phaseNatur(s: GameState, buch: Laufbuch, wurf: boolean): boolean {
   const n = s.fluss.gruen
   if (!wurf || n <= grenze) {
     const risiko = naturRisiko(n, grenze)
-    buch.schritt('Natur', risiko > 0 ? [{ text: `Im Fluss liegen ${n} grüne Scheiben. Der Wurf ist noch offen.`, ton: 'warn' }] : [], [])
+    if (risiko > 0) buch.schritt(schrittVon(s, 'Natur', `Im Fluss liegen ${n} grüne Scheiben. Der Wurf ist noch offen.`, []))
     return false
   }
   const muenzen = Array.from({ length: n }, () => nextInt(s, 2) === 1)
   const kopf = muenzen.filter(Boolean).length
   const verloren = kopf > grenze
-  const bild = muenzen.map((m) => (m ? '●' : '○')).join(' ')
-  const text = verloren
-    ? `Die Natur wirft ${n} grüne Scheiben: ${bild}. ${kopf} zeigen Kopf, mehr als ${grenze}. Die Gegend ist verseucht, die Partie ist verloren.`
-    : `Die Natur wirft ${n} grüne Scheiben: ${bild}. ${kopf} zeigen Kopf, höchstens ${grenze}. Noch einmal gut gegangen.`
-  if (verloren) merke(s, `Die Natur warf ${n} grüne Scheiben, ${kopf} zeigten Kopf.`)
-  buch.schritt('Natur', [{ text, ton: verloren ? 'schlimm' : 'warn' }], [], [], [], muenzen)
+  buch.schritt({
+    titel: 'Natur',
+    zeilen: [{ text: `Die Natur wirft ${n} grüne Scheiben. ${kopf} zeigen Kopf.`, ton: verloren ? 'schlimm' : 'warn' }],
+    orte: [],
+    treffer: [],
+    nachher: cloneState(s),
+    muenzen,
+  })
   return verloren
 }
 
-function phaseBrennstoff(s: GameState, buch: Laufbuch): number | null {
+function phaseBrennstoff(s: GameState, buch: Laufbuch, gestiegen: Set<number>): number | null {
+  s.brennstoffRest += gestiegen.size
   const teiler = Math.max(1, s.balance.brennstoffTeiler)
-  let verbraucht = 0
   while (s.brennstoffRest >= teiler) {
     s.brennstoffRest -= teiler
     s.stats.abbrand += 1
-    verbraucht++
   }
-  const zeilen: Zeile[] = []
-  if (verbraucht) zeilen.push({ text: `${verbraucht} Brennstoff verbraucht. Restimpulse ${s.brennstoffRest}.`, ton: 'warn' })
   const geschmolzen = s.schaden >= s.balance.schadenGrenze ? (s.plaetze.findIndex((z) => z?.teil === 'uran') ?? 0) : null
-  if (geschmolzen !== null) zeilen.push({ text: `${s.balance.schadenGrenze} Schadensmarker. Der Kern schmilzt.`, ton: 'schlimm' })
-  buch.schritt('Brennstoff', zeilen, geschmolzen !== null ? [geschmolzen] : [], geschmolzen !== null ? [geschmolzen] : [])
+  buch.schritt(schrittVon(s, 'Brennstoff', geschmolzen !== null ? 'Der Kern schmilzt.' : 'Brennstoff und Netz sind abgerechnet.', geschmolzen !== null ? [geschmolzen] : []))
   return geschmolzen
 }
 
-export interface TaktOpt {
-  leise?: boolean
-  wurf?: boolean
-  /** Ab Verseuchung weiterrechnen. Nur für einen alten Spielstand, der mitten im Legen gespeichert wurde. */
-  abVerseuchung?: boolean
-}
-
-/** Ein Simulationstakt. Dieselbe Funktion rechnet Vorschau und Rundenende. */
 export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
   const s = cloneState(s0)
   const leise = opt.leise ?? false
@@ -646,32 +282,40 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
   s.plaetze.forEach((z, p) => {
     if (z) buch.konto(p, z.wert)
   })
+  let kanten = 0
+  const gestiegen = new Set<number>()
   if (!opt.abVerseuchung) {
-    const weiter = { wasser: [...s.welleWeiter.wasser], frequenz: [...s.welleWeiter.frequenz] }
-    s.welleWeiter = { wasser: [], frequenz: [] }
-    const { impulse, gehalten } = phaseUran(s, buch)
-    phaseUeberschuss(s, buch, impulse)
-    const wasserGeaendert = new Set<number>()
-    phaseWasserUran(s, buch, wasserGeaendert, gehalten)
-    nimmWeiter(s, wasserGeaendert, weiter.wasser, istWasser)
-    phaseWelle(s, buch, 'wasser', wasserGeaendert, 'Wasser gibt Wärme weiter')
-    const turbine = phaseTurbine(s, buch)
-    const frequenzGeaendert = new Set(turbine.frequenz)
-    nimmWeiter(s, frequenzGeaendert, weiter.frequenz, istFreq)
-    phaseWelle(s, buch, 'frequenz', frequenzGeaendert)
-    phaseBedarf(s, buch, wurf)
-    const gesenkt = new Set<number>()
-    phaseVerbraucherZug(s, buch, wurf, gesenkt)
-    phaseZerstoerung(s, buch)
-    phaseUfer(s, buch)
+    const w8 = opt.w8 ?? wuerfleW8(s)
+    s.letzterW8 = w8
+    const phasen = W8_PHASEN[w8]
+    buch.schritt(schrittVon(s, 'W8', `W8 zeigt ${w8}: zuerst ${RICHTUNG_TEXT[phasen[0]]}, dann ${RICHTUNG_TEXT[phasen[1]]}.`, [], { w8, phase: RICHTUNG_TEXT[phasen[0]] }))
+    const vorherUran = s.plaetze.map((z) => (z?.teil === 'uran' ? z.wert : null))
+    kanten = phaseAusbreitung(s, buch, w8, gestiegen, opt.nurPhase)
+    s.plaetze.forEach((z, p) => {
+      if (z?.teil === 'uran' && vorherUran[p] !== null && z.wert > vorherUran[p]!) gestiegen.add(p)
+    })
+    if (opt.nurPhase === undefined && !opt.nurAusbreitung) {
+      phaseUranKuehlung(s, buch, gestiegen)
+      phaseTurbine(s, buch)
+      phaseVerbraucher(s, buch)
+      phaseUfer(s, buch)
+    }
   }
+  if (opt.nurPhase !== undefined || opt.nurAusbreitung) return { state: s, steps: buch.steps, geschmolzen: null, verseucht: false, konten: buch.konten, kanten }
   phaseVerseuchung(s, buch)
   const verseucht = phaseNatur(s, buch, wurf)
-  const geschmolzen = phaseBrennstoff(s, buch)
-  return { state: s, steps: buch.steps, geschmolzen, verseucht, konten: buch.konten }
+  const geschmolzen = phaseBrennstoff(s, buch, gestiegen)
+  return { state: s, steps: buch.steps, geschmolzen, verseucht, konten: buch.konten, kanten }
 }
 
-/** Summe der Würfelwerte einer Art, für Werterhaltungstests. */
+/** Eine einzelne Kante, für das Konstruktionsbüro. */
+export function eineKante(s0: GameState, a: number, b: number): { state: GameState; text: string } {
+  const s = cloneState(s0)
+  const wirk = werteKante(s, a, b)
+  if (wirk.schaden) s.schaden += wirk.schaden
+  return { state: s, text: wirk.text || 'Diese Kante tut nichts.' }
+}
+
 export function wertSumme(s: GameState, teil: Stueck['teil']): number {
   return s.plaetze.reduce((n, z) => n + (z?.teil === teil ? z.wert : 0), 0)
 }
@@ -680,7 +324,12 @@ export function freieNachbarn(s: GameState, p: number): number[] {
   return offeneNachbarn(s.brett, p).filter((q) => s.plaetze[q] === null)
 }
 
-/** Liegt irgendein Verbraucher an einer Frequenz? */
 export function versorgtMoeglich(s: GameState): boolean {
   return verbraucherOrte(s).some((p) => offeneNachbarn(s.brett, p).some((q) => istFreq(s.plaetze[q])))
 }
+
+export function uranQuellen(s: GameState, p: number): number[] {
+  return offeneNachbarn(s.brett, p).filter((q) => s.plaetze[q]?.teil === 'uran')
+}
+
+export type { LogEntry }

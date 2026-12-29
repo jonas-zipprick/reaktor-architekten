@@ -2,7 +2,6 @@
 import { neuePartie, rundeBeenden, uebergeben } from '../src/game/partie.ts'
 import { ziehe } from '../src/game/zuege.ts'
 import { istEingefuehrt, tipp } from '../src/ui/einfuehrung.ts'
-import { vorschau } from '../src/ui/useSpiel.ts'
 
 const partien = Number(process.argv[2] ?? 200)
 const laut = process.argv[3]
@@ -19,7 +18,7 @@ for (let i = 0; i < partien; i++) {
   let schritte = 0
   let gemeldet = false
   while (s.phase !== 'ende' && s.runde < 60 && schritte++ < 600) {
-    const t = tipp(s, s.phase === 'spiel' ? vorschau(s).schmilzt : false)
+    const t = tipp(s)
     if (laut === String(i)) console.log(`R${s.runde} HG${s.handgriffe} ${s.phase}`, t?.text ?? '(nichts)')
     if (!gemeldet && istEingefuehrt(s)) {
       gemeldet = true

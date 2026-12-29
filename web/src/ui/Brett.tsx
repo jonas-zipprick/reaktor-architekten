@@ -1,10 +1,11 @@
 import { useEffect, useRef, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
-import { balkenZwischen, nachbarn, ortVon, SONDERTEILE, teilPlan } from '../game/brett.ts'
-import type { Ablage, Brett as BrettT, GameState, Ort } from '../game/types.ts'
-import { beruehrtTurbine, verbunden } from '../game/runde.ts'
+import { RICHTUNG_TEXT, W8_PHASEN } from '../game/ausbreitung.ts'
+import { nachbarn } from '../game/brett.ts'
+import type { Ablage, GameState, Ort } from '../game/types.ts'
+import { verbunden } from '../game/runde.ts'
 import { quelleGrund } from '../game/zuege.ts'
 import { ABLAGE_TITEL, prozent, stueckName } from './erklaerung.ts'
-import { brettMass, ecke, mitte, sechseck, seite } from './geometrie.ts'
+import { brettMass, mitte } from './geometrie.ts'
 import { Scheibe, StueckBild, TurbineBild, Wuerfel, WuerfelDrehung } from './Stueck.tsx'
 import { ortKey, type Spiel } from './useSpiel.ts'
 
@@ -23,14 +24,11 @@ interface Props {
 }
 
 const FLUSS_HOEHE = 1.2
+const W8_TEXT: Record<number, [string, string]> = Object.fromEntries(Object.entries(W8_PHASEN).map(([w8, phasen]) => [w8, [RICHTUNG_TEXT[phasen[0]], RICHTUNG_TEXT[phasen[1]]]]))
 /** Ab dieser Fingerbewegung gilt die Geste als Ziehen, darunter als Tippen. */
 const ZUG_SCHWELLE = 28
 /** Ab hier bricht langes Drücken ab, noch bevor gezogen wird. */
 const LANG_SCHWELLE = 10
-
-function teilVon(b: BrettT, p: number): number {
-  return Math.floor(Math.floor(p / b.breite) / 2) * 100 + Math.floor((p % b.breite) / 3)
-}
 
 /** Fläche für Brett und Ablagen. Tippen, Ziehen, langes Drücken und Rechtsklick laufen hier zusammen. */
 export function Spielflaeche({ spiel, zeige, zeigt, onInfo, children }: Props & { children?: ReactNode }) {
@@ -176,11 +174,8 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
   const orte = new Set(schritt?.orte ?? [])
   const treffer = new Set(schritt?.treffer ?? [])
   const warn = new Set(!film && hand === null && s?.phase === 'spiel' ? (blick?.treffer ?? []) : [])
-  const kanten: { p: number; q: number }[] = []
-  for (let p = 0; p < n; p++) for (const q of nachbarn(b, p)) if (p < q) kanten.push({ p, q })
-
   return (
-    <svg className="brett-svg" viewBox={`-0.15 -0.15 ${w + 0.3} ${h + FLUSS_HOEHE + 0.4}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label="Spielbrett" style={{ aspectRatio: `${w + 0.3} / ${h + FLUSS_HOEHE + 0.4}` }}>
+    <svg className="brett-svg" viewBox={`-0.15 -1.15 ${w + 0.3} ${h + FLUSS_HOEHE + 1.4}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label="Spielbrett" style={{ aspectRatio: `${w + 0.3} / ${h + FLUSS_HOEHE + 1.4}` }}>
       <defs>
         <pattern id="wellen" width="0.6" height="0.32" patternUnits="userSpaceOnUse">
           <path d="M0 .2q.15-.1.3 0t.3 0" fill="none" stroke="#9cc9e6" strokeWidth=".04" />
@@ -197,51 +192,16 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
       {Array.from({ length: n }, (_, p) => {
         const m = mitte(b, p)
         const netz = zeige.plaetze[p]?.teil === 'netz'
-        const fuell = netz ? '#3a312b' : b.kern[p] ? '#e3d9a6' : b.endlager[p] ? '#d3cdbf' : b.lagerhof[p] ? '#e6dcc0' : '#f1e7cf'
-        return <polygon key={`f${p}`} points={sechseck(m.x, m.y, 0.97)} fill={fuell} stroke={netz ? '#1d1a17' : '#b19d74'} strokeWidth={0.03} />
-      })}
-      {/* Fugen der Brettteile. */}
-      {kanten.map(({ p, q }) => {
-        if (teilVon(b, p) === teilVon(b, q) || balkenZwischen(b, p, q)) return null
-        const k = seite(b, p, q)
-        return <line key={`t${p}-${q}`} {...k} stroke="#8f7a52" strokeWidth={0.05} strokeDasharray=".1 .08" pointerEvents="none" />
-      })}
-      {Object.entries(b.balken).map(([k, art]) => {
-        const [p, q] = k.split('-').map(Number)
-        const l = seite(b, p, q)
-        return (
-          <g key={`b${k}`} pointerEvents="none">
-            <line {...l} stroke="#1d1a17" strokeWidth={art === 'dicht' ? 0.24 : 0.2} strokeLinecap="round" />
-            <line {...l} stroke={art === 'dicht' ? '#6b4423' : '#d4622e'} strokeWidth={art === 'dicht' ? 0.15 : 0.11} strokeLinecap="round" strokeDasharray={art === 'tauscher' ? '.14 .09' : undefined} />
-          </g>
-        )
-      })}
-      {/* Löcher: eine Wand, die an dieser Kante offen ist. Zwei Mauerstümpfe und ein Pfeil hindurch. */}
-      {b.loecher.map((k) => {
-        const [p, q] = k.split('-').map(Number)
-        const l = seite(b, p, q)
-        const a = mitte(b, p)
-        const c = mitte(b, q)
-        const dx = (l.x2 - l.x1) * 0.22
-        const dy = (l.y2 - l.y1) * 0.22
-        const mx = (a.x + c.x) / 2
-        const my = (a.y + c.y) / 2
-        const ux = (c.x - a.x) * 0.16
-        const uy = (c.y - a.y) * 0.16
-        return (
-          <g key={`l${k}`} pointerEvents="none" className="loch">
-            <line x1={l.x1} y1={l.y1} x2={l.x1 + dx} y2={l.y1 + dy} stroke="#1d1a17" strokeWidth={0.24} strokeLinecap="round" />
-            <line x1={l.x2} y1={l.y2} x2={l.x2 - dx} y2={l.y2 - dy} stroke="#1d1a17" strokeWidth={0.24} strokeLinecap="round" />
-            <line x1={l.x1} y1={l.y1} x2={l.x1 + dx} y2={l.y1 + dy} stroke="#6b4423" strokeWidth={0.15} strokeLinecap="round" />
-            <line x1={l.x2} y1={l.y2} x2={l.x2 - dx} y2={l.y2 - dy} stroke="#6b4423" strokeWidth={0.15} strokeLinecap="round" />
-            <path d={`M${mx - ux} ${my - uy}L${mx + ux} ${my + uy}M${mx - ux * 0.2 - uy * 0.6} ${my - uy * 0.2 + ux * 0.6}L${mx + ux} ${my + uy}L${mx - ux * 0.2 + uy * 0.6} ${my - uy * 0.2 - ux * 0.6}`} fill="none" stroke="#6b4423" strokeWidth={0.06} strokeLinecap="round" strokeLinejoin="round" opacity=".75" />
-          </g>
-        )
+        const linie = schritt?.linie?.includes(p)
+        const paar = schritt?.paar?.includes(p)
+        const fuell = paar ? '#ffe08a' : linie ? '#f6e7b8' : netz ? '#3a312b' : b.kern[p] ? '#e3d9a6' : b.turbinen.includes(p) ? '#d5e4ea' : b.endlager[p] ? '#d3cdbf' : b.lagerhof[p] ? '#e6dcc0' : '#f1e7cf'
+        return <rect key={`f${p}`} x={m.x - 0.48} y={m.y - 0.48} width={0.96} height={0.96} rx={0.06} fill={fuell} stroke={netz ? '#1d1a17' : '#b19d74'} strokeWidth={0.03} />
       })}
       {Array.from({ length: n }, (_, p) => {
         const m = mitte(b, p)
         const z = zeige.plaetze[p]
         const alt = vorherFilm?.plaetze[p] ?? null
+        const paar = Boolean(schritt?.paar?.includes(p))
         const key = ortKey(p)
         const istZiel = ziele.has(key)
         const gehoben = hand === p
@@ -259,7 +219,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
         ].join(' ')
         return (
           <g key={`p${p}`} data-ort={p} className={klasse} role="button" tabIndex={film ? -1 : 0} aria-label={`${z ? stueckName(z) : 'Freier Platz'}${b.kern[p] ? ', Kern' : ''}${b.ufer[p] ? ', Ufer' : ''}`}>
-            <polygon points={sechseck(m.x, m.y, 0.97)} className="flaeche" />
+            <rect x={m.x - 0.48} y={m.y - 0.48} width={0.96} height={0.96} rx={0.06} className="flaeche" />
             {z?.teil === 'netz' && (
               <g transform={`translate(${m.x} ${m.y})`} className="stueck">
                 {dreh && alt?.teil === 'netz' && alt.wert !== z.wert ? <WuerfelDrehung key={`${film!.i}-${p}`} art="verbraucher" von={alt.wert} nach={z.wert} s={0.72} dauer={dreh} /> : <Wuerfel art="verbraucher" wert={z.wert} s={0.72} />}
@@ -271,9 +231,14 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
               </g>
             )}
             {z && z.teil !== 'netz' && (
-              <g transform={`translate(${m.x} ${m.y - (gehoben ? 0.12 : 0)})`} className="stueck">
+              <g transform={`translate(${m.x} ${m.y - (gehoben ? 0.12 : 0)})`} className={`stueck ${paar ? 'waerme' : ''}`}>
                 <StueckBild key={dreh ? `${film!.i}-${p}-${z.wert}` : p} z={z} s={0.78} vorher={dreh ? alt : null} dauer={dreh} />
               </g>
+            )}
+            {film && paar && alt && z && alt.wert !== z.wert && (
+              <text x={m.x} y={m.y - 0.55} textAnchor="middle" className={`delta ${z.wert > alt.wert ? 'rauf' : 'runter'}`}>
+                {z.wert > alt.wert ? `+${z.wert - alt.wert}` : `−${alt.wert - z.wert}`}
+              </text>
             )}
           </g>
         )
@@ -298,34 +263,32 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
           })}
         </g>
       )}
-      {b.turbinen.map((t, i) => {
-        const e = ecke(b, t)
-        const laeuft = t.some((p) => zeige.plaetze[p]?.teil === 'wasser' && zeige.plaetze[p]!.wert >= 2) && zeige.plaetze.some((z, p) => z?.teil === 'elektrizitaet' && beruehrtTurbine(t, p))
+      {b.turbinen.map((t) => {
+        const m = mitte(b, t)
+        const nah = [t, ...nachbarn(b, t)]
+        const laeuft = nah.some((p) => zeige.plaetze[p]?.teil === 'wasser' && zeige.plaetze[p]!.wert >= 2) && nah.some((p) => zeige.plaetze[p]?.teil === 'elektrizitaet')
         return (
-          <g key={`tu${i}`} transform={`translate(${e.x} ${e.y})`} pointerEvents="none">
-            <TurbineBild s={0.62} laeuft={laeuft} />
+          <g key={`tu${t}`} transform={`translate(${m.x} ${m.y + 0.32})`} pointerEvents="none">
+            <TurbineBild s={0.42} laeuft={laeuft} />
           </g>
         )
       })}
+      {film && schritt?.w8 && (
+        <g className="w8" pointerEvents="none">
+          <rect x={-0.1} y={-1.08} width={w + 0.2} height={0.95} rx={0.12} fill="#1d3330" />
+          <g transform="translate(0.55 -0.62)">
+          <g className="w8-wurf">
+            <rect x={-0.42} y={-0.42} width={0.84} height={0.84} rx={0.12} fill="#f4efe4" stroke="#3a312b" strokeWidth={0.05} />
+            <text textAnchor="middle" dominantBaseline="central" className="w8-zahl">{schritt.w8}</text>
+          </g>
+          </g>
+          <text x={1.2} y={-0.78} className="w8-pfeil">zuerst {W8_TEXT[schritt.w8]?.[0] ?? ''}</text>
+          <text x={1.2} y={-0.42} className="w8-pfeil">dann {W8_TEXT[schritt.w8]?.[1] ?? ''}</text>
+          {schritt.phase && <text x={w - 0.1} y={-0.42} textAnchor="end" className="w8-pfeil">{schritt.phase}</text>}
+        </g>
+      )}
       <Fluss zeige={zeige} spiel={spiel} zeigt={zeigt} y={h + 0.15} w={w} />
-      <TeilNamen b={b} />
     </svg>
-  )
-}
-
-function TeilNamen({ b }: { b: BrettT }) {
-  return (
-    <g pointerEvents="none">
-      {b.teile.map((t) => {
-        const m = mitte(b, ortVon(b.breite, t, 0))
-        const sonder = SONDERTEILE.includes(t.id)
-        return (
-          <text key={t.id} x={m.x - 0.72} y={m.y - 0.62} className={`teilname ${sonder ? 'sonder' : ''} ${t.id === 'N' ? 'hell' : ''}`}>
-            {sonder ? teilPlan(t.id)?.name.replace('teil', '') : t.id}
-          </text>
-        )
-      })}
-    </g>
   )
 }
 

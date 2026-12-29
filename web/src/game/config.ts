@@ -26,6 +26,18 @@ export const DEFAULT_BALANCE: Balance = {
   schadenGrenze: 5,
   startkapital: 10,
   kernschmelzProzent: 50,
+  breite: 6,
+  hoehe: 6,
+  waermeDiff: 2,
+  waermeMenge: 1,
+  w8Fest: 0,
+  quellenWaerme: 1,
+  wasserTausch: 1,
+  uranWasser: 1,
+  uranUran: 1,
+  stabWirkung: 1,
+  frequenzTausch: 1,
+  turbineWirkung: 1,
 }
 
 /** Was die Lehranlage anders hat als der Fünfjahresplan. */
@@ -40,6 +52,8 @@ export const LEHR_BALANCE: Partial<Balance> = {
 /** Was die Zweite Anlage anders hat als der Fünfjahresplan. */
 export const ZWEITE_BALANCE: Partial<Balance> = {
   brennstoff: 8,
+  breite: 8,
+  hoehe: 8,
 }
 
 export function mergeBalance(patch: unknown, basis: Balance = DEFAULT_BALANCE): Balance {
