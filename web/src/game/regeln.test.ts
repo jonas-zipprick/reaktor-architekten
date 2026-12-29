@@ -90,7 +90,7 @@ describe('Gitter', () => {
       expect(s.plaetze.filter((z) => z?.teil === 'netz').length).toBe(4)
       expect(s.plaetze.some((z, p) => z?.teil === 'netz' && offeneNachbarn(s.brett, p).some((q) => s.plaetze[q]?.teil === 'elektrizitaet'))).toBe(false)
       expect(s.stats.zerstoert).toBe(0)
-      expect(s.plaetze.filter((z) => z?.teil === 'elektrizitaet')).toHaveLength(1)
+      expect(s.plaetze.filter((z) => z?.teil === 'elektrizitaet')).toHaveLength(szenario === 'lehre' ? 0 : 1)
       expect(s.phase).toBe('aufbau')
     }
   })
@@ -158,19 +158,23 @@ describe('Simulation', () => {
     expect([n.plaetze[0]!.wert, n.plaetze[1]!.wert, n.plaetze[2]!.wert]).toEqual([6, 3, 1])
   })
 
-  it('ein Verbraucher senkt die Frequenz um 1 und hebt sie nie', () => {
+  it('ein Verbraucher senkt die Frequenz nur, wenn er mindestens eins niedriger ist', () => {
     const hoch = leer()
     hoch.plaetze[7] = st('netz', 6)
     hoch.plaetze[8] = st('elektrizitaet', 3)
-    expect(takt(hoch).plaetze[8]!.wert).toBe(2)
+    expect(takt(hoch).plaetze[8]!.wert).toBe(3)
     const runter = leer()
     runter.plaetze[7] = st('netz', 2)
     runter.plaetze[8] = st('elektrizitaet', 5)
     expect(takt(runter).plaetze[8]!.wert).toBe(4)
+    const knapp = leer()
+    knapp.plaetze[7] = st('netz', 4)
+    knapp.plaetze[8] = st('elektrizitaet', 5)
+    expect(takt(knapp).plaetze[8]!.wert).toBe(4)
     const gleich = leer()
     gleich.plaetze[7] = st('netz', 3)
     gleich.plaetze[8] = st('elektrizitaet', 3)
-    expect(takt(gleich).plaetze[8]!.wert).toBe(2)
+    expect(takt(gleich).plaetze[8]!.wert).toBe(3)
     const boden = leer()
     boden.plaetze[7] = st('netz', 4)
     boden.plaetze[8] = st('elektrizitaet', 1)
@@ -179,7 +183,7 @@ describe('Simulation', () => {
 
   it('nach dem Senken kann die Frequenzwelle einen niedrigeren Nachbarn wieder anheben', () => {
     const s = leer()
-    s.plaetze[7] = st('netz', 5)
+    s.plaetze[7] = st('netz', 2)
     s.plaetze[8] = st('elektrizitaet', 4)
     s.plaetze[9] = st('elektrizitaet', 2)
     const n = takt(s)
@@ -187,11 +191,35 @@ describe('Simulation', () => {
     expect(n.plaetze[9]!.wert).toBe(3)
   })
 
-  it('Uran hebt berührtes Wasser um 1, auch wenn das Wasser wärmer ist', () => {
-    const s = leer()
-    s.plaetze[7] = st('uran', 2)
-    s.plaetze[8] = st('wasser', 5)
-    expect(takt(s).plaetze[8]!.wert).toBe(6)
+  it('Uran hebt berührtes Wasser nur, wenn das Uran höher ist', () => {
+    const eins = leer()
+    eins.plaetze[7] = st('uran', 1)
+    eins.plaetze[8] = st('wasser', 1)
+    expect(takt(eins).plaetze[8]!.wert).toBe(1)
+    // Ohne Impuls kühlt Uran vorher um 1. Uran 3 steht beim Wasserzug deshalb auf 2.
+    const zwei = leer()
+    zwei.plaetze[7] = st('uran', 3)
+    zwei.plaetze[8] = st('wasser', 1)
+    const nachZwei = takt(zwei)
+    expect(nachZwei.plaetze[7]!.wert).toBe(2)
+    expect(nachZwei.plaetze[8]!.wert).toBe(2)
+    const gleich = leer()
+    gleich.plaetze[7] = st('uran', 3)
+    gleich.plaetze[8] = st('wasser', 2)
+    const nachGleich = takt(gleich)
+    expect(nachGleich.plaetze[7]!.wert).toBe(2)
+    expect(nachGleich.plaetze[8]!.wert).toBe(2)
+    const drei = leer()
+    drei.plaetze[6] = st('uran', 2)
+    drei.plaetze[7] = st('uran', 2)
+    drei.plaetze[8] = st('wasser', 2)
+    const nachDrei = takt(drei)
+    expect(nachDrei.plaetze[7]!.wert).toBe(3)
+    expect(nachDrei.plaetze[8]!.wert).toBe(3)
+    const waermer = leer()
+    waermer.plaetze[7] = st('uran', 3)
+    waermer.plaetze[8] = st('wasser', 5)
+    expect(takt(waermer).plaetze[8]!.wert).toBe(5)
     const voll = leer()
     voll.plaetze[7] = st('uran', 1)
     voll.plaetze[8] = st('wasser', 6)
@@ -200,7 +228,7 @@ describe('Simulation', () => {
 
   it('die Frequenzwelle dreht jeden erreichbaren Würfel einmal, auch bei Unterschied 1', () => {
     const s = leer()
-    s.plaetze[7] = st('netz', 5)
+    s.plaetze[7] = st('netz', 2)
     s.plaetze[8] = st('elektrizitaet', 4)
     s.plaetze[9] = st('elektrizitaet', 4)
     s.plaetze[10] = st('elektrizitaet', 3)
@@ -258,7 +286,7 @@ describe('Simulation', () => {
     s.plaetze[7] = st('netz', 6)
     s.plaetze[8] = st('elektrizitaet', 3)
     const n = takt(s)
-    expect(n.plaetze[8]!.wert).toBe(2)
+    expect(n.plaetze[8]!.wert).toBe(3)
   })
 
   it('Verseuchung geht je Takt nur eine Kante', () => {
@@ -315,11 +343,11 @@ describe('Simulation', () => {
 
   it('zwei Verbraucher an einem Frequenzwürfel: der kleinere Platz zieht zuerst, der Würfel nur einmal', () => {
     const s = leer()
-    s.plaetze[8] = st('elektrizitaet', 3)
-    s.plaetze[7] = st('netz', 4)
-    s.plaetze[9] = st('netz', 5)
+    s.plaetze[8] = st('elektrizitaet', 4)
+    s.plaetze[7] = st('netz', 2)
+    s.plaetze[9] = st('netz', 3)
     const n = takt(s)
-    expect(n.plaetze[8]!.wert).toBe(2)
+    expect(n.plaetze[8]!.wert).toBe(3)
     expect(n.plaetze[7]?.teil).toBe('netz')
     expect(n.plaetze[9]?.teil).toBe('netz')
   })
@@ -456,17 +484,18 @@ describe('Konstruktionen', () => {
 
   it('8 ein Netz ohne Kraftwerk zahlt nur, wenn der Verbraucher die Frequenz senkt', () => {
     const s = leer()
-    s.plaetze[7] = st('netz', 5)
-    s.plaetze[8] = st('elektrizitaet', 3)
+    s.plaetze[7] = st('netz', 2)
+    s.plaetze[8] = st('elektrizitaet', 6)
     const n = takt(s, true)
-    expect(n.plaetze[8]!.wert).toBe(2)
+    expect(n.plaetze[7]!.wert).toBe(5)
+    expect(n.plaetze[8]!.wert).toBe(5)
     expect(n.schichtkasse).toBe(5)
-    const boden = leer()
-    boden.plaetze[7] = st('netz', 3)
-    boden.plaetze[8] = st('elektrizitaet', 1)
-    const g = takt(boden, true)
+    const gleich = leer()
+    gleich.plaetze[7] = st('netz', 3)
+    gleich.plaetze[8] = st('elektrizitaet', 3)
+    const g = takt(gleich, true)
     expect(g.schichtkasse).toBe(0)
-    expect(g.plaetze[8]!.wert).toBe(1)
+    expect(g.plaetze[8]!.wert).toBe(3)
     const ohne = leer()
     ohne.plaetze[7] = st('netz', 3)
     const m = takt(ohne, true)
@@ -519,7 +548,9 @@ describe('Partie', () => {
   it('Lehranlage beginnt unvollständig und ohne zerstörte Verbraucher', () => {
     const s = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'l' })
     for (const p of LEHR.wasser) expect(s.plaetze[p]?.teil).toBe('wasser')
-    expect(s.plaetze[LEHR.elektrizitaet]).toMatchObject({ teil: 'elektrizitaet', wert: 3 })
+    expect(s.plaetze[LEHR.elektrizitaet]).toBeNull()
+    expect(s.plaetze.some((z) => z?.teil === 'elektrizitaet')).toBe(false)
+    expect(s.vorrat.netz).toBe(7)
     for (const p of LEHR.verbraucher) expect(s.plaetze[p]?.teil).toBe('netz')
     expect(s.stats.zerstoert).toBe(0)
     expect(s.kiste.uran).toBe(2)
@@ -540,8 +571,8 @@ describe('Partie', () => {
     expect(bruecke).toBe(false)
     expect(s.plaetze[0]).toBeNull()
     const kette = Array(s.plaetze.length).fill(99)
-    const lauf = [LEHR.elektrizitaet]
-    kette[LEHR.elektrizitaet] = 0
+    const lauf = [...s.brett.turbinen.flat()]
+    for (const p of lauf) kette[p] = 0
     while (lauf.length) {
       const p = lauf.shift()!
       for (const n of offeneNachbarn(s.brett, p)) {
@@ -576,7 +607,7 @@ describe('Partie', () => {
     expect(quelleGrund(s, 'vorrat')).toBeNull()
     expect(quelleGrund(s, 'fluss')).toMatch(/Lager/)
     expect(quelleGrund(s, 'vorrat-verbraucher')).toMatch(/Lager/)
-    expect(quelleGrund(s, LEHR.elektrizitaet)).toMatch(/Uran und Stäbe/)
+    expect(s.plaetze[LEHR.elektrizitaet]).toBeNull()
     const frei = s.plaetze.findIndex((z, p) => z === null && p !== 18 && p !== 19 && p !== 20)
     const gelegt = ziehe(s, { von: 'vorrat', nach: frei })
     if (!gelegt.ok) throw new Error(gelegt.grund)
@@ -595,24 +626,30 @@ describe('Partie', () => {
     expect(r.state.plaetze[7]?.teil).toBe('netz')
   })
 
-  it('ein neuer Frequenzwürfel übernimmt den höchsten berührten Frequenzwert', () => {
+  it('ein neuer Frequenzwürfel beginnt bei 1 und übernimmt die höchste Zahl daneben', () => {
     const s = leer()
-    s.vorrat.netz = 2
+    s.vorrat.netz = 3
     s.plaetze[7] = st('elektrizitaet', 2)
     s.plaetze[8] = st('elektrizitaet', 5)
     s.plaetze[15] = st('netz', 3)
     const r = ziehe(s, { von: 'vorrat', nach: 14 })
     if (!r.ok) throw new Error(r.grund)
     expect(r.state.plaetze[14]!.wert).toBe(5)
-    const allein = leer()
-    allein.vorrat.netz = 2
-    allein.plaetze[8] = st('netz', 6)
-    const n = ziehe(allein, { von: 'vorrat', nach: 7 })
+    const kunde = leer()
+    kunde.vorrat.netz = 2
+    kunde.plaetze[8] = st('netz', 6)
+    const n = ziehe(kunde, { von: 'vorrat', nach: 7 })
     if (!n.ok) throw new Error(n.grund)
-    expect(n.state.plaetze[7]!.wert).toBe(3)
+    expect(n.state.plaetze[7]!.wert).toBe(6)
+    const eins = leer()
+    eins.vorrat.netz = 1
+    eins.plaetze[8] = st('netz', 1)
+    const daneben = ziehe(eins, { von: 'vorrat', nach: 7 })
+    if (!daneben.ok) throw new Error(daneben.grund)
+    expect(daneben.state.plaetze[7]!.wert).toBe(1)
     const frei = ziehe(n.state, { von: 'vorrat', nach: 0 })
     if (!frei.ok) throw new Error(frei.grund)
-    expect(frei.state.plaetze[0]!.wert).toBe(3)
+    expect(frei.state.plaetze[0]!.wert).toBe(1)
   })
 
   it('eine Wand und ein zurückgelegter Würfel ändern den neuen Wert nicht', () => {
@@ -621,7 +658,7 @@ describe('Partie', () => {
     hinterWand.plaetze[8] = st('elektrizitaet', 5)
     const wand = ziehe(hinterWand, { von: 'vorrat', nach: 7 })
     if (!wand.ok) throw new Error(wand.grund)
-    expect(wand.state.plaetze[7]!.wert).toBe(3)
+    expect(wand.state.plaetze[7]!.wert).toBe(1)
     const s = leer()
     s.plaetze[7] = st('elektrizitaet', 4)
     s.plaetze[8] = st('elektrizitaet', 5)

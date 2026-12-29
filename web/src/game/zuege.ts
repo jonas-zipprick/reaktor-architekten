@@ -123,8 +123,8 @@ export function ziele(s: GameState, von: Ort): Ort[] {
 
 const stabWert = (s: GameState, w: number | undefined): number => Math.min(s.balance.maxWert, Math.max(s.balance.minWert, Math.round(w ?? s.balance.minWert)))
 
-/** Ein neuer Frequenzwürfel ohne Nachbarn beginnt bei 3, innerhalb der erlaubten Werte. */
-export const neueFrequenzWert = (b: GameState['balance']): number => Math.min(b.maxWert, Math.max(b.minWert, 3))
+/** Ein neuer Frequenzwürfel ohne passenden Nachbarn beginnt bei 1. */
+export const neueFrequenzWert = (b: GameState['balance']): number => b.minWert
 
 /** Den Wert eines liegenden Stabs ändern. Kostet im Spiel einen Handgriff, beim Aufbau nichts. */
 export function stelleStab(s: GameState, p: number, wert: number): Result {
@@ -180,10 +180,15 @@ export function ziehe(s: GameState, zug: Zug): Result {
         next.vorrat.netz -= 1
         stueck = { teil: 'elektrizitaet', wert: neueFrequenzWert(next.balance), verseucht: false }
         if (typeof zug.nach === 'number') {
-          const werte = offeneNachbarn(next.brett, zug.nach).flatMap((p) => (next.plaetze[p]?.teil === 'elektrizitaet' ? [next.plaetze[p]!.wert] : []))
+          const werte = offeneNachbarn(next.brett, zug.nach).flatMap((p) => {
+            const nachbar = next.plaetze[p]
+            if (nachbar?.teil === 'elektrizitaet') return [nachbar.wert]
+            if (nachbar?.teil === 'netz' && nachbar.wert !== 1) return [nachbar.wert]
+            return []
+          })
           if (werte.length) {
-            stueck.wert = Math.max(...werte)
-            text = `Neuer Frequenzwürfel: Er übernimmt ${stueck.wert} vom höchsten Frequenzwürfel daneben.`
+            stueck.wert = Math.max(stueck.wert, ...werte)
+            text = `Neuer Frequenzwürfel: Er übernimmt ${stueck.wert} vom höchsten Frequenzwürfel oder Verbraucher daneben.`
           }
         }
       }

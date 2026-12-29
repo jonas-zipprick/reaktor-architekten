@@ -437,7 +437,7 @@ function Seitenleiste({ spiel, zeige, zeigt, onInfo }: { spiel: Spiel; zeige: Ga
           </>
         )}
         <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat" titel={ABLAGE_TITEL.vorrat} kurz="Frequenz" zahl={`${zeige.vorrat.netz + zeige.lager.frequenz.length}`} voll={zeige.vorrat.netz + zeige.lager.frequenz.length === 0}>
-          <Stapel n={zeige.vorrat.netz + zeige.lager.frequenz.length} max={4} bild={<Wuerfel art="elektrizitaet" wert={zeige.lager.frequenz.at(-1)?.wert ?? 3} s={0.62} />} />
+          <Stapel n={zeige.vorrat.netz + zeige.lager.frequenz.length} max={4} bild={<Wuerfel art="elektrizitaet" wert={zeige.lager.frequenz.at(-1)?.wert ?? 1} s={0.62} />} />
         </Ablagefeld>
         {zeige.phase !== 'aufbau' && (
           <Ablagefeld spiel={spiel} zeigt={zeigt} ort="vorrat-verbraucher" titel={ABLAGE_TITEL['vorrat-verbraucher']} kurz="Verbraucher" zahl={`${zeige.vorrat.verbraucher + zeige.lager.verbraucher.length}`} voll={zeige.vorrat.verbraucher + zeige.lager.verbraucher.length === 0}>

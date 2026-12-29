@@ -5,7 +5,7 @@ import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB, verbraucherOrte } 
 import type { Balance, GameState, Player, Result, Step, Stueck, Szenario, TeilLage } from './types.ts'
 import { cloneState, handgriffeFuer } from './zuege.ts'
 
-export const VERSION = 27
+export const VERSION = 28
 
 export type { Szenario }
 
@@ -25,9 +25,9 @@ export interface Start {
  */
 export const LEHR = {
   wasser: [13, 14, 15, 21],
-  /** Frequenz an der Turbine, noch nicht bei den Verbrauchern. */
+  /** Turbinenplatz, auf den der erste Frequenzwürfel gehört. Zu Beginn liegt dort keiner. */
   elektrizitaet: 16,
-  frequenzNetz: [16],
+  frequenzNetz: [] as number[],
   /** Verbraucher, jeder über eine Frequenzkette von der Turbine erreichbar, auf mehr als einem Weg. */
   verbraucher: [2, 7, 25, 35],
   uran: [20, 18],

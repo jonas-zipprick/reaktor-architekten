@@ -240,7 +240,7 @@ function phaseUeberschuss(s: GameState, buch: Laufbuch, impulse: Map<number, num
   buch.schritt('Uran am Maximum', zeilen, treffer, treffer)
 }
 
-/** Uran hebt berührtes Wasser um 1, auch wenn das Wasser wärmer ist. Es senkt Wasser nie. Ein Würfel ändert sich dabei höchstens einmal. */
+/** Uran hebt berührtes Wasser um 1, nur wenn das Uran höher ist als das Wasser. Es senkt Wasser nie. Ein Würfel ändert sich dabei höchstens einmal. */
 function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
   const vorher = s.plaetze.map((z) => (z ? { ...z } : null))
   const wirk: Wirkung[] = []
@@ -248,7 +248,7 @@ function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>): 
   let rauf = 0
   vorher.forEach((z, p) => {
     if (!istWasser(z)) return
-    const uran = offeneNachbarn(s.brett, p).filter((q) => istUran(vorher[q]))
+    const uran = offeneNachbarn(s.brett, p).filter((q) => istUran(vorher[q]) && vorher[q]!.wert > z.wert)
     if (!uran.length || z.wert >= s.balance.maxWert) return
     const quelle = uran.sort((a, c) => a - c)[0]
     s.plaetze[p]!.wert = z.wert + 1
@@ -366,7 +366,7 @@ function phaseTurbine(s: GameState, buch: Laufbuch): void {
   buch.schritt('Turbinen', n ? [{ text: `${n} Dampf ${n === 1 ? 'gibt' : 'geben'} Wärme an die Frequenz ab.`, ton: 'gut' }] : [], orte, [], wirk)
 }
 
-/** Verbraucher senken jeden berührten Frequenzwürfel um 1 und heben ihn nie. Ein Würfel ändert sich dabei höchstens einmal. */
+/** Verbraucher senken einen berührten Frequenzwürfel um 1, nur wenn sie mindestens eins niedriger sind. Gleiche Werte bleiben. Sie heben nie. Ein Würfel ändert sich dabei höchstens einmal. */
 function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaendert: Set<number>): void {
   const b = s.balance
   const kunden = verbraucherOrte(s)
@@ -382,7 +382,7 @@ function phaseVerbraucherZug(s: GameState, buch: Laufbuch, wurf: boolean, geaend
     for (const q of offeneNachbarn(s.brett, kunde).filter((p) => istFreq(s.plaetze[p])).sort((a, c) => a - c)) {
       if (geaendert.has(q)) continue
       const wert = s.plaetze[q]!.wert
-      if (wert <= b.minWert) continue
+      if (ziel >= wert || wert <= b.minWert) continue
       s.plaetze[q]!.wert = wert - 1
       geaendert.add(q)
       buch.aendere(q, `−1 durch Verbraucher ${ziel}`, -1)

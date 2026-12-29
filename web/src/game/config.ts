@@ -37,6 +37,8 @@ export const LEHR_BALANCE: Partial<Balance> = {
   uran: 2,
   staebe: 2,
   brennstoff: 8,
+  frequenzNetz: 0,
+  frequenzVorrat: 7,
 }
 
 /** Was die Zweite Anlage anders hat als der Fünfjahresplan. */
