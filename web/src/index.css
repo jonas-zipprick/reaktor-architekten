@@ -360,6 +360,18 @@ p {
   animation: waerme 0.45s ease;
 }
 
+.neutron-flug {
+  fill: #f4efe4;
+  stroke: #1d3330;
+  stroke-width: 0.03;
+}
+
+.teilchen-flug {
+  fill: #e07a2f;
+  stroke: #7a3410;
+  stroke-width: 0.03;
+}
+
 @keyframes waerme {
   50% { filter: brightness(1.25); }
 }

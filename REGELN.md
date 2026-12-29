@@ -61,11 +61,15 @@ Ein Frequenzwürfel startet bei 1. Berührt er beim Legen direkt einen Verbrauch
 
 ## Wärme und der W8
 
-Zwei benachbarte Wasser tauschen Wärme, wenn ihr Unterschied mindestens 2 ist. Dann wandert genau 1 vom wärmeren zum kälteren. Der Typ bleibt Wasser. Die Wassermenge ändert sich nicht. Die Summe der Temperaturen bleibt gleich. 6 neben 1 wird 5 und 2. 4 neben 3 bleibt stehen. 1 neben 6 wird 2 und 5.
+In jeder gewürfelten Richtung fliegt von jedem Uran und von jedem Wasser ein Wärmeteilchen in diese Richtung auf das nächste Feld. Die Reichweite ist 1. Ein leeres Feld wird nicht übersprungen. Liegt dort kein Wasser, trifft das Teilchen nichts.
+
+Wasser gibt 1 an das Wasser in Flugrichtung, wenn es mindestens 2 wärmer ist, und kühlt um 1. Sonst keine Übertragung. Der Typ bleibt Wasser. Wasser 6 nördlich von Wasser 1 wird bei Nord nach Süd 5 und 2. Bei Süd nach Nord fliegt vom nördlichen Wasser kein Teilchen nach Süden.
+
+Uran heizt das Wasser in Flugrichtung, wenn das Wasser kälter ist, höchstens bis zum eigenen Uranwert und höchstens um die Quellenwärme. Es sinkt um die abgegebene Wärme, nicht unter 1. Das Wasser bleibt Wasser. Uran heizt kein Wasser, das nicht in Flugrichtung liegt.
 
 Zwei benachbarte Frequenzwürfel geben 1 weiter, wenn ihre Kante drankommt und ihre Werte sich unterscheiden. Der höhere sinkt um 1, der niedrigere steigt um 1. Das gilt auch bei Unterschied 1.
 
-Der W8 bestimmt nur die Reihenfolge, nicht die Richtung der Wärme:
+Der W8 bestimmt die Reihenfolge und die Flugrichtung der Wärme:
 
 | W8 | Zuerst | Danach |
 |---|---|---|
@@ -80,11 +84,11 @@ Der W8 bestimmt nur die Reihenfolge, nicht die Richtung der Wärme:
 
 Nord nach Süd beginnt in der obersten Reihe und geht mit jeder Reihe nach Süden. Süd nach Nord beginnt unten. West nach Ost beginnt links, Ost nach West rechts. Innerhalb einer Reihe geht es von West nach Ost, innerhalb einer Spalte von Nord nach Süd.
 
-Jede gemeinsame Kante wird genau einmal ausgewertet. Beide Würfel ändern sich sofort. Die zweite Richtung sieht schon das Ergebnis der ersten. Ein leeres Feld unterbricht den Austausch. Es gibt keinen zweiten Durchlauf.
+Zuerst fliegen in der Richtung die Neutronen, dann die Wärmeteilchen, dann die Frequenzkanten. Änderungen gelten sofort. Die zweite Richtung sieht schon das Ergebnis der ersten. Jede Frequenzkante kommt einmal dran.
 
 Beispiel, Nord nach Süd, drei Wasser untereinander 6, 3, 2: zuerst 5, 4, 2, am Ende 5, 3, 3.
 
-Dasselbe von Süd nach Nord: zuerst bleibt 6, 3, 2, am Ende 5, 4, 2.
+Dasselbe von Süd nach Nord: kein Wasser ist in Flugrichtung mindestens 2 wärmer. Es bleibt 6, 3, 2.
 
 ## Uran, Stab und Turbine
 
@@ -92,7 +96,7 @@ In jeder der beiden gewürfelten Richtungen sendet jedes Uran ein Neutron in die
 
 Fliegt das Neutron durch einen Kontrollstab und zeigt das sendende Uran höchstens den Stabwert, fliegt es weiter. Zeigt das sendende Uran mehr als der Stab, hält der Stab das Neutron auf, und dahinter wird kein Uran getroffen. Die frühere Regel, dass bei einer Uran-Uran-Kante beide steigen, und die Stab-Obergrenze mit Weitergabe eines blockierten Anstiegs gelten nicht mehr.
 
-Zuerst fliegen in dieser Richtung die Neutronen, danach kommen die Kanten derselben Richtung. Uran hebt kälteres Wasser weiter, wenn die Kante drankommt, höchstens bis zum eigenen Uranwert und höchstens um die Quellenwärme. Es sinkt um die abgegebene Wärme, nicht unter 1. Uran 6 neben Wasser 1 wird Uran 1 und Wasser 6, solange die Quellenwärme mindestens 5 ist. Das Wasser bleibt vom Typ Wasser.
+Uran heizt nur das Wasser in Flugrichtung, wie oben beschrieben. Uran 6 mit Wasser 1 in Flugrichtung wird Uran 1 und Wasser 6, solange die Quellenwärme mindestens 5 ist.
 
 Nach beiden Richtungen kühlt Uran um 1, nicht unter 1, wenn es in dieser Runde kein Neutron getroffen hat. Ein Stab hält diese Kühlung nicht mehr auf.
 

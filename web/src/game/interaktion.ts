@@ -1,5 +1,4 @@
 import type { GameState, Stueck } from './types.ts'
-import { tauscheWaerme } from './waerme.ts'
 
 export interface WirkungKante {
   text: string
@@ -39,21 +38,6 @@ export function werteKante(s: GameState, a: number, b: number, _kontext: KantenK
   if (!za || !zb) return leer
   const paar = `${name(za)} ↔ ${name(zb)}`
 
-  if (za.teil === 'wasser' && zb.teil === 'wasser' && s.balance.wasserTausch) {
-    const vorherA = za.wert
-    const vorherB = zb.wert
-    const t = tauscheWaerme(vorherA, vorherB, s.balance.waermeDiff, s.balance.waermeMenge, s.balance.minWert, s.balance.maxWert)
-    if (!t.menge) return { ...leer, text: `Wasser ${vorherA} ↔ Wasser ${vorherB}\nTemperaturdifferenz: ${Math.abs(vorherA - vorherB)}\nÜbertragung: 0 Wärme\nErgebnis: Wasser ${vorherA} ↔ Wasser ${vorherB}` }
-    setze(s, a, t.a)
-    setze(s, b, t.b)
-    return {
-      text: `Wasser ${vorherA} ↔ Wasser ${vorherB}\nTemperaturdifferenz: ${Math.abs(vorherA - vorherB)}\nÜbertragung: ${t.menge} Wärme\nErgebnis: Wasser ${s.plaetze[a]!.wert} ↔ Wasser ${s.plaetze[b]!.wert}`,
-      geaendert: [a, b],
-      schaden: 0,
-      gestiegen: [],
-    }
-  }
-
   if (za.teil === 'elektrizitaet' && zb.teil === 'elektrizitaet' && s.balance.frequenzTausch) {
     const vorherA = za.wert
     const vorherB = zb.wert
@@ -73,23 +57,6 @@ export function werteKante(s: GameState, a: number, b: number, _kontext: KantenK
       gestiegen: [],
     }
   }
-
-  const uranWasser = (u: number, w: number, uran: Stueck, wasser: Stueck): WirkungKante | null => {
-    if (!s.balance.uranWasser) return null
-    if (uran.wert <= wasser.wert || wasser.wert >= s.balance.maxWert) return { ...leer, text: `${name(uran)} ↔ ${name(wasser)}. Keine Wärme.` }
-    const menge = Math.min(s.balance.quellenWaerme, uran.wert - wasser.wert, s.balance.maxWert - wasser.wert, uran.wert - s.balance.minWert)
-    if (menge <= 0) return leer
-    setze(s, w, wasser.wert + menge)
-    setze(s, u, uran.wert - menge)
-    return {
-      text: `${name(uran)} ↔ Wasser ${wasser.wert}. Übertragung: ${menge} Wärme. Ergebnis: Uran ${s.plaetze[u]!.wert} ↔ Wasser ${s.plaetze[w]!.wert}`,
-      geaendert: [u, w],
-      schaden: 0,
-      gestiegen: [],
-    }
-  }
-  if (za.teil === 'uran' && zb.teil === 'wasser') return uranWasser(a, b, za, zb) ?? leer
-  if (zb.teil === 'uran' && za.teil === 'wasser') return uranWasser(b, a, zb, za) ?? leer
 
   return leer
 }

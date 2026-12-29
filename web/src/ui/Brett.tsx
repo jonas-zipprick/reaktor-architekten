@@ -33,6 +33,21 @@ function Pfeil({ x, y, text, richtung }: { x: number; y: number; text: string; r
   )
 }
 
+function Flug({ brett, linie, art, dauer }: { brett: { breite: number }; linie: number[]; art: 'neutron' | 'waerme'; dauer: number }) {
+  const start = mitte(brett, linie[0])
+  const ziel = mitte(brett, linie[linie.length - 1])
+  const ref = useRef<SVGCircleElement>(null)
+  useEffect(() => {
+    ref.current?.querySelectorAll('animate').forEach((flug) => flug.beginElement())
+  }, [linie, dauer])
+  return (
+    <circle ref={ref} className={art === 'neutron' ? 'neutron-flug' : 'teilchen-flug'} r={0.14} cx={start.x} cy={start.y} pointerEvents="none">
+      <animate attributeName="cx" from={start.x} to={ziel.x} dur={`${dauer}ms`} begin="indefinite" fill="freeze" />
+      <animate attributeName="cy" from={start.y} to={ziel.y} dur={`${dauer}ms`} begin="indefinite" fill="freeze" />
+    </circle>
+  )
+}
+
 const FLUSS_HOEHE = 1.2
 const W8_TEXT: Record<number, [string, string]> = Object.fromEntries(Object.entries(W8_PHASEN).map(([w8, phasen]) => [w8, [RICHTUNG_TEXT[phasen[0]], RICHTUNG_TEXT[phasen[1]]]]))
 /** Ab dieser Fingerbewegung gilt die Geste als Ziehen, darunter als Tippen. */
@@ -283,6 +298,9 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
           </g>
         )
       })}
+      {film && schritt && (schritt.titel === 'Neutron' || schritt.titel === 'Wärme') && (schritt.linie?.length ?? 0) >= 2 && (
+        <Flug key={film.i} brett={b} linie={schritt.linie!} art={schritt.titel === 'Neutron' ? 'neutron' : 'waerme'} dauer={spiel.tempo === 'flott' ? 280 : 520} />
+      )}
       {film && schritt?.w8 && (
         <g className="w8" pointerEvents="none">
           <rect x={-0.1} y={-1.08} width={w + 0.2} height={0.95} rx={0.12} fill="#1d3330" />

@@ -25,7 +25,7 @@ s.plaetze = [6, 1, 2, 4].map((wert) => ({ teil: 'wasser', wert, verseucht: false
 s.balance = { ...s.balance, wasserTausch: 1, uranWasser: 0, uranUran: 0, frequenzTausch: 0, turbineWirkung: 0 }
 const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 1, nurAusbreitung: true })
 const werte = lauf.state.plaetze.map((z) => z?.wert).join(' ')
-if (werte !== '4 3 3 3') {
+if (werte !== '4 2 3 4') {
   console.error(`Beispiel C ergab ${werte}`)
   process.exit(1)
 }

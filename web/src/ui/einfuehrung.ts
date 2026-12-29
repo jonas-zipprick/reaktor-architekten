@@ -36,5 +36,5 @@ export function tipp(s: GameState): Tipp | null {
     const platz = s.brett.turbinen.find((p) => P[p] === null && geht(s, 'vorrat', p))
     if (platz !== undefined) return { text: 'Leg einen Frequenzwürfel auf die Turbine. Danach verbindest du ihn mit einem Verbraucher.', von: 'vorrat', nach: platz }
   }
-  return { text: 'Beende die Runde. Danach wird der W8 geworfen, und die Wärme läuft in der gewürfelten Reihenfolge.' }
+  return { text: 'Beende die Runde. Danach wird der W8 geworfen. Neutronen und Wärmeteilchen fliegen in der gewürfelten Richtung.' }
 }

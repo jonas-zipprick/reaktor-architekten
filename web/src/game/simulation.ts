@@ -2,6 +2,7 @@ import { kantenDerRichtung, RICHTUNG_TEXT, W8_PHASEN } from './ausbreitung.ts'
 import { offeneNachbarn } from './brett.ts'
 import { neuerKontext, werteKante } from './interaktion.ts'
 import { sendeNeutron, uranInRichtung } from './neutron.ts'
+import { sendeWaerme, waermeQuellen } from './teilchen.ts'
 import { nextInt } from './rng.ts'
 import type { GameState, Konto, LogEntry, Step, Stueck, Wirkung } from './types.ts'
 import { cloneState } from './zuege.ts'
@@ -113,7 +114,6 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         const neu = s.plaetze[schuss.nach]?.wert
         if (vorherWert !== undefined && neu !== undefined && neu !== vorherWert) buch.aendere(schuss.nach, schuss.text, neu - vorherWert)
       }
-      if (schuss.nach === null && schuss.stab === null) continue
       buch.schritt({
         titel: 'Neutron',
         zeilen: schuss.text.split('\n').map((text) => ({ text, ton: schuss.schaden ? 'schlimm' as const : 'info' as const })),
@@ -126,6 +126,29 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
         phase: RICHTUNG_TEXT[richtung],
         linie: schuss.linie,
         paar: [von, schuss.nach ?? schuss.stab ?? von],
+      })
+    }
+    for (const von of waermeQuellen(s, richtung)) {
+      const vorher = s.plaetze.map((z) => (z ? z.wert : null))
+      const flug = sendeWaerme(s, von, richtung)
+      if (!flug) continue
+      for (const p of [flug.von, flug.nach]) {
+        const alt = vorher[p]
+        const neu = s.plaetze[p]?.wert
+        if (alt !== null && neu !== undefined && neu !== alt) buch.aendere(p, flug.text, neu - alt)
+      }
+      buch.schritt({
+        titel: 'Wärme',
+        zeilen: flug.text.split('\n').map((text) => ({ text, ton: 'info' as const })),
+        orte: [flug.von, flug.nach],
+        treffer: [],
+        nachher: cloneState(s),
+        wirkungen: [{ von: flug.von, nach: flug.nach, art: 'wasser' }],
+        konten: structuredClone(buch.konten),
+        w8,
+        phase: RICHTUNG_TEXT[richtung],
+        linie: [flug.von, flug.nach],
+        paar: [flug.von, flug.nach],
       })
     }
     for (const kante of kantenPhase) {
@@ -336,7 +359,7 @@ export function eineKante(s0: GameState, a: number, b: number): { state: GameSta
   const s = cloneState(s0)
   const wirk = werteKante(s, a, b)
   if (wirk.schaden) s.schaden += wirk.schaden
-  return { state: s, text: wirk.text || 'Diese Kante tut nichts.' }
+  return { state: s, text: wirk.text || 'Wärme fliegt nur in der gewürfelten Richtung, nicht über die Kante.' }
 }
 
 export function wertSumme(s: GameState, teil: Stueck['teil']): number {

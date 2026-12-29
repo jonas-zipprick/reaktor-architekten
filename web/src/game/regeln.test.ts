@@ -65,27 +65,28 @@ describe('Beispiele', () => {
   it('A Nord nach Süd ergibt 5, 3, 3', () => {
     const s = brettMit(1, 3, [6, 3, 2])
     const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 1, nurAusbreitung: true })
-    const erste = lauf.steps.find((x) => x.titel === 'Kante')
+    const erste = lauf.steps.find((x) => x.titel === 'Wärme')
     expect(erste?.nachher.plaetze.map((z) => z?.wert)).toEqual([5, 4, 2])
     expect(werte(lauf.state)).toEqual([5, 3, 3])
     expect(summe(lauf.state)).toBe(11)
   })
 
-  it('B Süd nach Nord ergibt 5, 4, 2', () => {
+  it('B Süd nach Nord lässt 6, 3, 2 stehen', () => {
     const s = brettMit(1, 3, [6, 3, 2])
     const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 3, nurAusbreitung: true })
-    const erste = lauf.steps.find((x) => x.titel === 'Kante')
+    const erste = lauf.steps.find((x) => x.titel === 'Wärme')
     expect(erste?.nachher.plaetze.map((z) => z?.wert)).toEqual([6, 3, 2])
-    expect(werte(lauf.state)).toEqual([5, 4, 2])
+    expect(werte(lauf.state)).toEqual([6, 3, 2])
+    expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('sendet nach Süden')))).toBe(false)
     expect(summe(lauf.state)).toBe(11)
   })
 
-  it('C W8 1 ergibt 4 3 / 3 3 und erhält 13', () => {
+  it('C W8 1 ergibt 4 2 / 3 4 und erhält 13', () => {
     const s = brettMit(2, 2, [6, 1, 2, 4])
     const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 1, nurAusbreitung: true })
-    const nachNS = lauf.steps.filter((x) => x.phase === 'Nord → Süd' && x.titel === 'Kante').at(-1)
-    expect(nachNS?.nachher.plaetze.map((z) => z?.wert)).toEqual([5, 2, 3, 3])
-    expect(werte(lauf.state)).toEqual([4, 3, 3, 3])
+    const nachNS = lauf.steps.filter((x) => x.phase === 'Nord → Süd' && x.titel === 'Wärme').at(-1)
+    expect(nachNS?.nachher.plaetze.map((z) => z?.wert)).toEqual([5, 1, 3, 4])
+    expect(werte(lauf.state)).toEqual([4, 2, 3, 4])
     expect(summe(s)).toBe(13)
     expect(summe(lauf.state)).toBe(13)
   })
@@ -106,14 +107,14 @@ describe('Beispiele', () => {
     const vorher = summe(start)
     expect(vorher).toBe(33)
     const ende: Record<number, (number | null)[]> = {
-      1: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      2: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 3, 1, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      3: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      4: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 3, 1, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      5: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 3, 4, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      6: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 3, 4, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      7: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      8: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      1: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 2, 4, 3, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      2: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 3, 4, 3, 1, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      3: [null, null, 6, null, null, null, null, null, 2, null, null, 4, 2, 4, 3, 2, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
+      4: [null, null, 6, null, null, null, null, null, 2, null, null, 4, 3, 4, 3, 1, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
+      5: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 2, 5, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      6: [null, null, 6, null, null, null, null, null, 2, null, null, 4, 2, 5, 2, 2, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
+      7: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 3, 4, 3, 1, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      8: [null, null, 6, null, null, null, null, null, 2, null, null, 4, 3, 4, 3, 1, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
     }
     for (let w8 = 1; w8 <= 8; w8++) {
       const a = simulationsTakt(start, { leise: true, wurf: false, w8, nurAusbreitung: true })
@@ -127,10 +128,25 @@ describe('Beispiele', () => {
     }
   })
 
-  it('ein leeres Feld unterbricht den Austausch', () => {
+  it('ein leeres Feld wird nicht übersprungen', () => {
     const s = brettMit(1, 3, [6, null, 1])
     const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 1, nurAusbreitung: true })
     expect(werte(lauf.state)).toEqual([6, null, 1])
+  })
+
+  it('Wasser 6 nördlich von Wasser 1 wird bei Nord nach Süd 5 und 2', () => {
+    const s = brettMit(1, 2, [6, 1])
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 1, nurAusbreitung: true })
+    expect(werte(lauf.state)).toEqual([5, 2])
+    expect(lauf.steps.some((x) => x.titel === 'Wärme' && x.linie?.[0] === 0 && x.linie?.[1] === 1)).toBe(true)
+  })
+
+  it('bei Süd nach Nord fliegt das nördliche Wasser nicht nach Süden', () => {
+    const s = brettMit(1, 2, [6, 1])
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 3, nurAusbreitung: true })
+    expect(werte(lauf.state)).toEqual([6, 1])
+    expect(lauf.steps.some((x) => x.titel === 'Wärme' && x.linie?.[0] === 0)).toBe(false)
+    expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('Wasser 1 sendet nach Norden')))).toBe(true)
   })
 
   it('hält größere Übertragung davon ab, den kälteren Würfel wärmer zu machen', () => {
@@ -153,6 +169,16 @@ describe('Stoffe', () => {
     expect(geheizt.state.plaetze[0]?.wert).toBe(1)
     expect(geheizt.state.plaetze[1]?.wert).toBe(6)
     expect(geheizt.state.plaetze[1]?.teil).toBe('wasser')
+    const gegen = brettMit(2, 1, [null, null])
+    gegen.plaetze = [st('wasser', 1), st('uran', 6)]
+    gegen.balance = { ...gegen.balance, uranWasser: 1, quellenWaerme: 6, uranKuehlung: 0, uranUran: 0 }
+    const west = simulationsTakt(gegen, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
+    expect(west.state.plaetze[0]?.wert).toBe(1)
+    expect(west.state.plaetze[1]?.wert).toBe(6)
+    const ost = simulationsTakt(gegen, { leise: true, wurf: false, w8: 7, nurAusbreitung: true })
+    expect(ost.state.plaetze[0]?.wert).toBe(6)
+    expect(ost.state.plaetze[1]?.wert).toBe(1)
+    expect(ost.state.plaetze[0]?.teil).toBe('wasser')
   })
 
   it('zwei Uran in gewürfelter Richtung: nur das getroffene steigt', () => {
@@ -256,7 +282,7 @@ describe('Auftrag Abschnitt 16', () => {
     expect(lauf.state.plaetze[1]?.teil).toBe('wasser')
     expect(lauf.state.plaetze[2]?.teil).toBe('wasser')
     expect(lauf.state.plaetze[1]!.wert + lauf.state.plaetze[2]!.wert).toBe(7)
-    expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('Wasser 6 ↔ Wasser 1')))).toBe(true)
+    expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('Wasser 6 sendet nach Osten auf Wasser 1')))).toBe(true)
   })
 
   it('wiederholt denselben Wurf aus dem gespeicherten Zufall', () => {
@@ -321,10 +347,10 @@ describe('Auftrag Abschnitt 16', () => {
     const s = brettMit(2, 1, [6, 1])
     const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
     const text = lauf.steps.flatMap((x) => x.zeilen.map((z) => z.text)).join('\n')
-    expect(text).toContain('Wasser 6 ↔ Wasser 1')
+    expect(text).toContain('Wasser 6 sendet nach Osten auf Wasser 1')
     expect(text).toContain('Temperaturdifferenz: 5')
     expect(text).toContain('Übertragung: 1 Wärme')
-    expect(text).toContain('Ergebnis: Wasser 5 ↔ Wasser 2')
+    expect(text).toContain('Ergebnis: Wasser 5 und Wasser 2')
     expect(lauf.state.plaetze.every((z) => z?.teil === 'wasser')).toBe(true)
   })
 })
