@@ -3,9 +3,9 @@ import { DEFAULT_BALANCE, LEHR_BALANCE, ZWEITE_BALANCE, mergeBalance } from './c
 import { hashSeed, nextInt } from './rng.ts'
 import { legeEindeutige, legeOffen, rundenEndeA, rundenEndeB, verbraucherOrte } from './runde.ts'
 import type { Balance, GameState, Player, Result, Step, Stueck, Szenario, TeilLage } from './types.ts'
-import { cloneState, handgriffeFuer } from './zuege.ts'
+import { cloneState, frequenzBeimLegen, handgriffeFuer } from './zuege.ts'
 
-export const VERSION = 29
+export const VERSION = 30
 
 export type { Szenario }
 
@@ -106,12 +106,17 @@ function legeStartnetz(
   szenario: Szenario,
   holder: { rng: number },
   startVerbraucher: number,
-  startWert: number,
+  minWert: number,
 ): void {
   const fest = szenario === 'lehre' ? { freq: LEHR.frequenzNetz, kunden: LEHR.verbraucher } : szenario === 'zweite' ? { freq: ZWEITE.frequenzNetz, kunden: ZWEITE.verbraucher } : null
+  const setzen = (p: number) => {
+    if (plaetze[p]) return
+    plaetze[p] = freq(minWert)
+    plaetze[p]!.wert = frequenzBeimLegen(brett, plaetze, p, minWert)
+  }
   if (fest) {
-    for (const p of fest.freq) if (!plaetze[p]) plaetze[p] = freq(startWert)
     for (const p of fest.kunden) if (!plaetze[p]) plaetze[p] = verbraucher(startVerbraucher)
+    for (const p of fest.freq) setzen(p)
     return
   }
   const netz = netzOrte(teile, brett.breite)
@@ -119,7 +124,7 @@ function legeStartnetz(
   for (const p of kunden) if (!plaetze[p]) plaetze[p] = verbraucher(startVerbraucher)
   const kandidaten = brett.turbinen.flat().filter((p) => !plaetze[p] && !kunden.some((k) => offeneNachbarn(brett, k).includes(p) || k === p))
   const wahl = kandidaten.length ? kandidaten[nextInt(holder, kandidaten.length)] : brett.turbinen.flat().find((p) => !plaetze[p])
-  if (wahl !== undefined) plaetze[wahl] = freq(startWert)
+  if (wahl !== undefined) setzen(wahl)
 }
 
 export function neuePartie(start: Start): GameState {
@@ -131,7 +136,7 @@ export function neuePartie(start: Start): GameState {
   const reihen = Math.max(...teile.map((t) => t.y)) + 1
   const brett = baueBrett(spalten, reihen, teile)
   const plaetze: (Stueck | null)[] = Array(plaetzeZahl(brett)).fill(null)
-  legeStartnetz(plaetze, brett, teile, start.szenario, holder, balance.startVerbraucher, Math.min(balance.maxWert, Math.max(balance.minWert, 3)))
+  legeStartnetz(plaetze, brett, teile, start.szenario, holder, balance.startVerbraucher, balance.minWert)
   if (lehre && !start.teile) {
     for (const p of LEHR.wasser) if (!plaetze[p]) plaetze[p] = { teil: 'wasser', wert: 1, verseucht: false }
   }

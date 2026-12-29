@@ -112,7 +112,13 @@ export function ziele(s: GameState, von: Ort): Ort[] {
 
 const stabWert = (s: GameState, w: number | undefined): number => Math.min(s.balance.maxWert, Math.max(s.balance.minWert, Math.round(w ?? s.balance.minWert)))
 
-/** Ein neuer Frequenzwürfel ohne passenden Nachbarn beginnt bei 1. */
+/** Ein Frequenzwürfel startet bei 1. Berührt er beim Legen einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht. */
+export function frequenzBeimLegen(brett: GameState['brett'], plaetze: GameState['plaetze'], platz: number, minWert: number): number {
+  const werte = offeneNachbarn(brett, platz).flatMap((p) => (plaetze[p]?.teil === 'netz' ? [plaetze[p]!.wert] : []))
+  return werte.length ? Math.max(minWert, ...werte) : minWert
+}
+
+/** Ein neuer Frequenzwürfel ohne Verbraucher daneben beginnt bei 1. */
 export const neueFrequenzWert = (b: GameState['balance']): number => b.minWert
 
 /** Den Wert eines liegenden Stabs ändern. Kostet einen Handgriff. */
@@ -155,22 +161,16 @@ export function ziehe(s: GameState, zug: Zug): Result {
       }
     } else if (zug.von === 'vorrat') {
       const zurueck = next.lager.frequenz.pop()
-      if (zurueck) stueck = zurueck
+      if (zurueck) stueck = { ...zurueck }
       else {
         next.vorrat.netz -= 1
         stueck = { teil: 'elektrizitaet', wert: neueFrequenzWert(next.balance), verseucht: false }
-        if (typeof zug.nach === 'number') {
-          const werte = offeneNachbarn(next.brett, zug.nach).flatMap((p) => {
-            const nachbar = next.plaetze[p]
-            if (nachbar?.teil === 'elektrizitaet') return [nachbar.wert]
-            if (nachbar?.teil === 'netz' && nachbar.wert !== 1) return [nachbar.wert]
-            return []
-          })
-          if (werte.length) {
-            stueck.wert = Math.max(stueck.wert, ...werte)
-            text = `Neuer Frequenzwürfel: Er übernimmt ${stueck.wert} vom höchsten Frequenzwürfel oder Verbraucher daneben.`
-          }
-        }
+      }
+      if (typeof zug.nach === 'number') {
+        const wert = frequenzBeimLegen(next.brett, next.plaetze, zug.nach, next.balance.minWert)
+        if (wert !== stueck.wert) text = `Frequenzwürfel: Er übernimmt ${wert} vom höchsten Verbraucher daneben.`
+        else if (!zurueck) text = undefined
+        stueck.wert = wert
       }
     } else {
       const zurueck = next.lager.verbraucher.pop()

@@ -79,7 +79,7 @@ export interface Balance {
   staebe: number
   /** Frequenzwürfel, die zu Beginn auf dem Brett liegen. */
   frequenzNetz: number
-  /** Weitere Frequenzwürfel im Vorrat. Neue beginnen bei 3, oder übernehmen den höchsten Nachbarn. */
+  /** Weitere Frequenzwürfel im Vorrat. Beim Legen starten sie bei 1, oder übernehmen die höchste Verbraucherzahl daneben. */
   frequenzVorrat: number
   minWert: number
   maxWert: number

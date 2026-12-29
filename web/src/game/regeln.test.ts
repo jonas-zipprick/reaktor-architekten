@@ -91,6 +91,11 @@ describe('Gitter', () => {
       expect(s.plaetze.some((z, p) => z?.teil === 'netz' && offeneNachbarn(s.brett, p).some((q) => s.plaetze[q]?.teil === 'elektrizitaet'))).toBe(false)
       expect(s.stats.zerstoert).toBe(0)
       expect(s.plaetze.filter((z) => z?.teil === 'elektrizitaet')).toHaveLength(szenario === 'lehre' ? 0 : 1)
+      for (const [p, z] of s.plaetze.entries()) {
+        if (z?.teil !== 'elektrizitaet') continue
+        const kunden = offeneNachbarn(s.brett, p).flatMap((q) => (s.plaetze[q]?.teil === 'netz' ? [s.plaetze[q]!.wert] : []))
+        expect(z.wert).toBe(kunden.length ? Math.max(...kunden) : 1)
+      }
       expect(s.phase).toBe('spiel')
       expect(s.handgriffe).toBe(s.balance.handgriffe)
       expect(s.kiste).toEqual({ uran: 0, stab: 0 })
@@ -291,9 +296,9 @@ describe('Simulation', () => {
     const c = ziehe(b.state, { von: 'vorrat', nach: 14 })
     if (!c.ok) throw new Error(c.grund)
     expect(c.state.plaetze[13]!.wert).toBe(4)
-    expect(c.state.plaetze[14]!.wert).toBe(5)
+    expect(c.state.plaetze[14]!.wert).toBe(1)
     expect(c.state.plaetze[9]!.wert).toBe(3)
-    expect(wertSumme(c.state, 'wasser') + wertSumme(c.state, 'elektrizitaet') + wertSumme(c.state, 'uran')).toBe(summe)
+    expect(wertSumme(c.state, 'wasser') + wertSumme(c.state, 'elektrizitaet') + wertSumme(c.state, 'uran')).toBe(summe - 4)
     expect(quelleGrund(s, 9)).toBeNull()
   })
 
@@ -646,18 +651,18 @@ describe('Partie', () => {
     expect(r.state.plaetze[7]?.teil).toBe('netz')
   })
 
-  it('ein neuer Frequenzwürfel beginnt bei 1 und übernimmt die höchste Zahl daneben', () => {
+  it('ein neuer Frequenzwürfel startet bei 1 und übernimmt nur die höchste Verbraucherzahl daneben', () => {
     const s = leer()
     s.vorrat.netz = 3
     s.plaetze[7] = st('elektrizitaet', 2)
     s.plaetze[8] = st('elektrizitaet', 5)
-    s.plaetze[15] = st('netz', 3)
     const r = ziehe(s, { von: 'vorrat', nach: 14 })
     if (!r.ok) throw new Error(r.grund)
-    expect(r.state.plaetze[14]!.wert).toBe(5)
+    expect(r.state.plaetze[14]!.wert).toBe(1)
     const kunde = leer()
     kunde.vorrat.netz = 2
     kunde.plaetze[8] = st('netz', 6)
+    kunde.plaetze[1] = st('netz', 4)
     const n = ziehe(kunde, { von: 'vorrat', nach: 7 })
     if (!n.ok) throw new Error(n.grund)
     expect(n.state.plaetze[7]!.wert).toBe(6)
@@ -667,15 +672,15 @@ describe('Partie', () => {
     const daneben = ziehe(eins, { von: 'vorrat', nach: 7 })
     if (!daneben.ok) throw new Error(daneben.grund)
     expect(daneben.state.plaetze[7]!.wert).toBe(1)
-    const frei = ziehe(n.state, { von: 'vorrat', nach: 0 })
+    const frei = ziehe(n.state, { von: 'vorrat', nach: 22 })
     if (!frei.ok) throw new Error(frei.grund)
-    expect(frei.state.plaetze[0]!.wert).toBe(1)
+    expect(frei.state.plaetze[22]!.wert).toBe(1)
   })
 
-  it('eine Wand und ein zurückgelegter Würfel ändern den neuen Wert nicht', () => {
+  it('eine Wand hält den Verbraucherwert ab, ein zurückgelegter Würfel folgt der Startregel', () => {
     const hinterWand = leer({ balken: { [kante(7, 8)]: 'dicht' } })
     hinterWand.vorrat.netz = 1
-    hinterWand.plaetze[8] = st('elektrizitaet', 5)
+    hinterWand.plaetze[8] = st('netz', 5)
     const wand = ziehe(hinterWand, { von: 'vorrat', nach: 7 })
     if (!wand.ok) throw new Error(wand.grund)
     expect(wand.state.plaetze[7]!.wert).toBe(1)
@@ -686,17 +691,25 @@ describe('Partie', () => {
     if (!a.ok) throw new Error(a.grund)
     const b = ziehe(a.state, { von: 'vorrat', nach: 7 })
     if (!b.ok) throw new Error(b.grund)
-    expect(b.state.plaetze[7]!.wert).toBe(4)
+    expect(b.state.plaetze[7]!.wert).toBe(1)
+    const neben = leer()
+    neben.plaetze[6] = st('elektrizitaet', 4)
+    neben.plaetze[8] = st('netz', 3)
+    const weg = ziehe(neben, { von: 6, nach: 'vorrat' })
+    if (!weg.ok) throw new Error(weg.grund)
+    const wieder = ziehe(weg.state, { von: 'vorrat', nach: 7 })
+    if (!wieder.ok) throw new Error(wieder.grund)
+    expect(wieder.state.plaetze[7]!.wert).toBe(3)
   })
 
-  it('zurückgelegte Frequenz behält ihren Wert', () => {
+  it('zurückgelegte Frequenz startet beim neuen Legen wieder bei 1', () => {
     const s = leer()
     s.plaetze[7] = st('elektrizitaet', 4)
     const a = ziehe(s, { von: 7, nach: 'vorrat' })
     if (!a.ok) throw new Error(a.grund)
     const b = ziehe(a.state, { von: 'vorrat', nach: 8 })
     if (!b.ok) throw new Error(b.grund)
-    expect(b.state.plaetze[8]!.wert).toBe(4)
+    expect(b.state.plaetze[8]!.wert).toBe(1)
   })
 
   it('am Ufer kühlt Wasser um 1', () => {
