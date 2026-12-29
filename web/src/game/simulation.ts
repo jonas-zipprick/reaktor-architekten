@@ -362,7 +362,7 @@ function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>): 
   buch.schritt('Wasser am Uran', zeilen, orte, [], wirk)
 }
 
-/** Ein geänderter Würfel zieht jeden noch unveränderten Nachbarn um 1 zu sich, bis jeder erreichbare Würfel einmal dran war. */
+/** Ein geänderter Würfel zieht jeden noch unveränderten Nachbarn um 1 zu sich, bis jeder erreichbare Würfel einmal dran war. Bei Wasser kühlt der gebende Würfel um die Stufen, um die die Nachbarn wirklich steigen, nicht unter 1. Die Wärme wandert und entsteht nicht zusätzlich. */
 function welle(
   s: GameState,
   buch: Laufbuch,
@@ -371,6 +371,7 @@ function welle(
   nachbarnVon: (p: number) => number[],
   art: Wirkung['art'],
   satz: string,
+  waermeWandert = false,
 ): void {
   const b = s.balance
   const wirk: Wirkung[] = []
@@ -394,6 +395,7 @@ function welle(
       }
     }
     const naechste: number[] = []
+    const gaben = new Map<number, number>()
     for (const nach of [...kandidaten.keys()].sort((a, c) => a - c)) {
       const zug = kandidaten.get(nach)!
       const quelle = s.plaetze[zug.von]!.wert
@@ -401,12 +403,27 @@ function welle(
       const d = wert < quelle ? 1 : -1
       const neu = wert + d
       if (neu < b.minWert || neu > b.maxWert) continue
+      if (waermeWandert && d > 0) {
+        const gegeben = gaben.get(zug.von) ?? 0
+        if (quelle - gegeben <= b.minWert) continue
+        gaben.set(zug.von, gegeben + 1)
+      }
       s.plaetze[nach]!.wert = neu
       geaendert.add(nach)
       buch.aendere(nach, d > 0 ? `+1 von ${zug.von}` : `−1 zu ${zug.von}`, d)
       wirk.push({ von: zug.von, nach, art })
       orte.push(zug.von, nach)
       naechste.push(nach)
+    }
+    for (const [von, summe] of [...gaben.entries()].sort((a, c) => a[0] - c[0])) {
+      const z = s.plaetze[von]
+      if (!z || summe <= 0) continue
+      const alt = z.wert
+      z.wert = Math.max(b.minWert, alt - summe)
+      const d = z.wert - alt
+      if (d === 0) continue
+      buch.aendere(von, `−${-d} an Nachbarn`, d)
+      orte.push(von)
     }
     for (const nach of gleich.sort((a, c) => a - c)) {
       if (geaendert.has(nach) || kandidaten.has(nach)) continue
@@ -419,7 +436,7 @@ function welle(
 }
 
 function phaseWasserWelle(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
-  welle(s, buch, geaendert, istWasser, (p) => warmeNachbarn(s.brett, p), 'wasser', 'Die Änderung läuft durch das Wasser weiter, auch durch einen Wärmetauscher, bis jeder erreichbare Wasserwürfel einmal dran war.')
+  welle(s, buch, geaendert, istWasser, (p) => warmeNachbarn(s.brett, p), 'wasser', 'Die Änderung läuft durch das Wasser weiter, auch durch einen Wärmetauscher, bis jeder erreichbare Wasserwürfel einmal dran war. Erwärmt ein Wasser dabei ein benachbartes Wasser, kühlt es selbst um die Stufen, um die der Nachbar wirklich steigt.', true)
 }
 
 function phaseTurbine(s: GameState, buch: Laufbuch): { wasser: Set<number>; frequenz: Set<number> } {
