@@ -180,6 +180,8 @@ export interface GameState {
   stats: Stats
   ende: EndInfo | null
   begonnen: number
+  /** Würfel, die eine Welle in diesem Zug erreicht hat. Im nächsten Zug geben sie einen Platz weiter. */
+  welleWeiter: { wasser: number[]; frequenz: number[] }
 }
 
 export interface Zug {

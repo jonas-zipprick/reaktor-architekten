@@ -95,6 +95,10 @@ export function alsPartie(x: unknown): GameState | null {
     balance: mergeBalance(s.balance, balanceFuer(s.szenario)),
     log: Array.isArray(s.log) ? s.log : [],
     kette: Array.isArray(s.kette) ? s.kette : [],
+    welleWeiter: {
+      wasser: Array.isArray(s.welleWeiter?.wasser) ? s.welleWeiter.wasser.filter((p) => typeof p === 'number') : [],
+      frequenz: Array.isArray(s.welleWeiter?.frequenz) ? s.welleWeiter.frequenz.filter((p) => typeof p === 'number') : [],
+    },
   }
   delete (sauber as { offen?: unknown }).offen
   return angehalten ? schliesseAltesLegen(sauber) : sauber

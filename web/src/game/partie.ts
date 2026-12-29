@@ -170,6 +170,7 @@ export function neuePartie(start: Start): GameState {
     stats: { strom: 0, lieferungen: 0, abbrand: 0, zerstoert: 0, anfahrRunde: 0, schichten: 1, verseucht: 0, schichtBuch: [] },
     ende: null,
     begonnen: 0,
+    welleWeiter: { wasser: [], frequenz: [] },
   }
   return s
 }

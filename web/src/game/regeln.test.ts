@@ -203,7 +203,35 @@ describe('Simulation', () => {
     expect(weiter?.nachher.plaetze[9]?.wert).toBe(2)
   })
 
-  it('die Wasserwelle dreht jeden erreichbaren Wasserwürfel einmal, auch bei Unterschied 1', () => {
+  it('eine Wasserwelle erreicht in einem Zug nur den direkten Nachbarn', () => {
+    const s = leer()
+    s.plaetze[7] = st('uran', 5)
+    s.plaetze[8] = st('wasser', 1)
+    s.plaetze[9] = st('wasser', 1)
+    s.plaetze[10] = st('wasser', 1)
+    const einmal = takt(s)
+    expect(einmal.plaetze[9]!.wert).toBe(2)
+    expect(einmal.plaetze[10]!.wert).toBe(1)
+    einmal.plaetze[7] = st('uran', 1)
+    const danach = takt(einmal)
+    expect(danach.plaetze[10]!.wert).toBe(2)
+  })
+
+  it('eine Frequenzwelle erreicht in einem Zug nur den direkten Nachbarn', () => {
+    const s = leer()
+    s.plaetze[7] = st('netz', 5)
+    s.plaetze[8] = st('elektrizitaet', 6)
+    s.plaetze[9] = st('elektrizitaet', 3)
+    s.plaetze[10] = st('elektrizitaet', 1)
+    const einmal = takt(s)
+    expect(einmal.plaetze[9]!.wert).toBe(4)
+    expect(einmal.plaetze[10]!.wert).toBe(1)
+    einmal.plaetze[7] = null
+    const danach = takt(einmal)
+    expect(danach.plaetze[10]!.wert).toBe(2)
+  })
+
+  it('die Wasserwelle dreht den direkten Nachbarn, auch bei Unterschied 1', () => {
     const s = leer()
     s.plaetze[7] = st('uran', 5)
     s.plaetze[8] = st('wasser', 1)
@@ -211,8 +239,8 @@ describe('Simulation', () => {
     s.plaetze[10] = st('wasser', 1)
     const n = takt(s)
     expect(n.plaetze[8]!.wert).toBe(3)
-    expect(n.plaetze[9]!.wert).toBe(1)
-    expect(n.plaetze[10]!.wert).toBe(2)
+    expect(n.plaetze[9]!.wert).toBe(2)
+    expect(n.plaetze[10]!.wert).toBe(1)
   })
 
   it('ohne Verbraucheränderung bleiben Frequenzwürfel stehen', () => {
@@ -482,8 +510,8 @@ describe('Simulation', () => {
     s.plaetze[10] = st('elektrizitaet', 1)
     const n = takt(s)
     expect(n.plaetze[8]!.wert).toBe(4)
-    expect(n.plaetze[9]!.wert).toBe(3)
-    expect(n.plaetze[10]!.wert).toBe(2)
+    expect(n.plaetze[9]!.wert).toBe(4)
+    expect(n.plaetze[10]!.wert).toBe(1)
   })
 
   it('ein Wasserwürfel ändert sich in der Welle höchstens einmal', () => {
@@ -494,8 +522,8 @@ describe('Simulation', () => {
     s.plaetze[10] = st('wasser', 3)
     const n = takt(s)
     expect(n.plaetze[8]!.wert).toBe(4)
-    expect(n.plaetze[9]!.wert).toBe(3)
-    expect(n.plaetze[10]!.wert).toBe(4)
+    expect(n.plaetze[9]!.wert).toBe(4)
+    expect(n.plaetze[10]!.wert).toBe(3)
   })
 
   it('Umsetzen erzeugt keine Energie und kühlt nicht', () => {
@@ -723,16 +751,16 @@ describe('Konstruktionen', () => {
     expect(n.plaetze[14]!.wert).toBe(3)
   })
 
-  it('4 eine lange Wasserleitung trägt den Zug vom Uran weiter', () => {
+  it('4 eine Wasserleitung trägt den Zug vom Uran in einem Zug nur einen Platz weiter', () => {
     const s = leer()
-    s.plaetze[6] = st('uran', 4)
-    s.plaetze[0] = st('wasser', 1)
-    s.plaetze[1] = st('wasser', 1)
-    s.plaetze[2] = st('wasser', 1)
+    s.plaetze[7] = st('uran', 5)
+    s.plaetze[8] = st('wasser', 1)
+    s.plaetze[9] = st('wasser', 1)
+    s.plaetze[10] = st('wasser', 1)
     const n = takt(s)
-    expect(n.plaetze[0]!.wert).toBe(2)
-    expect(n.plaetze[1]!.wert).toBe(1)
-    expect(n.plaetze[2]!.wert).toBe(2)
+    expect(n.plaetze[8]!.wert).toBe(3)
+    expect(n.plaetze[9]!.wert).toBe(2)
+    expect(n.plaetze[10]!.wert).toBe(1)
   })
 
   it('5 ein geschlossener Wasserring bleibt in der Summe erhalten', () => {
