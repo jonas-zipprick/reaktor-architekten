@@ -1,4 +1,4 @@
-import { RICHTUNGEN, RICHTUNG_TEXT } from '../game/ausbreitung.ts'
+import { RICHTUNG_TEXT, type Richtung } from '../game/ausbreitung.ts'
 import { darfUebergeben, mussUebergeben } from '../game/partie.ts'
 import type { GameState } from '../game/types.ts'
 import { ABLAGE_TITEL, stueckName } from './erklaerung.ts'
@@ -199,6 +199,13 @@ export function Ansage({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null
   )
 }
 
+const PFEILE: { richtung: Richtung; lage: string; pfad: string }[] = [
+  { richtung: 'SN', lage: 'hoch', pfad: 'M12 19 V5 M6 11 L12 5 L18 11' },
+  { richtung: 'OW', lage: 'links', pfad: 'M19 12 H5 M11 6 L5 12 L11 18' },
+  { richtung: 'NS', lage: 'runter', pfad: 'M12 5 V19 M6 13 L12 19 L18 13' },
+  { richtung: 'WO', lage: 'rechts', pfad: 'M5 12 H19 M13 6 L19 12 L13 18' },
+]
+
 export function Fuss({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; onLog: () => void }) {
   const s = spiel.s as GameState
   const muss = mussUebergeben(s)
@@ -221,9 +228,17 @@ export function Fuss({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; 
           <span className="kurz">Übergeben</span>
         </button>
         <div className={`richtungswahl ${leer && !gesperrt ? 'zeigt' : ''}`} role="group" aria-label="Richtung wählen">
-          {RICHTUNGEN.map((richtung) => (
-            <button key={richtung} className={`knopf haupt richtung-knopf ${muss ? 'matt' : ''}`} disabled={gesperrt} onClick={() => spiel.waehleRundeRichtung(richtung)}>
-              {RICHTUNG_TEXT[richtung]}
+          {PFEILE.map(({ richtung, lage, pfad }) => (
+            <button
+              key={richtung}
+              className={`knopf haupt richtung-knopf ${lage} ${muss ? 'matt' : ''}`}
+              disabled={gesperrt}
+              aria-label={RICHTUNG_TEXT[richtung]}
+              onClick={() => spiel.waehleRundeRichtung(richtung)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={pfad} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </button>
           ))}
         </div>

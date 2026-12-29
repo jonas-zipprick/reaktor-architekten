@@ -1102,12 +1102,12 @@ li.gut {
 }
 
 .richtungswahl {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 36px 36px 36px;
+  grid-template-rows: 36px 36px;
+  gap: 4px;
   margin-left: auto;
+  justify-content: end;
 }
 
 .richtungswahl.zeigt .richtung-knopf {
@@ -1115,9 +1115,38 @@ li.gut {
 }
 
 .knopf.richtung-knopf {
-  min-height: 40px;
-  padding: 6px 10px 7px;
-  font: 400 14px/1.15 var(--titel);
+  min-width: 36px;
+  min-height: 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.knopf.richtung-knopf svg {
+  width: 18px;
+  height: 18px;
+}
+
+.richtung-knopf.hoch {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.richtung-knopf.links {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.richtung-knopf.runter {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.richtung-knopf.rechts {
+  grid-column: 3;
+  grid-row: 2;
 }
 
 .knopf.uebergabe.zeigt,
@@ -1988,13 +2017,8 @@ td {
   }
 
   .richtungswahl {
-    margin-left: 0;
-    width: 100%;
-    justify-content: stretch;
-  }
-
-  .richtungswahl .richtung-knopf {
-    flex: 1 1 40%;
+    margin-left: auto;
+    width: auto;
   }
 
   .netz {
