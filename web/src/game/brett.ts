@@ -62,18 +62,18 @@ export function zonen(b: Brett): number[] {
 }
 
 /**
- * Uran, das Uran auf p hebt: jedes Uran direkt daneben, und jedes Uran, das mit p denselben Stab berührt,
- * wenn es weniger zeigt als der Stab. Alles nur über offene Kanten.
+ * Uran, das Uran auf p erreicht: jedes Uran direkt daneben, und jedes Uran, das mit p denselben Stab über 1 berührt.
+ * Der Stabwert begrenzt den Anstieg, er filtert die Quelle nicht. Alles nur über offene Kanten.
  */
 export function uranWirkt(b: Brett, plaetze: (Stueck | null)[], p: number): number[] {
   const out = new Set<number>()
   for (const q of offeneNachbarn(b, p)) {
     const z = plaetze[q]
     if (z?.teil === 'uran') out.add(q)
-    if (z?.teil !== 'stab') continue
+    if (z?.teil !== 'stab' || z.wert <= 1) continue
     for (const r of offeneNachbarn(b, q)) {
       const u = plaetze[r]
-      if (r !== p && u?.teil === 'uran' && u.wert < z.wert) out.add(r)
+      if (r !== p && u?.teil === 'uran') out.add(r)
     }
   }
   return [...out]

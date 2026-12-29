@@ -52,19 +52,40 @@ export function stabHaeltKuehlung(s: GameState, p: number, plaetze = s.plaetze):
   return false
 }
 
-/** Uran, das Uran auf p in diesem Takt hebt. Jedes Quell-Uran zählt höchstens einmal. */
+/** Uran, das Uran auf p in diesem Takt erreicht. Jedes Quell-Uran zählt höchstens einmal. Stab auf 1 lässt nichts durch. */
 export function uranQuellen(s: GameState, p: number, plaetze = s.plaetze): number[] {
   const out = new Set<number>()
   for (const q of offeneNachbarn(s.brett, p)) {
     if (istUran(plaetze[q])) out.add(q)
-    if (plaetze[q]?.teil !== 'stab') continue
-    const stab = plaetze[q]!.wert
+    if (plaetze[q]?.teil !== 'stab' || plaetze[q]!.wert <= s.balance.minWert) continue
     for (const r of offeneNachbarn(s.brett, q)) {
-      const u = plaetze[r]
-      if (r !== p && istUran(u) && u.wert < stab) out.add(r)
+      if (r !== p && istUran(plaetze[r])) out.add(r)
     }
   }
   return [...out].sort((a, b) => a - b)
+}
+
+interface Stoss {
+  von: number
+  deckel: number
+  stab: number | null
+}
+
+/** Nachbaruran hebt bis zum Maximum. Uran nur über einen Stab hebt höchstens bis zu diesem Stabwert. */
+function uranStoesse(s: GameState, p: number, plaetze: (Stueck | null)[]): Stoss[] {
+  const out = new Map<number, Stoss>()
+  for (const q of offeneNachbarn(s.brett, p)) {
+    if (istUran(plaetze[q])) out.set(q, { von: q, deckel: s.balance.maxWert, stab: null })
+    if (plaetze[q]?.teil !== 'stab' || plaetze[q]!.wert <= s.balance.minWert) continue
+    const deckel = plaetze[q]!.wert
+    for (const r of offeneNachbarn(s.brett, q)) {
+      if (r === p || !istUran(plaetze[r])) continue
+      const alt = out.get(r)
+      if (alt?.stab === null) continue
+      if (!alt || deckel > alt.deckel) out.set(r, { von: r, deckel, stab: q })
+    }
+  }
+  return [...out.values()].sort((a, b) => a.von - b.von)
 }
 
 class Laufbuch {
@@ -153,37 +174,58 @@ function phaseBedarf(s: GameState, buch: Laufbuch, wurf: boolean): void {
   buch.schritt('Verbraucherbedarf', zeilen, orte)
 }
 
-function phaseUran(s: GameState, buch: Laufbuch): Map<number, number> {
+function phaseUran(s: GameState, buch: Laufbuch): { impulse: Map<number, number>; gehalten: Map<number, number> } {
   const vorher = s.plaetze.map((z) => (z ? { ...z } : null))
   const impulse = new Map<number, number>()
+  const hub = new Map<number, number>()
+  const gehalten = new Map<number, number>()
   const wirk: Wirkung[] = []
   const orte: number[] = []
   let steigt = 0
   let kuehlt = 0
+  const schub = s.balance.uranSchub
+  const start = (p: number) => vorher[p]!.wert
+  const schon = (p: number) => hub.get(p) ?? 0
+  const nimm = (p: number, deckel: number): boolean => {
+    if (start(p) + schon(p) + schub > Math.min(deckel, s.balance.maxWert)) return false
+    hub.set(p, schon(p) + schub)
+    impulse.set(p, (impulse.get(p) ?? 0) + 1)
+    return true
+  }
+  const blockiert: { ziel: number; stoss: Stoss }[] = []
   vorher.forEach((z, p) => {
     if (!istUran(z)) return
-    const quellen = uranQuellen(s, p, vorher)
-    impulse.set(p, quellen.length)
-    for (const q of quellen) {
-      if (offeneNachbarn(s.brett, p).includes(q)) wirk.push({ von: q, nach: p, art: 'uran' })
-      else {
-        const stab = offeneNachbarn(s.brett, p).find((r) => vorher[r]?.teil === 'stab' && offeneNachbarn(s.brett, r).includes(q))
-        if (stab !== undefined) wirk.push({ von: stab, nach: p, art: 'stab' })
-        else wirk.push({ von: q, nach: p, art: 'uran' })
-      }
-    }
+    impulse.set(p, 0)
     buch.konto(p, z.wert)
+    for (const stoss of uranStoesse(s, p, vorher)) {
+      if (stoss.stab === null) {
+        wirk.push({ von: stoss.von, nach: p, art: 'uran' })
+        if (!nimm(p, s.balance.maxWert) && start(p) + schon(p) >= s.balance.maxWert) impulse.set(p, (impulse.get(p) ?? 0) + 1)
+        continue
+      }
+      wirk.push({ von: stoss.stab, nach: p, art: 'stab' })
+      if (z.wert >= stoss.deckel) blockiert.push({ ziel: p, stoss })
+      else if (nimm(p, stoss.deckel)) {
+        if (vorher[stoss.von]!.wert >= stoss.deckel) gehalten.set(p, z.wert)
+      } else if (start(p) + schon(p) >= s.balance.maxWert) impulse.set(p, (impulse.get(p) ?? 0) + 1)
+    }
   })
+  for (const { stoss } of blockiert) {
+    if (nimm(stoss.von, stoss.deckel)) {
+      gehalten.set(stoss.von, start(stoss.von))
+      wirk.push({ von: stoss.stab!, nach: stoss.von, art: 'stab' })
+    }
+  }
   vorher.forEach((z, p) => {
     if (!istUran(z)) return
     const n = impulse.get(p) ?? 0
     const u = s.plaetze[p] as Stueck
     if (n > 0) {
       s.brennstoffRest += 1
-      const ziel = z.wert + n * s.balance.uranSchub
+      const ziel = z.wert + schon(p)
       if (ziel > s.balance.maxWert) {
         u.wert = s.balance.maxWert
-        buch.aendere(p, `+${n * s.balance.uranSchub} durch Uran, bleibt auf ${s.balance.maxWert}`, s.balance.maxWert - z.wert)
+        buch.aendere(p, `+${schon(p)} durch Uran, bleibt auf ${s.balance.maxWert}`, s.balance.maxWert - z.wert)
       } else if (ziel !== z.wert) {
         u.wert = ziel
         buch.aendere(p, `+${ziel - z.wert} durch Uran`, ziel - z.wert)
@@ -203,7 +245,7 @@ function phaseUran(s: GameState, buch: Laufbuch): Map<number, number> {
   if (steigt) zeilen.push({ text: `${steigt} Uran ${steigt === 1 ? 'steigt' : 'steigen'}.`, ton: 'info' })
   if (kuehlt) zeilen.push({ text: `${kuehlt} Uran ${kuehlt === 1 ? 'kühlt' : 'kühlen'} ab.`, ton: 'info' })
   buch.schritt('Uranreaktion', zeilen, orte, [], wirk)
-  return impulse
+  return { impulse, gehalten }
 }
 
 function phaseUeberschuss(s: GameState, buch: Laufbuch, impulse: Map<number, number>): void {
@@ -248,7 +290,7 @@ function verteileHoch(plaetze: number[], start: Map<number, number>, budget: num
 }
 
 /** Uran hebt berührtes Wasser bis auf den eigenen Wert, nur wenn es höher ist. Die Erhöhung gilt einmal und verteilt sich auf die niedrigeren Wasserwürfel, Stufe für Stufe auf den gerade kühlsten. Danach sinkt das Uran um die Wärme, die seine berührten Wasserwürfel in diesem Schritt wirklich bekommen, nicht unter 1. */
-function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>): void {
+function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>, gehalten: Map<number, number>): void {
   const vorher = s.plaetze.map((z) => (z ? { ...z } : null))
   const zug = new Map<number, number>()
   const gaben = new Map<number, Map<number, number>>()
@@ -256,13 +298,14 @@ function phaseWasserUran(s: GameState, buch: Laufbuch, geaendert: Set<number>): 
   const orte: number[] = []
   vorher.forEach((z, u) => {
     if (!istUran(z)) return
+    const heizwert = gehalten.get(u) ?? z.wert
     const wasser = offeneNachbarn(s.brett, u)
-      .filter((p) => istWasser(vorher[p]) && vorher[p]!.wert < z.wert && vorher[p]!.wert < s.balance.maxWert)
+      .filter((p) => istWasser(vorher[p]) && vorher[p]!.wert < heizwert && vorher[p]!.wert < s.balance.maxWert)
       .sort((a, c) => a - c)
     if (!wasser.length) return
     const start = new Map(wasser.map((p) => [p, vorher[p]!.wert]))
-    const budget = z.wert - Math.min(...wasser.map((p) => vorher[p]!.wert))
-    const stand = verteileHoch(wasser, start, budget, Math.min(z.wert, s.balance.maxWert))
+    const budget = heizwert - Math.min(...wasser.map((p) => vorher[p]!.wert))
+    const stand = verteileHoch(wasser, start, budget, Math.min(heizwert, s.balance.maxWert))
     const gabe = new Map<number, number>()
     for (const p of wasser) {
       const d = stand.get(p)! - vorher[p]!.wert
@@ -606,10 +649,10 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
   if (!opt.abVerseuchung) {
     const weiter = { wasser: [...s.welleWeiter.wasser], frequenz: [...s.welleWeiter.frequenz] }
     s.welleWeiter = { wasser: [], frequenz: [] }
-    const impulse = phaseUran(s, buch)
+    const { impulse, gehalten } = phaseUran(s, buch)
     phaseUeberschuss(s, buch, impulse)
     const wasserGeaendert = new Set<number>()
-    phaseWasserUran(s, buch, wasserGeaendert)
+    phaseWasserUran(s, buch, wasserGeaendert, gehalten)
     nimmWeiter(s, wasserGeaendert, weiter.wasser, istWasser)
     phaseWelle(s, buch, 'wasser', wasserGeaendert, 'Wasser gibt Wärme weiter')
     const turbine = phaseTurbine(s, buch)

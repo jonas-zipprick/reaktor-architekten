@@ -117,7 +117,7 @@ export function tipp(s: GameState, schmilzt = false): Tipp | null {
 
   const luecke = P[LEHR.luecke]
   if (uran.length >= 2 && luecke?.teil === 'stab' && luecke.wert === 1 && s.handgriffe > 0) {
-    return { text: 'Das Uran liegt im Kern, mit einer Lücke dazwischen. Der Stab in der Lücke steht auf 1 und lässt nichts durch. Dreh ihn auf 4: Tipp ihn an und wähl die 4. Uran unter 4 wirkt durch ihn hindurch und hebt das andere. Steht der Stab auf 4 und das Uran auch, ist der Stab nicht niedriger, und das verbundene Uran kühlt nicht. Auf 4 steigt das Paar deshalb bis 4 und bleibt stehen. Jedes Uran mit Impuls zählt für den Brennstoff.', von: LEHR.luecke, nach: LEHR.luecke, wert: 4 }
+    return { text: 'Das Uran liegt im Kern, mit einer Lücke dazwischen. Der Stab in der Lücke steht auf 1 und lässt nichts durch. Dreh ihn auf 4: Tipp ihn an und wähl die 4. Der Stab ist die Obergrenze: Das Paar steigt bis 4, nicht darüber. Kann ein Uran deshalb nicht steigen, geht der Anstieg auf das andere, höchstens bis 4. Steht der Stab auf 4 und das Uran auch, ist der Stab nicht niedriger, und das verbundene Uran kühlt nicht. Auf 4 bleibt das Paar deshalb stehen. Jedes Uran mit Impuls zählt für den Brennstoff.', von: LEHR.luecke, nach: LEHR.luecke, wert: 4 }
   }
 
   const ecke = B.turbinen[0] ?? []
