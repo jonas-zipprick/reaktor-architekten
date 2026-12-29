@@ -116,7 +116,7 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, w8: number, gestiegen: S
       if (!wirk.text) continue
       buch.schritt({
         titel: 'Kante',
-        zeilen: [{ text: wirk.text, ton: wirk.schaden ? 'schlimm' : 'info' }],
+        zeilen: wirk.text.split('\n').map((text) => ({ text, ton: wirk.schaden ? 'schlimm' as const : 'info' as const })),
         orte: [kante.a, kante.b, ...wirk.geaendert],
         treffer: wirk.schaden ? wirk.geaendert : [],
         nachher: cloneState(s),
@@ -173,7 +173,7 @@ function phaseTurbine(s: GameState, buch: Laufbuch): void {
       orte.push(p, ziel)
     }
   }
-  if (orte.length) buch.schritt(schrittVon(s, 'Turbinen', 'Dampf an der Turbine hebt die Frequenz.', orte, { wirkungen: wirk, konten: structuredClone(buch.konten) }))
+  if (orte.length) buch.schritt(schrittVon(s, 'Turbinen', 'Wasser ab 2 an der Turbine hebt die Frequenz.', orte, { wirkungen: wirk, konten: structuredClone(buch.konten) }))
 }
 
 function phaseVerbraucher(s: GameState, buch: Laufbuch): void {

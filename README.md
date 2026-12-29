@@ -8,9 +8,9 @@ Die vollständigen Regeln stehen in [REGELN.md](REGELN.md), in der App unter „
 
 - Teil antippen, dann einen leuchtenden Platz oder eine Ablage antippen. Ziehen geht auch.
 - Langes Drücken oder Rechtsklick erklärt jeden Platz, jede Ablage und das Netz.
-- „Gleich“ zeigt, was am Rundenende von selbst passiert. Gefährdete Plätze sind rot gestrichelt.
+- Vor dem Rundenende bleibt die W8-Richtung unbekannt. Nach „Runde beenden“ zeigt der W8 die Reihenfolge.
 - Tasten: `E` beendet die Runde, `Strg+Z` nimmt einen Handgriff zurück, `Esc` legt das Teil zurück, Tab und Enter bedienen das Brett.
-- Das Konstruktionsbüro im Menü enthält Balancewerte, Seeds, Spielstände und Playtest-Berichte.
+- Das Konstruktionsbüro im Menü enthält Balancewerte, Seeds, Testszenarien und Playtest-Berichte.
 
 ## Entwicklung
 
@@ -25,7 +25,7 @@ npm run build
 ```
 
 - `web/src/game`: Regeln ohne Oberfläche, Zufall über Seeds
-- `web/src/game/brett.ts`: Sechseckgitter, Wände, Zonen, die zwölf Brettteile und die Spielbarkeitsprüfung
+- `web/src/game/brett.ts`: Quadratraster mit den vier Nachbarn Norden, Osten, Süden und Westen
 - `web/src/ui`: Brett, Leisten, Regelheft, Konstruktionsbüro
 - `web/sim`: automatische Partien ohne Oberfläche
 

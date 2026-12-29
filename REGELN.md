@@ -14,7 +14,7 @@ Jeder Platz hat höchstens vier Nachbarn: Norden, Osten, Süden und Westen. Diag
 
 Auf jedem Platz liegt höchstens ein Würfel. Die Lage entscheidet, wer mit wem wirken kann.
 
-Der Reaktorkern ist markiert. Sein Rand hält die Verseuchung nicht auf. Die Turbine sitzt auf einem Platz. Dampf auf diesem Platz oder direkt daneben kann sie antreiben.
+Der Reaktorkern ist markiert. Sein Rand hält die Verseuchung nicht auf. Die Turbine sitzt auf einem Platz. Wasser ab Temperatur 2 auf diesem Platz oder direkt daneben kann sie antreiben.
 
 Die unterste Reihe ist das Ufer. Darunter liegt der Fluss.
 
@@ -22,7 +22,7 @@ Die unterste Reihe ist das Ufer. Darunter liegt der Fluss.
 
 | Würfel | Bedeutung |
 |---|---|
-| Wasser | Die Augenzahl ist nur die Temperatur. Jeder Wasserwürfel ist eine Einheit Wasser, egal ob er 1 oder 6 zeigt. Mit 1 ist er Wasser, ab 2 Dampf. Neues Wasser kommt mit 1 aus dem Fluss. |
+| Wasser | Die Augenzahl ist nur die Temperatur. Jeder Wasserwürfel ist eine Einheit Wasser, egal ob er 1 oder 6 zeigt. Der Typ bleibt Wasser. Ab Temperatur 2 kann dasselbe Wasser die Turbine antreiben. Die Turbinenregel nennt dieses Wasser Dampf. Neues Wasser kommt mit 1 aus dem Fluss. |
 | Uran | Wärmequelle. Es beginnt bei 1. |
 | Kontrollstab | Obergrenze für Uran, das nur über ihn verbunden ist. Auf 1 verbindet er nichts. |
 | Frequenz | Netzfrequenz von 1 bis 6. Neu gelegt startet sie bei 1, außer ein Verbraucher daneben gibt seine Zahl vor. |
@@ -55,15 +55,15 @@ Jeder bekommt 10 Rubel. Es gibt keine Schadensmarker.
 
 Du hast 6 Handgriffe, ab der vierten Runde deiner Schicht 5, nie weniger als 5. Ein Handgriff trägt einen Würfel auf einen freien Platz oder zurück auf seine Ablage, holt Wasser aus dem Fluss, legt einen Frequenzwürfel oder einen Verbraucher, oder verstellt einen Stab.
 
-Jeder freie Platz ist erlaubt. Eine ungünstige Lage bleibt ungünstig. Wasser oder Dampf kommt nur vom Ufer zurück in den Fluss. Ein verseuchter Frequenzwürfel kommt nicht in den Vorrat. Höchstens 8 Verbraucher liegen zugleich auf dem Brett.
+Jeder freie Platz ist erlaubt. Eine ungünstige Lage bleibt ungünstig. Wasser kommt nur vom Ufer zurück in den Fluss. Ein verseuchter Frequenzwürfel kommt nicht in den Vorrat. Höchstens 8 Verbraucher liegen zugleich auf dem Brett.
 
 Ein Frequenzwürfel startet bei 1. Berührt er beim Legen direkt einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht.
 
 ## Wärme und der W8
 
-Zwei benachbarte Wasser tauschen Wärme, wenn ihr Unterschied mindestens 2 ist. Dann wandert genau 1 vom wärmeren zum kälteren. Die Wassermenge ändert sich nicht. Die Summe der Temperaturen bleibt gleich. 6 neben 1 wird 5 und 2. 4 neben 3 bleibt stehen. 1 neben 6 wird 2 und 5.
+Zwei benachbarte Wasser tauschen Wärme, wenn ihr Unterschied mindestens 2 ist. Dann wandert genau 1 vom wärmeren zum kälteren. Der Typ bleibt Wasser. Die Wassermenge ändert sich nicht. Die Summe der Temperaturen bleibt gleich. 6 neben 1 wird 5 und 2. 4 neben 3 bleibt stehen. 1 neben 6 wird 2 und 5.
 
-Dieselbe Ausgleichsregel gilt für zwei benachbarte Frequenzwürfel.
+Zwei benachbarte Frequenzwürfel geben 1 weiter, wenn ihre Kante drankommt und ihre Werte sich unterscheiden. Der höhere sinkt um 1, der niedrigere steigt um 1. Das gilt auch bei Unterschied 1.
 
 Der W8 bestimmt nur die Reihenfolge, nicht die Richtung der Wärme:
 
@@ -92,11 +92,11 @@ Wenn die Kante zweier Uran drankommt, steigt jedes um 1, höchstens bis 6. Steht
 
 Zwei Uran, die denselben Stab über 1 berühren, sind über ihn verbunden. Sie steigen höchstens bis zum Stabwert. Kann eines deshalb nicht steigen, geht dieser Anstieg auf das andere, höchstens bis zum Stabwert. Uran direkt nebeneinander begrenzt der Stab nicht. Jedes verbundene Paar steigt in einer Runde einmal.
 
-Uran gibt an kälteres Wasser, wenn die Kante drankommt, höchstens 1 Wärme ab und sinkt um dieselbe Zahl, nicht unter 1. Uran 6 neben Wasser 1 wird Uran 5 und Wasser 2.
+Uran hebt kälteres Wasser, wenn die Kante drankommt, höchstens bis zum eigenen Uranwert und höchstens um die Quellenwärme. Es sinkt um die abgegebene Wärme, nicht unter 1. Uran 6 neben Wasser 1 wird Uran 1 und Wasser 6, solange die Quellenwärme mindestens 5 ist. Das Wasser bleibt vom Typ Wasser.
 
 Nach beiden Richtungen kühlt Uran ohne Impuls um 1, nicht unter 1. Es kühlt nicht, wenn ein Stab daneben mindestens seinen Wert zeigt und ein zweites Uran denselben Stab berührt.
 
-Dampf ab 2 auf der Turbine oder direkt daneben gibt 1 ab und hebt den niedrigsten Frequenzwürfel an derselben Turbine. Jeder Dampf gibt höchstens einmal je Runde ab. Verseuchter Dampf verseucht den Würfel, den er hebt.
+Wasser ab Temperatur 2 auf der Turbine oder direkt daneben gibt 1 ab und hebt den niedrigsten Frequenzwürfel an derselben Turbine. Jeder Wasserwürfel gibt höchstens einmal je Runde ab. Verseuchtes Wasser verseucht den Würfel, den es hebt. Die Turbinenregel nennt Wasser ab 2 Dampf. Der Temperaturausgleich macht daraus keinen anderen Würfeltyp.
 
 Danach senkt jeder angeschlossene Verbraucher die Frequenz um 1, aber nur an einem Würfel, der höher ist als er selbst. Berührt er mehrere, sinkt der höchste, bei Gleichstand der kleinere Platz. Wer mindestens einen Würfel senkt, zahlt seinen Wurf. Danach zerstört eine Frequenz von 1 oder 6 jeden Verbraucher, der sie berührt.
 

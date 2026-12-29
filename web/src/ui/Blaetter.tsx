@@ -36,7 +36,7 @@ export function Blatt({ titel, onZu, children, breit }: { titel: string; onZu: (
 }
 
 const LEGENDE: { z: Stueck; name: string; text: string }[] = [
-  { z: { teil: 'wasser', wert: 1, verseucht: false }, name: 'Wasser und Dampf', text: TEIL_TEXT.wasser },
+  { z: { teil: 'wasser', wert: 1, verseucht: false }, name: 'Wasser', text: TEIL_TEXT.wasser },
   { z: { teil: 'uran', wert: 3, verseucht: false }, name: 'Uran', text: TEIL_TEXT.uran },
   { z: { teil: 'elektrizitaet', wert: 3, verseucht: false }, name: 'Frequenz', text: TEIL_TEXT.elektrizitaet },
   { z: { teil: 'stab', wert: 4, verseucht: false }, name: 'Kontrollstab', text: TEIL_TEXT.stab },
@@ -70,10 +70,10 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
       </section>
       <h3>Das passiert am Rundenende</h3>
       <ol className="ablauf">
-        <li><b>W8.</b> Nach den Handgriffen zeigt der W8 zwei Richtungen. Zuerst die eine Achse, dann die andere. Jede gemeinsame Kante kommt genau einmal dran. Änderungen gelten sofort und wirken auf die nächste Kante. Leere Felder unterbrechen den Austausch. Es gibt keine zweite Welle.</li>
-        <li><b>Wasser.</b> Die Augenzahl ist nur die Temperatur. Zwei benachbarte Wasser tauschen {b.waermeMenge}, wenn der Unterschied mindestens {b.waermeDiff} ist. 6 neben 1 wird 5 und 2. 4 neben 3 bleibt stehen. Die Summe bleibt gleich.</li>
-        <li><b>Uran und Stab.</b> Zwei Uran direkt nebeneinander heben sich um {b.uranSchub}, wenn ihre Kante drankommt. Über einen Stab gilt der Stabwert als Obergrenze. Auf {b.maxWert} gibt ein weiterer Impuls einen Schadensmarker. Beim {b.schadenGrenze}. Marker schmilzt der Kern. Uran gibt an kälteres Wasser höchstens {b.quellenWaerme} Wärme je Kante ab und sinkt um dieselbe Zahl, nicht unter {b.minWert}.</li>
-        <li><b>Danach.</b> Uran ohne Impuls kühlt um {b.uranKuehlung}. Dampf ab 2 an der Turbine gibt {b.turbinenLeistung} ab und hebt den niedrigsten Frequenzwürfel auf der Turbine oder direkt daneben, einmal je Dampf. Dann senkt jeder angeschlossene Verbraucher die höchste höhere Frequenz um 1 und zahlt seinen schon gewürfelten Bedarf. Frequenz {b.zerstoerungUnten} oder {b.zerstoerungOben} zerstört den Verbraucher daneben. Wasser in der untersten Reihe kühlt um 1.</li>
+        <li><b>W8.</b> Nach den Handgriffen zeigt der W8 zwei Richtungen. Zuerst die eine Achse, dann die andere. Jede gemeinsame Kante kommt genau einmal dran. Änderungen gelten sofort und wirken auf die nächste Kante. Leere Felder unterbrechen den Austausch.</li>
+        <li><b>Wasser.</b> Die Augenzahl ist nur die Temperatur. Der Würfel bleibt Wasser. Zwei benachbarte Wasser tauschen {b.waermeMenge}, wenn der Unterschied mindestens {b.waermeDiff} ist. 6 neben 1 wird 5 und 2. 4 neben 3 bleibt stehen. Die Summe bleibt gleich. Ab Temperatur 2 kann dasselbe Wasser die Turbine antreiben. Die Turbinenregel nennt dieses Wasser Dampf. Der Temperaturausgleich ändert den Typ nicht.</li>
+        <li><b>Uran, Stab und Frequenz.</b> Zwei Uran direkt nebeneinander heben sich um {b.uranSchub}, wenn ihre Kante drankommt. Über einen Stab gilt der Stabwert als Obergrenze. Auf {b.maxWert} gibt ein weiterer Impuls einen Schadensmarker. Beim {b.schadenGrenze}. Marker schmilzt der Kern. Uran hebt kälteres Wasser höchstens bis zum eigenen Wert und höchstens um {b.quellenWaerme} je Kante. Es sinkt um die abgegebene Wärme, nicht unter {b.minWert}. Benachbarte Frequenzwürfel geben 1 weiter, wenn ihre Kante drankommt und sie sich unterscheiden.</li>
+        <li><b>Danach.</b> Uran ohne Impuls kühlt um {b.uranKuehlung}. Wasser ab 2 an der Turbine gibt {b.turbinenLeistung} ab und hebt den niedrigsten Frequenzwürfel auf der Turbine oder direkt daneben, einmal je Wasserwürfel. Dann senkt jeder angeschlossene Verbraucher die höchste höhere Frequenz um 1 und zahlt seinen schon gewürfelten Bedarf. Frequenz {b.zerstoerungUnten} oder {b.zerstoerungOben} zerstört den Verbraucher daneben. Wasser in der untersten Reihe kühlt um 1.</li>
         <li><b>Verseuchung.</b> Uran und verseuchte Teile verseuchen empfängliche Nachbarn, eine Kante je Runde. Uran, Stäbe und Verbraucher bleiben frei.</li>
         <li><b>Natur.</b> Liegen mehr als {b.umweltGrenze} grüne Scheiben im Fluss, werden sie geworfen. Mehr Kopf als {b.umweltGrenze} verlieren die Partie.</li>
         <li><b>Brennstoff.</b> Die gesammelten Impulse verbrauchen Brennstoff. Kernschmelze und Natur gehen einer normalen Abrechnung vor.</li>

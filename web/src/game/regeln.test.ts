@@ -91,19 +91,34 @@ describe('Beispiele', () => {
   })
 
   it('D bleibt für jedes W8 erhalten, begrenzt und wiederholbar', () => {
-    const felder = [
-      null, null, 6, null, null, null,
-      null, null, 1, null, null, 4,
-      2, 5, 4, 1, 1, null,
-      null, null, 1, null, null, 6,
-      null, null, 2, null, null, null,
-    ]
+    const bild = ['    6', '    1     4', '2 5 4 1 1', '    1     6', '    2']
+    const felder: (number | null)[] = []
+    for (const zeile of bild) {
+      for (let c = 0; c < 6; c++) {
+        const zeichen = zeile[c * 2]
+        felder.push(zeichen && zeichen !== ' ' ? Number(zeichen) : null)
+      }
+    }
     const start = brettMit(6, 5, felder)
+    expect(start.brett.breite).toBe(6)
+    expect(start.brett.hoehe).toBe(5)
+    expect(werte(start)).toEqual([null, null, 6, null, null, null, null, null, 1, null, null, 4, 2, 5, 4, 1, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null])
     const vorher = summe(start)
     expect(vorher).toBe(33)
+    const ende: Record<number, (number | null)[]> = {
+      1: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      2: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 3, 1, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      3: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      4: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 3, 1, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      5: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 3, 4, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      6: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 3, 4, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      7: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+      8: [null, null, 5, null, null, null, null, null, 3, null, null, 4, 3, 3, 2, 2, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
+    }
     for (let w8 = 1; w8 <= 8; w8++) {
       const a = simulationsTakt(start, { leise: true, wurf: false, w8, nurAusbreitung: true })
       const b = simulationsTakt(start, { leise: true, wurf: false, w8, nurAusbreitung: true })
+      expect(werte(a.state)).toEqual(ende[w8])
       expect(summe(a.state)).toBe(vorher)
       expect(werte(a.state)).toEqual(werte(b.state))
       expect(a.kanten).toBe(6 * 4 + 5 * 5)
@@ -131,6 +146,13 @@ describe('Stoffe', () => {
     const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
     expect(lauf.state.plaetze[0]?.wert).toBe(5)
     expect(lauf.state.plaetze[1]?.wert).toBe(2)
+    const voll = brettMit(2, 1, [null, null])
+    voll.plaetze = [st('uran', 6), st('wasser', 1)]
+    voll.balance = { ...voll.balance, uranWasser: 1, quellenWaerme: 6, uranKuehlung: 0 }
+    const geheizt = simulationsTakt(voll, { leise: true, wurf: false, w8: 5 })
+    expect(geheizt.state.plaetze[0]?.wert).toBe(1)
+    expect(geheizt.state.plaetze[1]?.wert).toBe(6)
+    expect(geheizt.state.plaetze[1]?.teil).toBe('wasser')
   })
 
   it('zwei Uran direkt nebeneinander steigen, auch wenn ein Stab daneben liegt', () => {
@@ -175,5 +197,104 @@ describe('Partie', () => {
     expect(lauf.steps.some((x) => x.titel === 'W8' && x.w8 === 1)).toBe(true)
     expect(lauf.state.letzterW8).toBeNull()
     expect(lauf.state.brett.breite * lauf.state.brett.hoehe).toBe(36)
+  })
+})
+
+describe('Auftrag Abschnitt 16', () => {
+  it('hält die Ränder und lässt Wärme nicht um die Ecke laufen', () => {
+    const s = brettMit(2, 2, [6, null, null, 1])
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 1, nurAusbreitung: true })
+    expect(werte(lauf.state)).toEqual([6, null, null, 1])
+    expect(nachbarn(s.brett, 0)).toEqual([1, 2])
+  })
+
+  it('lässt verschiedene Materialien auf einer Kante getrennt', () => {
+    const s = brettMit(3, 1, [null, null, null])
+    s.plaetze = [st('wasser', 6), st('uran', 1), st('elektrizitaet', 1)]
+    s.balance = { ...s.balance, uranWasser: 1, quellenWaerme: 6, frequenzTausch: 1, uranUran: 0, uranKuehlung: 0 }
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
+    expect(lauf.state.plaetze.map((z) => z?.teil)).toEqual(['wasser', 'uran', 'elektrizitaet'])
+    expect(lauf.state.plaetze[2]?.wert).toBe(1)
+  })
+
+  it('nutzt einen geänderten Wert noch in derselben Ausbreitung', () => {
+    const s = brettMit(3, 1, [null, null, null])
+    s.plaetze = [st('uran', 6), st('wasser', 1), st('wasser', 1)]
+    s.balance = { ...s.balance, uranWasser: 1, quellenWaerme: 6, wasserTausch: 1, uranKuehlung: 0, uranUran: 0 }
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
+    expect(lauf.state.plaetze[0]?.teil).toBe('uran')
+    expect(lauf.state.plaetze[1]?.teil).toBe('wasser')
+    expect(lauf.state.plaetze[2]?.teil).toBe('wasser')
+    expect(lauf.state.plaetze[1]!.wert + lauf.state.plaetze[2]!.wert).toBe(7)
+    expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('Wasser 6 ↔ Wasser 1')))).toBe(true)
+  })
+
+  it('wiederholt denselben Wurf aus dem gespeicherten Zufall', () => {
+    const a = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'zufall-1' })
+    const b = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'zufall-1' })
+    a.balance.w8Fest = 0
+    b.balance.w8Fest = 0
+    const links = simulationsTakt(a, { leise: true, wurf: false })
+    const rechts = simulationsTakt(b, { leise: true, wurf: false })
+    expect(links.state.letzterW8).toBe(rechts.state.letzterW8)
+    expect(links.state.rng).toBe(rechts.state.rng)
+    expect(links.state.plaetze).toEqual(rechts.state.plaetze)
+  })
+
+  it('macht einen Handgriff rückgängig und wiederholt ihn vom alten Stand', () => {
+    const s = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'zug' })
+    const vorher = structuredClone(s)
+    const zug = ziehe(s, { von: 'fluss', nach: 8 })
+    expect(zug.ok).toBe(true)
+    if (!zug.ok) return
+    expect(s.plaetze).toEqual(vorher.plaetze)
+    expect(zug.state.plaetze[8]?.teil).toBe('wasser')
+    const wiederholt = ziehe(vorher, { von: 'fluss', nach: 8 })
+    expect(wiederholt.ok).toBe(true)
+    if (!wiederholt.ok) return
+    expect(wiederholt.state.plaetze).toEqual(zug.state.plaetze)
+    expect(wiederholt.state.rng).toBe(zug.state.rng)
+    const lauf = simulationsTakt(zug.state, { leise: true, wurf: false, w8: 1, nurAusbreitung: true })
+    const nochmal = simulationsTakt(wiederholt.state, { leise: true, wurf: false, w8: 1, nurAusbreitung: true })
+    expect(nochmal.state.plaetze).toEqual(lauf.state.plaetze)
+  })
+
+  it('gibt Frequenz 4 neben Frequenz 1 eine Stufe weiter', () => {
+    const s = brettMit(2, 1, [null, null])
+    s.plaetze = [st('elektrizitaet', 4), st('elektrizitaet', 1)]
+    s.balance = { ...s.balance, frequenzTausch: 1, wasserTausch: 0, uranWasser: 0 }
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5, nurAusbreitung: true })
+    expect(lauf.state.plaetze.map((z) => z?.wert)).toEqual([3, 2])
+    expect(lauf.state.plaetze.every((z) => z?.teil === 'elektrizitaet')).toBe(true)
+  })
+
+  it('aktiviert Turbine und Stabpaar je Runde nur einmal und endet ohne Schleife', () => {
+    const s = brettMit(3, 1, [null, null, null])
+    s.brett.turbinen = [0, 1]
+    s.plaetze = [st('wasser', 4), st('elektrizitaet', 1), st('stab', 3)]
+    s.balance = { ...s.balance, turbineWirkung: 1, turbinenLeistung: 1, wasserTausch: 0, frequenzTausch: 0 }
+    const start = Date.now()
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, w8: 5 })
+    expect(Date.now() - start).toBeLessThan(1000)
+    expect(lauf.kanten).toBe(2)
+    expect(lauf.state.plaetze[0]?.wert).toBe(3)
+    expect(lauf.state.plaetze[1]?.wert).toBe(2)
+    const stab = brettMit(3, 1, [null, null, null])
+    stab.plaetze = [st('uran', 2), st('stab', 4), st('uran', 2)]
+    stab.balance = { ...stab.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
+    const einmal = simulationsTakt(stab, { leise: true, wurf: false, w8: 5 })
+    expect(einmal.state.plaetze[0]?.wert).toBe(3)
+    expect(einmal.state.plaetze[2]?.wert).toBe(3)
+  })
+
+  it('nennt den Ausgleich Wasser 6 und Wasser 1 als Wasser 5 und Wasser 2', () => {
+    const s = brettMit(2, 1, [6, 1])
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, w8: 5, nurAusbreitung: true })
+    const text = lauf.steps.flatMap((x) => x.zeilen.map((z) => z.text)).join('\n')
+    expect(text).toContain('Wasser 6 ↔ Wasser 1')
+    expect(text).toContain('Temperaturdifferenz: 5')
+    expect(text).toContain('Übertragung: 1 Wärme')
+    expect(text).toContain('Ergebnis: Wasser 5 ↔ Wasser 2')
+    expect(lauf.state.plaetze.every((z) => z?.teil === 'wasser')).toBe(true)
   })
 })

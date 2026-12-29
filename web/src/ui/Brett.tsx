@@ -23,6 +23,16 @@ interface Props {
   onInfo: (o: InfoZiel) => void
 }
 
+function Pfeil({ x, y, text, richtung }: { x: number; y: number; text: string; richtung?: string }) {
+  const d = richtung === 'NS' ? 'M0 -0.16 V0.16 M-0.08 0.06 L0 0.16 L0.08 0.06' : richtung === 'SN' ? 'M0 0.16 V-0.16 M-0.08 -0.06 L0 -0.16 L0.08 -0.06' : richtung === 'WO' ? 'M-0.16 0 H0.16 M0.06 -0.08 L0.16 0 L0.06 0.08' : 'M0.16 0 H-0.16 M-0.06 -0.08 L-0.16 0 L-0.06 0.08'
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <path d={d} fill="none" stroke="#f4efe4" strokeWidth={0.06} strokeLinecap="round" strokeLinejoin="round" />
+      <text x={0.28} y={0.08} className="w8-pfeil">{text}</text>
+    </g>
+  )
+}
+
 const FLUSS_HOEHE = 1.2
 const W8_TEXT: Record<number, [string, string]> = Object.fromEntries(Object.entries(W8_PHASEN).map(([w8, phasen]) => [w8, [RICHTUNG_TEXT[phasen[0]], RICHTUNG_TEXT[phasen[1]]]]))
 /** Ab dieser Fingerbewegung gilt die Geste als Ziehen, darunter als Tippen. */
@@ -282,9 +292,8 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
             <text textAnchor="middle" dominantBaseline="central" className="w8-zahl">{schritt.w8}</text>
           </g>
           </g>
-          <text x={1.2} y={-0.78} className="w8-pfeil">zuerst {W8_TEXT[schritt.w8]?.[0] ?? ''}</text>
-          <text x={1.2} y={-0.42} className="w8-pfeil">dann {W8_TEXT[schritt.w8]?.[1] ?? ''}</text>
-          {schritt.phase && <text x={w - 0.1} y={-0.42} textAnchor="end" className="w8-pfeil">{schritt.phase}</text>}
+          <Pfeil x={1.25} y={-0.82} text={`zuerst ${W8_TEXT[schritt.w8]?.[0] ?? ''}`} richtung={W8_PHASEN[schritt.w8]?.[0]} />
+          <Pfeil x={1.25} y={-0.42} text={`dann ${W8_TEXT[schritt.w8]?.[1] ?? ''}`} richtung={W8_PHASEN[schritt.w8]?.[1]} />
         </g>
       )}
       <Fluss zeige={zeige} spiel={spiel} zeigt={zeigt} y={h + 0.15} w={w} />

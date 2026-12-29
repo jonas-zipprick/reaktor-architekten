@@ -19,7 +19,7 @@ export const neuerKontext = (): KantenKontext => ({ verbunden: new Set() })
 const leer: WirkungKante = { text: '', geaendert: [], schaden: 0, gestiegen: [] }
 
 const name = (z: Stueck): string => {
-  if (z.teil === 'wasser') return z.wert >= 2 ? `Dampf ${z.wert}` : `Wasser ${z.wert}`
+  if (z.teil === 'wasser') return `Wasser ${z.wert}`
   if (z.teil === 'uran') return `Uran ${z.wert}`
   if (z.teil === 'elektrizitaet') return `Frequenz ${z.wert}`
   if (z.teil === 'stab') return `Kontrollstab ${z.wert}`
@@ -103,11 +103,11 @@ export function werteKante(s: GameState, a: number, b: number, kontext: KantenKo
     const vorherA = za.wert
     const vorherB = zb.wert
     const t = tauscheWaerme(vorherA, vorherB, s.balance.waermeDiff, s.balance.waermeMenge, s.balance.minWert, s.balance.maxWert)
-    if (!t.menge) return { ...leer, text: `${paar}. Temperaturdifferenz: ${Math.abs(vorherA - vorherB)}. Keine Übertragung.` }
+    if (!t.menge) return { ...leer, text: `Wasser ${vorherA} ↔ Wasser ${vorherB}\nTemperaturdifferenz: ${Math.abs(vorherA - vorherB)}\nÜbertragung: 0 Wärme\nErgebnis: Wasser ${vorherA} ↔ Wasser ${vorherB}` }
     setze(s, a, t.a)
     setze(s, b, t.b)
     return {
-      text: `${paar}. Temperaturdifferenz: ${Math.abs(vorherA - vorherB)}. Übertragung: ${t.menge} Wärme. Ergebnis: ${name(s.plaetze[a]!)} ↔ ${name(s.plaetze[b]!)}`,
+      text: `Wasser ${vorherA} ↔ Wasser ${vorherB}\nTemperaturdifferenz: ${Math.abs(vorherA - vorherB)}\nÜbertragung: ${t.menge} Wärme\nErgebnis: Wasser ${s.plaetze[a]!.wert} ↔ Wasser ${s.plaetze[b]!.wert}`,
       geaendert: [a, b],
       schaden: 0,
       gestiegen: [],
@@ -117,12 +117,17 @@ export function werteKante(s: GameState, a: number, b: number, kontext: KantenKo
   if (za.teil === 'elektrizitaet' && zb.teil === 'elektrizitaet' && s.balance.frequenzTausch) {
     const vorherA = za.wert
     const vorherB = zb.wert
-    const t = tauscheWaerme(vorherA, vorherB, s.balance.waermeDiff, s.balance.waermeMenge, s.balance.minWert, s.balance.maxWert)
-    if (!t.menge) return { ...leer, text: `${paar}. Unterschied: ${Math.abs(vorherA - vorherB)}. Keine Übertragung.` }
-    setze(s, a, t.a)
-    setze(s, b, t.b)
+    const diff = Math.abs(vorherA - vorherB)
+    if (diff < 1 || vorherA === vorherB) return { ...leer, text: `${paar}. Keine Übertragung.` }
+    const menge = Math.min(s.balance.waermeMenge, 1)
+    if (menge <= 0) return leer
+    const hoch = vorherA > vorherB ? a : b
+    const tief = vorherA > vorherB ? b : a
+    if (s.plaetze[hoch]!.wert - menge < s.balance.minWert || s.plaetze[tief]!.wert + menge > s.balance.maxWert) return leer
+    setze(s, hoch, s.plaetze[hoch]!.wert - menge)
+    setze(s, tief, s.plaetze[tief]!.wert + menge)
     return {
-      text: `${paar}. Unterschied: ${Math.abs(vorherA - vorherB)}. Übertragung: ${t.menge}. Ergebnis: Frequenz ${s.plaetze[a]!.wert} ↔ Frequenz ${s.plaetze[b]!.wert}`,
+      text: `${paar}. Unterschied: ${diff}. Übertragung: ${menge}. Ergebnis: Frequenz ${s.plaetze[a]!.wert} ↔ Frequenz ${s.plaetze[b]!.wert}`,
       geaendert: [a, b],
       schaden: 0,
       gestiegen: [],
@@ -137,7 +142,7 @@ export function werteKante(s: GameState, a: number, b: number, kontext: KantenKo
     setze(s, w, wasser.wert + menge)
     setze(s, u, uran.wert - menge)
     return {
-      text: `${name(uran)} ↔ ${name(wasser)}. Übertragung: ${menge} Wärme. Ergebnis: Uran ${s.plaetze[u]!.wert} ↔ ${s.plaetze[w]!.wert >= 2 ? 'Dampf' : 'Wasser'} ${s.plaetze[w]!.wert}`,
+      text: `${name(uran)} ↔ Wasser ${wasser.wert}. Übertragung: ${menge} Wärme. Ergebnis: Uran ${s.plaetze[u]!.wert} ↔ Wasser ${s.plaetze[w]!.wert}`,
       geaendert: [u, w],
       schaden: 0,
       gestiegen: [],

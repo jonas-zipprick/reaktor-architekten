@@ -31,7 +31,7 @@ export const DEFAULT_BALANCE: Balance = {
   waermeDiff: 2,
   waermeMenge: 1,
   w8Fest: 0,
-  quellenWaerme: 1,
+  quellenWaerme: 6,
   wasserTausch: 1,
   uranWasser: 1,
   uranUran: 1,

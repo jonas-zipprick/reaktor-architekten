@@ -373,7 +373,7 @@ function Staende({ spiel, onSeed, sag }: { spiel: Spiel; onSeed: (seed: string, 
       <h3>Spielstände</h3>
       <div className="reihe">
         <button className="knopf" disabled={!s} onClick={() => s && speichere([{ name: `${s.seed}, Runde ${s.runde}`, wann: Date.now(), state: s }, ...liste])}>
-          Jetzigen Stand sichern
+          Testszenario speichern
         </button>
         <button className="knopf leise" disabled={!spiel.kannRundeZurueck} onClick={spiel.rundeZurueck}>
           Eine Runde zurück

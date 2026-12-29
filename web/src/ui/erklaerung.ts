@@ -5,11 +5,11 @@ import type { Ablage, GameState, Ort, Stueck, Teil } from '../game/types.ts'
 
 export const TEIL_TEXT: Record<Teil, string> = {
   wasser:
-    'Ein Würfel. Die Augenzahl ist nur die Temperatur, nicht die Menge. Mit 1 ist er Wasser, ab 2 Dampf. Zwei benachbarte Wasser tauschen 1 Wärme, wenn der Unterschied mindestens 2 ist. 6 neben 1 wird 5 und 2. 4 neben 3 bleibt stehen. Nach den Handgriffen bestimmt der W8 die Reihenfolge. Jede Kante kommt einmal dran, Änderungen gelten sofort.',
+    'Ein Würfel. Die Augenzahl ist nur die Temperatur, nicht die Menge. Der Typ bleibt Wasser. Ab Temperatur 2 kann dasselbe Wasser die Turbine antreiben; die Turbinenregel nennt dieses Wasser Dampf. Zwei benachbarte Wasser tauschen 1 Wärme, wenn der Unterschied mindestens 2 ist. 6 neben 1 wird 5 und 2. Der Ausgleich ändert den Typ nicht. 4 neben 3 bleibt stehen. Nach den Handgriffen bestimmt der W8 die Reihenfolge. Jede Kante kommt einmal dran, Änderungen gelten sofort.',
   uran:
     'Ein Würfel, der mit 1 beginnt. Auf der Lehranlage liegt er zuerst in der Kiste, sonst schon auf dem Brett. Zwei Uran direkt nebeneinander heben sich um 1, wenn ihre Kante drankommt. Über einen Stab über 1, den beide berühren, steigen sie höchstens bis zum Stabwert. Kann eines deshalb nicht steigen, geht der Anstieg auf das andere, höchstens bis zum Stabwert. Ohne Impuls kühlt Uran danach um 1, nicht unter 1. Auf 6 bleibt es stehen. Jeder weitere Heizimpuls gibt einen Schadensmarker. An kälteres Wasser gibt Uran je Kante so viel Wärme ab, wie das Büro als Quellenwärme erlaubt, und sinkt um dieselbe Zahl, nicht unter 1. Jedes Uran, das in der Runde gestiegen ist, zählt für den Brennstoff. Bewegen darf man es bei jedem Wert.',
   elektrizitaet:
-    'Ein Frequenzwürfel. Er startet bei 1. Berührt er beim Legen direkt einen Verbraucher, übernimmt er dessen Zahl. Mehrere Verbraucher: die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht. Das gilt auch, wenn ein zurückgelegter Würfel neu gelegt wird. Zwei benachbarte Frequenzwürfel gleichen sich wie Wasser aus: Unterschied mindestens 2, dann wandert 1. Dampf ab 2 auf der Turbine oder direkt daneben gibt einmal je Runde ab und hebt den niedrigsten Frequenzwürfel an derselben Turbine. Danach senkt ein Verbraucher die Frequenz um 1, aber nur wenn er mindestens eins niedriger ist. Berührt er mehrere höhere Würfel, sinkt nur der höchste. Steht ein berührter Würfel danach auf 1 oder 6, wird der Verbraucher zerstört.',
+    'Ein Frequenzwürfel. Er startet bei 1. Berührt er beim Legen direkt einen Verbraucher, übernimmt er dessen Zahl. Mehrere Verbraucher: die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht. Das gilt auch, wenn ein zurückgelegter Würfel neu gelegt wird. Zwei benachbarte Frequenzwürfel geben 1 weiter, wenn sie sich unterscheiden. Der höhere sinkt, der niedrigere steigt. Wasser ab 2 auf der Turbine oder direkt daneben gibt einmal je Runde ab und hebt den niedrigsten Frequenzwürfel an derselben Turbine. Danach senkt ein Verbraucher die Frequenz um 1, aber nur wenn er mindestens eins niedriger ist. Berührt er mehrere höhere Würfel, sinkt nur der höchste. Steht ein berührter Würfel danach auf 1 oder 6, wird der Verbraucher zerstört.',
   stab:
     'Ein Kontrollstab, ein grauer Würfel. Er ist eine Obergrenze: Zwei Uran, die ihn berühren, verbindet er, und jedes hebt das andere, aber keines steigt über den Stabwert. Kann ein Uran deshalb nicht steigen, geht der Anstieg auf das andere, höchstens bis zum Stabwert. Uran direkt nebeneinander hält er nicht auf. Auf 1 lässt er nichts durch. Verbundenes Uran kühlt, wenn der Stab niedriger ist als mindestens eines der Uran. Sonst bleibt es stehen. Wer durch den umgeleiteten Anstieg gestiegen ist, kühlt nicht, und die Wärmeabgabe nimmt diesen Anstieg in derselben Runde nicht zurück, auch wenn das hebende Uran schon mindestens den Stabwert zeigt. Verstellen kostet einen Handgriff. Er wird nie verseucht.',
   netz: 'Ein Verbraucher, ein weißer Würfel. Er darf überall stehen. Nur wenn er einen Frequenzwürfel berührt, würfelt er 1 bis 6. Direkt danach senkt er die Frequenz insgesamt um 1, aber nur wenn er mindestens eins niedriger ist als der Würfel. Berührt er mehrere höhere Würfel, sinkt nur der höchste, bei gleichem Wert der kleinere Platz. Gleiche Werte ändern nichts. Er hebt ihn nie. Wer mindestens einen Würfel senkt, legt seinen Wurf in die Schichtkasse. Sonst zahlt er nichts. Berührt er danach eine Frequenz von 1 oder 6, wird er zerstört. Er wird nie verseucht.',
@@ -35,7 +35,7 @@ export const ABLAGE_TITEL: Record<Ablage, string> = {
 }
 
 export function stueckName(z: Stueck): string {
-  if (z.teil === 'wasser') return z.wert >= 2 ? `Dampf ${z.wert}` : 'Wasser 1'
+  if (z.teil === 'wasser') return `Wasser ${z.wert}`
   if (z.teil === 'uran') return `Uran ${z.wert}`
   if (z.teil === 'elektrizitaet') return `Frequenz ${z.wert}`
   if (z.teil === 'stab') return `Kontrollstab ${z.wert}`
@@ -72,7 +72,7 @@ export function ortInfo(s: GameState, o: Ort): Info {
   const lage: string[] = []
   if (b.kern[o]) lage.push('Er gehört zum aufgedruckten Reaktorkern. Der Rand des Kerns hält die Verseuchung nicht auf.')
   if (b.ufer[o]) lage.push('Er liegt in der untersten Reihe. Wasser hier kühlt am Rundenende um 1. Ist es verseucht, gelangt dabei eine grüne Scheibe in den Fluss.')
-  if (b.turbinen.includes(o) || nachbarn(b, o).some((q) => b.turbinen.includes(q))) lage.push('Hier steht eine Turbine oder ein Platz daneben. Dampf ab 2 gibt einmal je Runde Wärme ab und hebt den niedrigsten Frequenzwürfel an derselben Turbine.')
+  if (b.turbinen.includes(o) || nachbarn(b, o).some((q) => b.turbinen.includes(q))) lage.push('Hier steht eine Turbine oder ein Platz daneben. Wasser ab 2 gibt einmal je Runde Wärme ab und hebt den niedrigsten Frequenzwürfel an derselben Turbine.')
   if (b.endlager[o]) lage.push('Er gehört zum Endlager. Es gelten die normalen Regeln.')
   if (b.lagerhof[o]) lage.push('Er gehört zum Lagerhof. Es gelten die normalen Regeln.')
   absaetze.push(...lage)
