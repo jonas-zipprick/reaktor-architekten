@@ -16,6 +16,31 @@ export interface Film {
   wassili: boolean
   /** Vorschau: am Ende bleibt der jetzige Stand, die Partie läuft nicht weiter. */
   vorschau?: boolean
+  /** Die einzelnen Schritte der Simulation. Die Wiedergabe zeigt sie sonst zusammen. */
+  roh?: Step[]
+  /** Neutronen, Wärmeteilchen und Schüsse fliegen in diesem Film gleichzeitig. */
+  zusammen?: boolean
+}
+
+const FLUG = new Set(['Neutron', 'Wärme', 'Turbine', 'Verbraucher'])
+
+/** Ein Flug nur, wenn der Schritt eine Linie hat. Leere und wirkungslose Schüsse haben keine. */
+export function hatFlug(schritt: Step): boolean {
+  return FLUG.has(schritt.titel) && (schritt.linie?.length ?? 0) >= 2
+}
+
+/** Ein Bild für die ganze Runde. Die Wirkung bleibt in der Reihenfolge der Simulation. */
+export function rundeZusammen(steps: Step[], ziel: GameState): Step {
+  const richtung = steps.find((schritt) => schritt.richtung)
+  return {
+    titel: richtung?.titel ?? 'Runde',
+    zeilen: richtung?.zeilen ?? [{ text: 'Runde', ton: 'info' }],
+    orte: [...new Set(steps.flatMap((schritt) => schritt.orte))],
+    treffer: [...new Set(steps.flatMap((schritt) => schritt.treffer))],
+    nachher: ziel,
+    richtung: richtung?.richtung,
+    muenzen: steps.find((schritt) => schritt.muenzen)?.muenzen,
+  }
 }
 
 export interface Meldung {
@@ -117,7 +142,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
         return
       }
       setze(f.ziel)
-      setZuletzt(f.steps)
+      setZuletzt(f.roh ?? f.steps)
       if (f.ziel.phase === 'ende') {
         if (f.ziel.ende?.art === 'schmelze' || f.ziel.ende?.art === 'verseucht') TON.schmelze()
         const p = f.ziel.players[0]
@@ -137,9 +162,10 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
         fertig({ steps, i: 0, ziel, wassili })
         return
       }
-      setFilm({ steps, i: 0, ziel, wassili })
+      if (einst.einzelschritt) setFilm({ steps, i: 0, ziel, wassili, roh: steps })
+      else setFilm({ steps: [rundeZusammen(steps, ziel)], i: 0, ziel, wassili, roh: steps, zusammen: true })
     },
-    [einst.tempo, fertig],
+    [einst.tempo, einst.einzelschritt, fertig],
   )
 
   const weiter = useCallback(() => {
@@ -153,14 +179,16 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
       return
     }
     const schritt = film.steps[film.i]
+    const lage = film.zusammen ? (film.roh ?? film.steps) : [schritt]
     setZeige(schritt.nachher)
-    if (schritt.titel === 'Kernschmelze' || (schritt.titel === 'Natur' && schritt.zeilen.some((z) => z.ton === 'schlimm'))) TON.alarm()
-    else if (schritt.treffer.length > 0) TON.rost()
-    else if (schritt.zeilen.some((z) => z.text.includes('Rubel') && z.ton === 'gut')) TON.geld()
+    if (lage.some((x) => x.titel === 'Kernschmelze' || (x.titel === 'Natur' && x.zeilen.some((z) => z.ton === 'schlimm')))) TON.alarm()
+    else if (lage.some((x) => x.treffer.length > 0)) TON.rost()
+    else if (lage.some((x) => x.zeilen.some((z) => z.text.includes('Rubel') && z.ton === 'gut'))) TON.geld()
     const d = DAUER[einst.tempo]
     if (einst.einzelschritt) return
     const wurf = schritt.titel === 'Richtung' && d.deckel > 0
-    const t = setTimeout(weiter, schritt.muenzen && d.deckel > 0 ? d.deckel * 2 : wurf ? d.wurf : Math.min(d.deckel, d.schritt + d.zeile * schritt.zeilen.length))
+    const muenzen = lage.some((x) => x.muenzen)
+    const t = setTimeout(weiter, muenzen && d.deckel > 0 ? d.deckel * 2 : wurf ? d.wurf : Math.min(d.deckel, d.schritt + d.zeile * schritt.zeilen.length))
     return () => clearTimeout(t)
   }, [film, einst.tempo, einst.einzelschritt, fertig, weiter])
 
@@ -343,7 +371,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   const zeigeTakt = useCallback(() => {
     if (!s || film || !blick || blick.schritte.length === 0) return
     setHand(null)
-    setFilm({ steps: blick.schritte, i: 0, ziel: s, wassili: false, vorschau: true })
+    setFilm({ steps: blick.schritte, i: 0, ziel: s, wassili: false, vorschau: true, roh: blick.schritte })
   }, [s, film, blick])
 
   const ziele = useMemo(() => {

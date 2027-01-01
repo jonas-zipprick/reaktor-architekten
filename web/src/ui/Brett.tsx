@@ -7,7 +7,7 @@ import { quelleGrund } from '../game/zuege.ts'
 import { ABLAGE_TITEL, prozent, stueckName } from './erklaerung.ts'
 import { brettMass, mitte } from './geometrie.ts'
 import { Scheibe, StueckBild, TurbineBild, Wuerfel, WuerfelDrehung } from './Stueck.tsx'
-import { ortKey, type Spiel } from './useSpiel.ts'
+import { hatFlug, ortKey, type Spiel } from './useSpiel.ts'
 
 export interface Zeigt {
   von?: Ort
@@ -194,10 +194,14 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
   const { w, h } = brettMass(b)
   const n = b.breite * b.hoehe
   const schritt = film ? film.steps[Math.min(film.i, film.steps.length - 1)] : undefined
-  const vorherFilm = film ? (film.i > 0 ? film.steps[film.i - 1].nachher : spiel.s) : null
+  const vorherFilm = film ? (film.zusammen || film.i === 0 ? spiel.s : film.steps[film.i - 1].nachher) : null
   const dreh = film ? (schritt?.titel === 'Verbraucherbedarf' ? (spiel.tempo === 'flott' ? 280 : 480) : spiel.tempo === 'flott' ? 420 : 900) : 0
+  const lage = film?.zusammen ? (film.roh ?? []) : schritt ? [schritt] : []
+  const fluege = lage.filter(hatFlug)
   const orte = new Set(schritt?.orte ?? [])
   const treffer = new Set(schritt?.treffer ?? [])
+  const linien = new Set(lage.flatMap((x) => x.linie ?? []))
+  const paare = new Set(lage.flatMap((x) => x.paar ?? []))
   const warn = new Set(!film && hand === null && s?.phase === 'spiel' ? (blick?.treffer ?? []) : [])
   return (
     <svg className="brett-svg" viewBox={`-0.15 -1.15 ${w + 0.3} ${h + FLUSS_HOEHE + 1.4}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label="Spielbrett" style={{ aspectRatio: `${w + 0.3} / ${h + FLUSS_HOEHE + 1.4}` }}>
@@ -217,8 +221,8 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
       {Array.from({ length: n }, (_, p) => {
         const m = mitte(b, p)
         const netz = zeige.plaetze[p]?.teil === 'netz'
-        const linie = schritt?.linie?.includes(p)
-        const paar = schritt?.paar?.includes(p)
+        const linie = linien.has(p)
+        const paar = paare.has(p)
         const fuell = paar ? '#ffe08a' : linie ? '#f6e7b8' : netz ? '#3a312b' : b.kern[p] ? '#e3d9a6' : b.turbinen.includes(p) ? '#d5e4ea' : b.endlager[p] ? '#d3cdbf' : b.lagerhof[p] ? '#e6dcc0' : '#f1e7cf'
         return <rect key={`f${p}`} x={m.x - 0.48} y={m.y - 0.48} width={0.96} height={0.96} rx={0.06} fill={fuell} stroke={netz ? '#1d1a17' : '#b19d74'} strokeWidth={0.03} />
       })}
@@ -226,7 +230,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
         const m = mitte(b, p)
         const z = zeige.plaetze[p]
         const alt = vorherFilm?.plaetze[p] ?? null
-        const paar = Boolean(schritt?.paar?.includes(p))
+        const paar = paare.has(p)
         const key = ortKey(p)
         const istZiel = ziele.has(key)
         const gehoben = hand === p
@@ -298,9 +302,9 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
           </g>
         )
       })}
-      {film && schritt && (schritt.titel === 'Neutron' || schritt.titel === 'Wärme' || schritt.titel === 'Turbine' || schritt.titel === 'Verbraucher') && (schritt.linie?.length ?? 0) >= 2 && (
-        <Flug key={film.i} brett={b} linie={schritt.linie!} art={schritt.titel === 'Neutron' ? 'neutron' : schritt.titel === 'Wärme' ? 'waerme' : schritt.titel === 'Turbine' ? 'turbine' : 'verbrauch'} dauer={spiel.tempo === 'flott' ? 280 : 520} />
-      )}
+      {film && fluege.map((flug, n) => (
+        <Flug key={`${film.zusammen ? 'alle' : film.i}-${n}`} brett={b} linie={flug.linie!} art={flug.titel === 'Neutron' ? 'neutron' : flug.titel === 'Wärme' ? 'waerme' : flug.titel === 'Turbine' ? 'turbine' : 'verbrauch'} dauer={spiel.tempo === 'flott' ? 280 : 520} />
+      ))}
       {film && schritt?.richtung && (
         <g className="richtung" pointerEvents="none">
           <rect x={-0.1} y={-1.08} width={w + 0.2} height={0.95} rx={0.12} fill="#1d3330" />

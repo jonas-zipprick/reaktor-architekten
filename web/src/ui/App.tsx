@@ -184,8 +184,9 @@ export function App() {
 
   const kopfstand = film ? zeige : s
   const alarm = Boolean(blick?.schmilzt) && !film
+  const schmilzt = Boolean(film && (film.roh ?? film.steps).some((schritt) => schritt.titel === 'Kernschmelze'))
   return (
-    <div className={`tisch ${alarm ? 'alarm' : ''} ${film?.steps[film.i]?.titel === 'Kernschmelze' ? 'schmilzt' : ''}`}>
+    <div className={`tisch ${alarm ? 'alarm' : ''} ${schmilzt ? 'schmilzt' : ''}`}>
       <Kopf s={kopfstand} onMenue={() => setOffen('menue')} />
       <Spielflaeche spiel={spiel} zeige={zeige} zeigt={{ von: tipp?.von, nach: tipp?.nach }} onInfo={(o) => setOffen({ info: o })}>
         <Fuss spiel={spiel} tipp={tipp} onLog={() => setOffen('log')} />
