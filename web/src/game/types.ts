@@ -90,7 +90,7 @@ export interface Balance {
   /** Spielfeldbreite einer neuen Partie. */
   breite: number
   hoehe: number
-  /** Mindestunterschied, ab dem zwei gleiche Würfel 1 übertragen. */
+  /** Früherer Mindestunterschied. Wasser gibt Wärme ab, sobald es wärmer ist. */
   waermeDiff: number
   /** Höchstens so viel wird bei einer Kanteninteraktion übertragen. */
   waermeMenge: number

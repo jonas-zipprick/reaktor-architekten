@@ -150,7 +150,7 @@ function Werte({ einst, setEinst, spiel, sag }: { einst: Einstellungen; setEinst
         ))}
       </fieldset>
       <div className="wertetabelle">
-        {(Object.keys(WERTE) as (keyof Balance)[]).map((k) => (
+        {(Object.keys(WERTE) as (keyof Balance)[]).filter((k) => k !== 'waermeDiff').map((k) => (
           <label key={k} className={b[k] !== DEFAULT_BALANCE[k] ? 'anders' : ''}>
             <span>{WERTE[k]}</span>
             <Zahl wert={b[k]} onWert={(v) => setze(k, v)} label={WERTE[k]} />

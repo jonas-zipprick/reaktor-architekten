@@ -1,6 +1,5 @@
 import type { Richtung } from './ausbreitung.ts'
 import { balkenZwischen } from './brett.ts'
-import { tauscheWaerme } from './waerme.ts'
 import type { GameState } from './types.ts'
 
 export interface WaermeFlug {
@@ -73,7 +72,8 @@ export function sendeWaerme(s: GameState, von: number, richtung: Richtung): Waer
     const vorherVon = quelle.wert
     const vorherNach = ziel.wert
     const diff = vorherVon - vorherNach
-    if (diff < s.balance.waermeDiff) {
+    const menge = diff > 0 ? Math.min(s.balance.waermeMenge, vorherVon - s.balance.minWert, s.balance.maxWert - vorherNach) : 0
+    if (menge <= 0) {
       return {
         von,
         nach,
@@ -81,14 +81,13 @@ export function sendeWaerme(s: GameState, von: number, richtung: Richtung): Waer
         text: `Wasser ${vorherVon} sendet nach ${WORT[richtung]} auf Wasser ${vorherNach}.\nTemperaturdifferenz: ${diff}\nÜbertragung: 0 Wärme\nErgebnis: Wasser ${vorherVon} und Wasser ${vorherNach}`,
       }
     }
-    const t = tauscheWaerme(vorherVon, vorherNach, s.balance.waermeDiff, s.balance.waermeMenge, s.balance.minWert, s.balance.maxWert)
-    setze(s, von, t.a)
-    setze(s, nach, t.b)
+    setze(s, von, vorherVon - menge)
+    setze(s, nach, vorherNach + menge)
     return {
       von,
       nach,
-      menge: t.menge,
-      text: `Wasser ${vorherVon} sendet nach ${WORT[richtung]} auf Wasser ${vorherNach}.\nTemperaturdifferenz: ${diff}\nÜbertragung: ${t.menge} Wärme\nErgebnis: Wasser ${s.plaetze[von]!.wert} und Wasser ${s.plaetze[nach]!.wert}`,
+      menge,
+      text: `Wasser ${vorherVon} sendet nach ${WORT[richtung]} auf Wasser ${vorherNach}.\nTemperaturdifferenz: ${diff}\nÜbertragung: ${menge} Wärme\nErgebnis: Wasser ${s.plaetze[von]!.wert} und Wasser ${s.plaetze[nach]!.wert}`,
     }
   }
 

@@ -107,8 +107,8 @@ describe('Beispiele', () => {
     expect(vorher).toBe(33)
     const ende: Record<Richtung, (number | null)[]> = {
       NS: [null, null, 5, null, null, null, null, null, 2, null, null, 4, 2, 5, 3, 1, 1, null, null, null, 2, null, null, 6, null, null, 2, null, null, null],
-      SN: [null, null, 6, null, null, null, null, null, 2, null, null, 4, 2, 5, 3, 1, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
-      WO: [null, null, 6, null, null, null, null, null, 1, null, null, 4, 2, 5, 3, 2, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
+      SN: [null, null, 6, null, null, null, null, null, 2, null, null, 4, 2, 5, 3, 1, 1, null, null, null, 2, null, null, 6, null, null, 1, null, null, null],
+      WO: [null, null, 6, null, null, null, null, null, 1, null, null, 4, 2, 4, 4, 1, 2, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
       OW: [null, null, 6, null, null, null, null, null, 1, null, null, 4, 3, 4, 4, 1, 1, null, null, null, 1, null, null, 6, null, null, 2, null, null, null],
     }
     for (const richtung of RICHTUNGEN) {
@@ -127,6 +127,21 @@ describe('Beispiele', () => {
     const s = brettMit(1, 3, [6, null, 1])
     const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'NS', nurAusbreitung: true })
     expect(werte(lauf.state)).toEqual([6, null, 1])
+  })
+
+  it('Wasser 3 neben Wasser 2 wird 2 und 3', () => {
+    const s = brettMit(1, 2, [3, 2])
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'NS', nurAusbreitung: true })
+    expect(werte(lauf.state)).toEqual([2, 3])
+    expect(lauf.steps.some((x) => x.titel === 'Wärme' && x.linie?.[0] === 0 && x.linie?.[1] === 1)).toBe(true)
+  })
+
+  it('lässt gleich warmes oder wärmeres Wasser stehen', () => {
+    const gleich = simulationsTakt(brettMit(1, 2, [3, 3]), { leise: true, wurf: false, richtung: 'NS', nurAusbreitung: true })
+    expect(werte(gleich.state)).toEqual([3, 3])
+    const waermer = simulationsTakt(brettMit(1, 2, [2, 3]), { leise: false, wurf: false, richtung: 'NS', nurAusbreitung: true })
+    expect(werte(waermer.state)).toEqual([2, 3])
+    expect(waermer.steps.filter((x) => x.titel === 'Wärme').every((x) => !x.linie)).toBe(true)
   })
 
   it('Wasser 6 nördlich von Wasser 1 wird bei Nord nach Süd 5 und 2', () => {
