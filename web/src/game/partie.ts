@@ -212,11 +212,40 @@ function abrechnen(s: GameState): void {
   s.schichtkasse = 0
 }
 
+/** Bei der Schichtübergabe werden die Verbraucher rot und gehen danach auf 1. */
+export function setzeVerbraucherZurueck(s: GameState): Step[] {
+  const orte = verbraucherOrte(s)
+  if (!orte.length) return []
+  const rot: Step = {
+    titel: 'Übergabe',
+    zeilen: [{ text: 'Verbraucher werden rot.', ton: 'info' }],
+    orte,
+    treffer: orte,
+    nachher: cloneState(s),
+  }
+  for (const p of orte) {
+    const kunde = s.plaetze[p]
+    if (kunde?.teil === 'netz') kunde.wert = s.balance.minWert
+  }
+  return [
+    rot,
+    {
+      titel: 'Übergabe',
+      zeilen: [{ text: 'Verbraucher stehen auf 1.', ton: 'info' }],
+      orte,
+      treffer: [],
+      nachher: cloneState(s),
+    },
+  ]
+}
+
 export function uebergeben(s: GameState, leise = false): Result & Partial<Ablauf> {
   const darf = darfUebergeben(s)
   if (!darf.ok) return { ok: false, grund: darf.grund }
   const next = cloneState(s)
   abrechnen(next)
+  const zurueck = setzeVerbraucherZurueck(next)
+  if (leise) zurueck.length = 0
   if (!next.solo) {
     next.aktiv = (next.aktiv + 1) % next.players.length
     next.schicht += 1
@@ -225,11 +254,11 @@ export function uebergeben(s: GameState, leise = false): Result & Partial<Ablauf
     next.angefasst = false
     next.handgriffe = handgriffeFuer(next, 0)
     next.phase = 'uebergabe'
-    return { ok: true, state: next, steps: [] }
+    return { ok: true, state: next, steps: zurueck }
   }
   next.wassili = true
   const a = rundeBeenden(next, leise, true)
-  return { ok: true, ...a }
+  return { ok: true, state: a.state, steps: [...zurueck, ...a.steps] }
 }
 
 export function antreten(s: GameState): GameState {

@@ -162,7 +162,7 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
         fertig({ steps, i: 0, ziel, wassili })
         return
       }
-      if (einst.einzelschritt) setFilm({ steps, i: 0, ziel, wassili, roh: steps })
+      if (einst.einzelschritt || steps.some((schritt) => schritt.titel === 'Übergabe')) setFilm({ steps, i: 0, ziel, wassili, roh: steps })
       else setFilm({ steps: [rundeZusammen(steps, ziel)], i: 0, ziel, wassili, roh: steps, zusammen: true })
     },
     [einst.tempo, einst.einzelschritt, fertig],

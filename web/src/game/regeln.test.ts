@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { kantenDerRichtung, kantenDerRunde, RICHTUNGEN, type Richtung } from './ausbreitung.ts'
 import { baueBrett, nachbarn } from './brett.ts'
-import { neuePartie, rundeBeenden } from './partie.ts'
+import { neuePartie, rundeBeenden, uebergeben } from './partie.ts'
 import { simulationsTakt } from './simulation.ts'
 import { tauscheWaerme } from './waerme.ts'
 import type { GameState, Stueck, Teil } from './types.ts'
@@ -359,25 +359,29 @@ describe('Stoffe', () => {
     expect(lauf.state.plaetze[1]?.wert).toBe(4)
   })
 
-  it('am Zugende behält der Verbraucher den ersten Wurf unter seinem Wert, Verbraucher 1 bleibt', () => {
+  it('ein Richtungsklick senkt den Verbraucher nicht', () => {
     const s = brettMit(2, 1, [null, null])
     s.plaetze = [st('netz', 4), st('netz', 1)]
     s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
     const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO' })
+    expect(lauf.state.plaetze[0]?.wert).toBe(4)
     expect(lauf.state.plaetze[1]?.wert).toBe(1)
-    expect(lauf.state.plaetze[0]?.wert).toBeGreaterThanOrEqual(1)
-    expect(lauf.state.plaetze[0]?.wert).toBeLessThan(4)
-    const schritt = lauf.steps.find((x) => x.titel === 'Verbrauch')
-    const text = schritt?.zeilen.map((z) => z.text).join('\n') ?? ''
-    expect(text).toContain('Verbraucher 1 bleibt stehen')
-    const behalten = text.match(/Verbraucher 4 würfelt ([0-9, ]+) und behält ([0-9]+)/)
-    expect(behalten).not.toBeNull()
-    const wuerfe = behalten![1].split(',').map((x) => Number(x.trim()))
-    expect(wuerfe.at(-1)).toBe(lauf.state.plaetze[0]?.wert)
-    expect(wuerfe.slice(0, -1).every((wurf) => wurf >= 4)).toBe(true)
-    expect(Number(behalten![2])).toBe(lauf.state.plaetze[0]?.wert)
-    const nochmal = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO' })
-    expect(nochmal.state.plaetze.map((z) => z?.wert)).toEqual(lauf.state.plaetze.map((z) => z?.wert))
+    expect(lauf.steps.some((x) => x.titel === 'Verbrauch')).toBe(false)
+  })
+
+  it('die Schichtübergabe markiert Verbraucher und setzt sie auf 1', () => {
+    const s = neuePartie({ szenario: 'lehre', spieler: ['Jonas', 'Wassili'], seed: 'uebergabe' })
+    s.plaetze[0] = st('netz', 4)
+    s.rundenInSchicht = 1
+    s.angefasst = false
+    const lauf = uebergeben(s)
+    expect(lauf.ok).toBe(true)
+    if (!lauf.ok) return
+    expect(lauf.steps?.[0]?.titel).toBe('Übergabe')
+    expect(lauf.steps?.[0]?.treffer).toContain(0)
+    expect(lauf.steps?.[0]?.nachher.plaetze[0]?.wert).toBe(4)
+    expect(lauf.steps?.[1]?.nachher.plaetze.every((z) => z?.teil !== 'netz' || z.wert === 1)).toBe(true)
+    expect(lauf.state.plaetze.every((z) => z?.teil !== 'netz' || z.wert === 1)).toBe(true)
   })
 })
 

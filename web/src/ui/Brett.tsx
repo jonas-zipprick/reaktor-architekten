@@ -243,6 +243,7 @@ function BrettSvg({ spiel, zeige, zeigt }: { spiel: Spiel; zeige: GameState; zei
           zeigt.nach === p && zeigt.nach !== zeigt.von && (hand === zeigt.von || zeigt.von === undefined) ? 'zeigt' : '',
           orte.has(p) ? 'tut' : '',
           treffer.has(p) ? 'trifft' : '',
+          schritt?.titel === 'Übergabe' && treffer.has(p) ? 'uebergabe' : '',
           warn.has(p) ? 'warnt' : '',
           meldung?.ort === p ? (meldung.schlecht ? 'nein' : 'ja') : '',
         ].join(' ')

@@ -72,28 +72,6 @@ export function waehleRichtung(s: GameState, vorgabe?: Richtung): Richtung {
   return RICHTUNGEN[nextInt(s, RICHTUNGEN.length)]
 }
 
-/** Am Zugende würfelt jeder Verbraucher, bis ein Ergebnis niedriger ist als sein Wert, und behält dieses Ergebnis. Verbraucher 1 bleibt stehen. */
-export function senkeVerbraucher(s: GameState): { ort: number; vorher: number; wuerfe: number[]; nachher: number }[] {
-  const out: { ort: number; vorher: number; wuerfe: number[]; nachher: number }[] = []
-  for (const p of verbraucherOrte(s)) {
-    const kunde = s.plaetze[p]!
-    const vorher = kunde.wert
-    if (vorher <= s.balance.minWert) {
-      out.push({ ort: p, vorher, wuerfe: [], nachher: vorher })
-      continue
-    }
-    const wuerfe: number[] = []
-    let wurf = 0
-    do {
-      wurf = 1 + nextInt(s, 6)
-      wuerfe.push(wurf)
-    } while (wurf >= vorher)
-    kunde.wert = wurf
-    out.push({ ort: p, vorher, wuerfe, nachher: kunde.wert })
-  }
-  return out
-}
-
 function schrittVon(s: GameState, titel: string, text: string, orte: number[], extra: Partial<Step> = {}): Step {
   return {
     titel,
@@ -370,14 +348,6 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
   if (opt.nurAusbreitung) return { state: s, steps: buch.steps, geschmolzen: null, verseucht: false, konten: buch.konten, kanten }
   phaseVerseuchung(s, buch)
   const verseucht = phaseNatur(s, buch, wurf)
-  const gesenkt = senkeVerbraucher(s)
-  if (gesenkt.length) {
-    for (const eintrag of gesenkt) {
-      if (eintrag.nachher !== eintrag.vorher) buch.aendere(eintrag.ort, 'Verbrauch würfelt', eintrag.nachher - eintrag.vorher)
-    }
-    const text = gesenkt.map((eintrag) => eintrag.wuerfe.length ? `Verbraucher ${eintrag.vorher} würfelt ${eintrag.wuerfe.join(', ')} und behält ${eintrag.nachher}.` : `Verbraucher ${eintrag.vorher} bleibt stehen.`).join('\n')
-    buch.schritt(schrittVon(s, 'Verbrauch', text, gesenkt.map((eintrag) => eintrag.ort), { konten: structuredClone(buch.konten) }))
-  }
   const geschmolzen = phaseBrennstoff(s, buch, gestiegen)
   return { state: s, steps: buch.steps, geschmolzen, verseucht, konten: buch.konten, kanten }
 }

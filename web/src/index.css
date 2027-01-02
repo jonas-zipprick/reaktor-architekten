@@ -482,6 +482,12 @@ p {
   fill: rgb(216 48 28 / 0.22);
 }
 
+.platz.uebergabe .flaeche {
+  stroke: #8a2517;
+  stroke-width: 0.08;
+  fill: #c5402d;
+}
+
 .platz.warnt .flaeche {
   stroke: #d8301c;
   stroke-width: 0.08;
