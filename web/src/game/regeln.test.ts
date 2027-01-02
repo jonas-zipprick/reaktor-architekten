@@ -232,22 +232,30 @@ describe('Stoffe', () => {
     expect(west.state.plaetze.map((z) => z?.wert)).toEqual([3, 2])
   })
 
-  it('ein Stab lässt das Neutron durch, wenn der Sender höchstens den Stabwert zeigt', () => {
-    const s = brettMit(3, 1, [null, null, null])
-    s.plaetze = [st('uran', 3), st('stab', 3), st('uran', 2)]
-    s.balance = { ...s.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
-    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
+  it('ein Stab lässt das Neutron durch, wenn der Sender mindestens den Stabwert zeigt', () => {
+    const gleich = brettMit(3, 1, [null, null, null])
+    gleich.plaetze = [st('uran', 3), st('stab', 3), st('uran', 2)]
+    gleich.balance = { ...gleich.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
+    const lauf = simulationsTakt(gleich, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(lauf.state.plaetze[0]?.wert).toBe(3)
     expect(lauf.state.plaetze[2]?.wert).toBe(3)
     expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('lässt das Neutron durch')))).toBe(true)
+
+    const hoeher = brettMit(3, 1, [null, null, null])
+    hoeher.plaetze = [st('uran', 4), st('stab', 3), st('uran', 2)]
+    hoeher.balance = { ...hoeher.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
+    const durch = simulationsTakt(hoeher, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
+    expect(durch.state.plaetze[0]?.wert).toBe(4)
+    expect(durch.state.plaetze[2]?.wert).toBe(3)
+    expect(durch.steps.some((x) => x.zeilen.some((z) => z.text.includes('lässt das Neutron durch')))).toBe(true)
   })
 
-  it('ein Stab hält das Neutron auf, wenn der Sender über dem Stabwert liegt', () => {
+  it('ein Stab hält das Neutron auf, wenn der Sender unter dem Stabwert liegt', () => {
     const s = brettMit(3, 1, [null, null, null])
-    s.plaetze = [st('uran', 4), st('stab', 3), st('uran', 2)]
+    s.plaetze = [st('uran', 2), st('stab', 3), st('uran', 2)]
     s.balance = { ...s.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
     const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
-    expect(lauf.state.plaetze[0]?.wert).toBe(4)
+    expect(lauf.state.plaetze[0]?.wert).toBe(2)
     expect(lauf.state.plaetze[2]?.wert).toBe(2)
     expect(lauf.steps.some((x) => x.zeilen.some((z) => z.text.includes('hält das Neutron auf')))).toBe(true)
   })
@@ -485,7 +493,7 @@ describe('Auftrag Abschnitt 16', () => {
     stab.balance = { ...stab.balance, uranUran: 1, stabWirkung: 1, uranKuehlung: 0, uranWasser: 0 }
     const einmal = simulationsTakt(stab, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(einmal.state.plaetze[0]?.wert).toBe(2)
-    expect(einmal.state.plaetze[2]?.wert).toBe(3)
+    expect(einmal.state.plaetze[2]?.wert).toBe(2)
   })
 
   it('nennt den Ausgleich Wasser 6 und Wasser 1 als Wasser 5 und Wasser 2', () => {

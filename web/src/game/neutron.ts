@@ -75,7 +75,7 @@ export function sendeNeutron(s: GameState, von: number, richtung: Richtung): Neu
     linie.push(q)
     const z = s.plaetze[q]
     if (z?.teil === 'stab' && s.balance.stabWirkung) {
-      if (sender.wert > z.wert) {
+      if (sender.wert < z.wert) {
         return {
           von,
           nach: null,

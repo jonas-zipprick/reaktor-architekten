@@ -24,7 +24,7 @@ Die unterste Reihe ist das Ufer. Darunter liegt der Fluss.
 |---|---|
 | Wasser | Die Augenzahl ist nur die Temperatur. Jeder Wasserwürfel ist eine Einheit Wasser, egal ob er 1 oder 6 zeigt. Der Typ bleibt Wasser. Ab Temperatur 2 kann dasselbe Wasser die Turbine antreiben. Die Turbinenregel nennt dieses Wasser Dampf. Neues Wasser kommt mit 1 aus dem Fluss. |
 | Uran | Wärmequelle. Es beginnt bei 1. In der gewählten Richtung sendet es ein Neutron. |
-| Kontrollstab | Hält ein Neutron auf, wenn das sendende Uran mehr zeigt als der Stab. Zeigt das Uran höchstens den Stabwert, fliegt das Neutron weiter. |
+| Kontrollstab | Lässt ein Neutron durch, wenn das sendende Uran mindestens den Stabwert zeigt. Zeigt das Uran weniger, hält der Stab das Neutron auf. |
 | Frequenz | Netzfrequenz von 1 bis 6. Neu gelegt startet sie bei 1, außer ein Verbraucher daneben gibt seine Zahl vor. |
 | Verbraucher | Weißer Würfel. Sein Wurf ist der Bedarf dieser Runde. |
 
@@ -87,7 +87,7 @@ Dasselbe von Süd nach Nord: kein Wasser ist in Flugrichtung mindestens 2 wärme
 
 In der gewählten Richtung sendet jedes Uran ein Neutron in diese Richtung. Die Uranwürfel kommen in dieser Reihenfolge dran. Das Neutron fliegt geradeaus. Das erste Uran auf dem Weg steigt um 1, höchstens bis 6. Steht es schon auf 6, gibt der Treffer einen Schadensmarker. Beim 5. Marker schmilzt der Kern. Das sendende Uran ändert sich durch sein eigenes Neutron nicht. Leere Felder, Wasser, Frequenz und Verbraucher halten das Neutron nicht auf. Es trifft das erste Uran dahinter.
 
-Fliegt das Neutron durch einen Kontrollstab und zeigt das sendende Uran höchstens den Stabwert, fliegt es weiter. Zeigt das sendende Uran mehr als der Stab, hält der Stab das Neutron auf, und dahinter wird kein Uran getroffen. Die frühere Regel, dass bei einer Uran-Uran-Kante beide steigen, und die Stab-Obergrenze mit Weitergabe eines blockierten Anstiegs gelten nicht mehr.
+Fliegt das Neutron durch einen Kontrollstab und zeigt das sendende Uran mindestens den Stabwert, fliegt es weiter. Zeigt das sendende Uran weniger als der Stab, hält der Stab das Neutron auf, und dahinter wird kein Uran getroffen. Die frühere Regel, dass bei einer Uran-Uran-Kante beide steigen, und die Stab-Obergrenze mit Weitergabe eines blockierten Anstiegs gelten nicht mehr.
 
 Uran heizt nur das Wasser in Flugrichtung, wie oben beschrieben. Uran 6 mit Wasser 1 in Flugrichtung wird Uran 1 und Wasser 6, solange die Quellenwärme mindestens 5 ist.
 
