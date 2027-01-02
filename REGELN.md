@@ -42,15 +42,15 @@ Jeder bekommt 10 Rubel. Es gibt keine Schadensmarker.
 
 ## Eine Runde
 
-1. Der aktive Spieler macht seine Handgriffe in beliebiger Reihenfolge. Die Richtung ist noch nicht gewählt.
+1. Der aktive Spieler legt und bewegt Teile in beliebiger Reihenfolge, so oft er will. Die Richtung ist noch nicht gewählt.
 2. Der Spieler wählt eine Richtung: Nord nach Süd, Süd nach Nord, West nach Ost oder Ost nach West. Dieser Klick beendet die Runde. Vorher ist die Richtung offen. Eine zweite Richtung gibt es nicht.
 3. Die gewählte Richtung läuft vollständig. Neutronen, Wärmeteilchen, Turbinenschüsse und die Energie zu den Verbrauchern fliegen nur in diese Richtung.
 4. Uran, das Wasser getroffen und kein Neutron abbekommen hat, kühlt. Das Ufer kühlt. Verseuchung, Natur und Brennstoff folgen. Turbine und Frequenz haben schon in der gewählten Richtung geschossen. Ein Richtungsklick senkt die Verbraucher nicht.
-5. Die Schichtkasse steht. Der Spieler darf in der nächsten Runde weitermachen oder, vor dem ersten Handgriff, die Schicht übergeben.
+5. Die Schichtkasse steht. Der Spieler darf in der nächsten Runde weitermachen oder, bevor du etwas anfasst, die Schicht übergeben.
 
-### Handgriffe
+### Züge
 
-Du hast 6 Handgriffe, ab der vierten Runde deiner Schicht 5, nie weniger als 5. Ein Handgriff trägt einen Würfel auf einen freien Platz oder zurück auf seine Ablage, holt Wasser aus dem Fluss, legt einen Frequenzwürfel oder einen Verbraucher, oder verstellt einen Stab.
+Du hast keine Grenze. Ein Zug trägt einen Würfel auf einen freien Platz oder zurück auf seine Ablage, holt Wasser aus dem Fluss, legt einen Frequenzwürfel oder einen Verbraucher, oder verstellt einen Stab. Kein Zug scheitert an einer Zahl und keiner verbraucht eine Zahl.
 
 Jeder freie Platz ist erlaubt. Eine ungünstige Lage bleibt ungünstig. Wasser kommt nur vom Ufer zurück in den Fluss. Ein verseuchter Frequenzwürfel kommt nicht in den Vorrat. Höchstens 8 Verbraucher liegen zugleich auf dem Brett.
 
@@ -107,7 +107,7 @@ Jedes Uran, das in dieser Runde von einem Neutron getroffen wurde, zählt einen 
 
 ## Übergabe und Ende
 
-Nach mindestens einer Runde und vor dem ersten Handgriff darfst du übergeben. Dann gehört dir die Schichtkasse. Ein Verbraucher auf 1 oder 6 wird zerstört. Die anderen bleiben. Allein übernimmt Genosse Wassili eine Runde und fasst nichts an.
+Nach mindestens einer Runde und bevor du etwas anfasst darfst du übergeben. Dann gehört dir die Schichtkasse. Ein Verbraucher auf 1 oder 6 wird zerstört. Die anderen bleiben. Allein übernimmt Genosse Wassili eine Runde und fasst nichts an.
 
 - Kernschmelze beim 5. Schadensmarker. Wer am Schalter sitzt, verliert die Schichtkasse und die Hälfte seines Vermögens.
 - Natur verseucht: dasselbe Ende.

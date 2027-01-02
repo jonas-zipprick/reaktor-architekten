@@ -24,7 +24,7 @@ export function botZug(s0: GameState, art: BotArt): GameState {
   if (s.phase === 'uebergabe') return s
   if (s.runde >= STILLLEGEN_AB) return stilllegen(s)
   const schritte = art === 'gierig' ? 4 : 2
-  for (let i = 0; i < schritte && s.handgriffe > 0; i++) {
+  for (let i = 0; i < schritte; i++) {
     const zuege = kandidaten(s)
     if (!zuege.length) break
     const zug = zuege[nextInt(s, zuege.length)]

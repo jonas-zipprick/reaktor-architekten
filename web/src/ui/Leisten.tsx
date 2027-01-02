@@ -1,5 +1,5 @@
 import { RICHTUNG_TEXT, type Richtung } from '../game/ausbreitung.ts'
-import { darfUebergeben, mussUebergeben } from '../game/partie.ts'
+import { darfUebergeben } from '../game/partie.ts'
 import type { GameState } from '../game/types.ts'
 import { ABLAGE_TITEL, stueckName } from './erklaerung.ts'
 import type { Tipp } from './einfuehrung.ts'
@@ -45,31 +45,6 @@ export function Kopf({ s, onMenue }: { s: GameState; onMenue: () => void }) {
         </button>
       </div>
     </header>
-  )
-}
-
-export function Handschuh({ voll }: { voll: boolean }) {
-  return (
-    <svg viewBox="0 0 24 26" className={`handschuh ${voll ? '' : 'leer'}`} aria-hidden="true">
-      <path
-        d="M6 25v-6Q2 15 2 11.5 2 9.5 3.6 9.5 5 9.5 5.6 12V5q0-1.8 1.6-1.800T8.8 5V3.200Q8.8 1.4 10.4 1.400T12 3.200V4.400q0-1.6 1.6-1.600t1.6 1.600V6.400q0-1.5 1.5-1.500t1.5 1.500V14q0 3-2 5v6z"
-        stroke="#2b2420"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path d="M6 21.500h10.2" stroke="#2b2420" strokeWidth="1.5" />
-    </svg>
-  )
-}
-
-function Handgriffe({ s }: { s: GameState }) {
-  const max = Math.max(s.balance.handgriffe, s.handgriffe)
-  return (
-    <div className="handgriffe" role="img" aria-label={`${s.handgriffe} Handgriffe übrig`} title="Jeder Handgriff trägt einen Chip an einen anderen Ort.">
-      {Array.from({ length: max }, (_, i) => (
-        <Handschuh key={i} voll={i < s.handgriffe} />
-      ))}
-    </div>
   )
 }
 
@@ -160,14 +135,14 @@ export function Ansage({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null
           {stab !== null
             ? hand === 'kiste-stab'
               ? 'Wähl den Wert, dann einen freien Platz.'
-              : `Trag ihn an einen leuchtenden Ort, oder verstell ihn hier${s.phase === 'spiel' ? ', das kostet einen Handgriff' : ''}.`
+              : 'Trag ihn an einen leuchtenden Ort, oder verstell ihn hier.'
             : ziele.size === 0
               ? 'Dafür gibt es gerade keinen Platz.'
               : 'Tipp einen leuchtenden Ort, oder noch einmal darauf zum Zurücklegen.'}
         </span>
         {stab !== null && (
           <span className="stabwahl" role="group" aria-label="Stabwert">
-            <span className="stabwahl-wort">{hand === 'kiste-stab' ? 'Wert beim Legen' : s.phase === 'spiel' ? 'Verstellen, 1 Handgriff' : 'Verstellen'}</span>
+            <span className="stabwahl-wort">{hand === 'kiste-stab' ? 'Wert beim Legen' : 'Verstellen'}</span>
             {[1, 2, 3, 4, 5, 6].map((k) => (
               <button
                 key={k}
@@ -236,30 +211,27 @@ const PFEILE: { richtung: Richtung; lage: string; pfad: string }[] = [
 
 export function Fuss({ spiel, tipp, onLog }: { spiel: Spiel; tipp: Tipp | null; onLog: () => void }) {
   const s = spiel.s as GameState
-  const muss = mussUebergeben(s)
   const darf = darfUebergeben(s)
   const gesperrt = Boolean(spiel.film) || s.phase !== 'spiel'
-  const leer = s.handgriffe <= 0 && !muss
   return (
     <footer className="fuss">
       <Ansage spiel={spiel} tipp={tipp} onLog={onLog} />
       <div className="werkzeug">
-        <Handgriffe s={s} />
         <button className="textknopf zurueck" onClick={spiel.zurueck} disabled={!spiel.kannZurueck} aria-label="Rückgängig">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3" transform="translate(0 -1.5)" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <span className="wort">Rückgängig</span>
         </button>
-        <button className={`knopf uebergabe ${tipp?.knopf === 'uebergabe' ? 'zeigt' : ''} ${muss ? 'haupt' : ''} ${darf.ok ? '' : 'matt'}`} disabled={gesperrt} onClick={spiel.uebergib}>
+        <button className={`knopf uebergabe ${tipp?.knopf === 'uebergabe' ? 'zeigt' : ''} ${darf.ok ? '' : 'matt'}`} disabled={gesperrt} onClick={spiel.uebergib}>
           <span className="lang">Schicht übergeben</span>
           <span className="kurz">Übergeben</span>
         </button>
-        <div className={`richtungswahl ${leer && !gesperrt ? 'zeigt' : ''}`} role="group" aria-label="Richtung wählen">
+        <div className="richtungswahl" role="group" aria-label="Richtung wählen">
           {PFEILE.map(({ richtung, lage, pfad }) => (
             <button
               key={richtung}
-              className={`knopf haupt richtung-knopf ${lage} ${muss ? 'matt' : ''}`}
+              className={`knopf haupt richtung-knopf ${lage}`}
               disabled={gesperrt}
               aria-label={RICHTUNG_TEXT[richtung]}
               onClick={() => spiel.waehleRundeRichtung(richtung)}

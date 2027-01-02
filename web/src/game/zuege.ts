@@ -39,12 +39,6 @@ export function cloneState(s: GameState): GameState {
   }
 }
 
-export function handgriffeFuer(s: GameState, rundenInSchicht: number): number {
-  const b = s.balance
-  const muede = Math.max(0, rundenInSchicht - b.frischeRunden + 1)
-  return Math.max(b.minHandgriffe, b.handgriffe - muede)
-}
-
 /** Frequenzwürfel, die gerade auf dem Brett liegen. */
 export const frequenzImSpiel = (s: GameState): number => s.plaetze.filter((z) => z?.teil === 'elektrizitaet').length
 
@@ -116,17 +110,15 @@ export function frequenzBeimLegen(brett: GameState['brett'], plaetze: GameState[
 /** Ein neuer Frequenzwürfel ohne Verbraucher daneben beginnt bei 1. */
 export const neueFrequenzWert = (b: GameState['balance']): number => b.minWert
 
-/** Den Wert eines liegenden Stabs ändern. Kostet einen Handgriff. */
+/** Den Wert eines liegenden Stabs ändern. */
 export function stelleStab(s: GameState, p: number, wert: number): Result {
   const z = s.plaetze[p]
   if (z?.teil !== 'stab') return { ok: false, grund: 'Hier liegt kein Stab.' }
   if (s.phase !== 'spiel') return { ok: false, grund: 'Gerade nicht.' }
   const k = stabWert(s, wert)
   if (k === z.wert) return { ok: false, grund: `Der Stab steht schon auf ${k}.` }
-  if (s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Wähle eine Richtung.' }
   const next = cloneState(s)
   next.plaetze[p] = { ...z, wert: k }
-  next.handgriffe -= 1
   next.angefasst = true
   return { ok: true, state: next, text: `Stab auf ${k} gestellt.` }
 }
@@ -134,7 +126,6 @@ export function stelleStab(s: GameState, p: number, wert: number): Result {
 /** Ein Handgriff: einen Chip von einem Ort an einen anderen tragen. Ist von gleich nach und ein Wert dabei, wird ein Stab verstellt. */
 export function ziehe(s: GameState, zug: Zug): Result {
   if (zug.von === zug.nach && typeof zug.von === 'number' && zug.wert !== undefined) return stelleStab(s, zug.von, zug.wert)
-  if (s.handgriffe <= 0) return { ok: false, grund: 'Keine Handgriffe mehr. Wähle eine Richtung.' }
   const q = quelleGrund(s, zug.von)
   if (q) return { ok: false, grund: q }
   const z = zielGrund(s, zug.von, zug.nach)
@@ -188,7 +179,6 @@ export function ziehe(s: GameState, zug: Zug): Result {
     else if (zug.nach === 'vorrat-verbraucher') next.lager.verbraucher.push(stueck)
     else return { ok: false, grund: 'Dorthin kommt nichts zurück.' }
   } else next.plaetze[zug.nach] = stueck
-  next.handgriffe -= 1
   next.angefasst = true
   return { ok: true, state: next, text }
 }

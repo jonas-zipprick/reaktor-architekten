@@ -3,7 +3,7 @@ import { LEHR_BALANCE, ZWEITE_BALANCE, mergeBalance } from './config.ts'
 import { hashSeed } from './rng.ts'
 import { simulationsTakt, verbraucherOrte } from './simulation.ts'
 import type { Balance, GameState, Player, Result, Step, Szenario } from './types.ts'
-import { cloneState, handgriffeFuer } from './zuege.ts'
+import { cloneState } from './zuege.ts'
 
 export const VERSION = 33
 
@@ -120,10 +120,6 @@ export function beendeWennNetzlos(s: GameState): GameState {
   return next
 }
 
-export function mussUebergeben(s: GameState): boolean {
-  return s.phase === 'spiel' && s.handgriffe <= 0 && !s.angefasst && darfUebergeben(s).ok
-}
-
 export function darfUebergeben(s: GameState): { ok: boolean; grund: string } {
   if (s.phase !== 'spiel') return { ok: false, grund: '' }
   if (s.rundenInSchicht < s.mindestRunden) {
@@ -183,11 +179,9 @@ function abschliessen(b: { state: GameState; steps: Step[]; verseucht: boolean; 
     next.schicht += 1
     next.stats.schichten += 1
     next.rundenInSchicht = 0
-    next.handgriffe = handgriffeFuer(next, 0)
   } else {
     next.players[next.aktiv].runden += 1
     next.rundenInSchicht += 1
-    next.handgriffe = handgriffeFuer(next, next.rundenInSchicht)
   }
   next.runde += 1
   next.angefasst = false
@@ -261,7 +255,6 @@ export function uebergeben(s: GameState, leise = false): Result & Partial<Ablauf
     next.stats.schichten += 1
     next.rundenInSchicht = 0
     next.angefasst = false
-    next.handgriffe = handgriffeFuer(next, 0)
     next.phase = 'uebergabe'
     return { ok: true, state: next, steps: zurueck }
   }

@@ -467,6 +467,19 @@ describe('Auftrag Abschnitt 16', () => {
     expect(links.state.plaetze).toEqual(rechts.state.plaetze)
   })
 
+  it('lässt mehr Züge zu, als die alte Handgriffzahl erlaubte', () => {
+    let s = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'viele-zuege' })
+    s.handgriffe = 0
+    for (const nach of [8, 9, 10, 11, 12, 13, 14]) {
+      const zug = ziehe(s, { von: 'fluss', nach })
+      expect(zug.ok).toBe(true)
+      if (!zug.ok) return
+      s = zug.state
+      expect(s.plaetze[nach]?.teil).toBe('wasser')
+    }
+    expect(s.handgriffe).toBe(0)
+  })
+
   it('macht einen Handgriff rückgängig und wiederholt ihn vom alten Stand', () => {
     const s = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'zug' })
     const vorher = structuredClone(s)

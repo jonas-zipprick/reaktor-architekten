@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { antreten, beendeWennNetzlos, darfUebergeben, mussUebergeben, neuePartie, rundeBeenden, stilllegen, uebergeben, type Start } from '../game/partie.ts'
+import { antreten, beendeWennNetzlos, darfUebergeben, neuePartie, rundeBeenden, stilllegen, uebergeben, type Start } from '../game/partie.ts'
 import { naturRisiko } from '../game/runde.ts'
 import { sicherePartie, trageRekordEin, type Einstellungen } from '../game/storage.ts'
 import type { Richtung } from '../game/ausbreitung.ts'
@@ -98,7 +98,7 @@ export function kontenAusSchritten(steps: Step[]): Record<number, Konto> {
 export function vorschau(s: GameState): Blick {
   const scheiben = s.fluss.gruen
   const risiko = naturRisiko(scheiben, s.balance.umweltGrenze)
-  const zeilen: Blick['zeilen'] = [{ text: 'Nach den Handgriffen wählst du eine Richtung. Neutronen, Wärmeteilchen und die Schüsse fliegen nur dorthin.', ton: 'info' }]
+  const zeilen: Blick['zeilen'] = [{ text: 'Danach wählst du eine Richtung. Neutronen, Wärmeteilchen und die Schüsse fliegen nur dorthin.', ton: 'info' }]
   if (risiko > 0) zeilen.unshift({ text: `Die Natur wirft ${scheiben} grüne Scheiben: Zeigen mehr als ${s.balance.umweltGrenze} Kopf, ist die Partie verloren (${prozent(risiko)}).`, ton: risiko >= 0.2 ? 'schlimm' : 'warn' })
   return { zeilen, schmilzt: false, treffer: [], natur: { scheiben, risiko }, schritte: [], konten: {}, wirkungen: [] }
 }
@@ -235,11 +235,6 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
         TON.nein()
         return false
       }
-      if (s.phase === 'spiel' && s.handgriffe <= 0) {
-        melde('Keine Handgriffe mehr. Wähle eine Richtung.', true)
-        TON.nein()
-        return false
-      }
       setMeldung(null)
       TON.nehmen()
       setHand(von)
@@ -291,10 +286,6 @@ export function useSpiel(start: GameState | null, einst: Einstellungen, setEinst
   const waehleRundeRichtung = useCallback(
     (richtung: Richtung) => {
       if (!s || film || s.phase !== 'spiel') return
-      if (mussUebergeben(s)) {
-        melde('Keine Handgriffe mehr. Die Schicht ist vorbei, übergib.', true)
-        return
-      }
       TON.hebel()
       setHand(null)
       if (s.szenario === 'lehre' && !einst.einfuehrungFertig && istEingefuehrt(s)) setEinst({ ...einst, einfuehrungFertig: true })
