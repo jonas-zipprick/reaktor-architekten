@@ -1,15 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Stueck } from '../game/types.ts'
 
-const AUGEN: Record<number, [number, number][]> = {
-  1: [[0, 0]],
-  2: [[-0.25, -0.25], [0.25, 0.25]],
-  3: [[-0.27, -0.27], [0, 0], [0.27, 0.27]],
-  4: [[-0.24, -0.24], [0.24, -0.24], [-0.24, 0.24], [0.24, 0.24]],
-  5: [[-0.25, -0.25], [0.25, -0.25], [0, 0], [-0.25, 0.25], [0.25, 0.25]],
-  6: [[-0.22, -0.27], [0.22, -0.27], [-0.22, 0], [0.22, 0], [-0.22, 0.27], [0.22, 0.27]],
-}
-
 export const WUERFEL_FARBE = {
   wasser: { flach: '#2f7fc4', rand: '#1b4f80', auge: '#f4fbff' },
   dampf: { flach: '#e3eef6', rand: '#6d8798', auge: '#1b4f80' },
@@ -19,16 +10,26 @@ export const WUERFEL_FARBE = {
   verbraucher: { flach: '#fbf8f0', rand: '#8a7c66', auge: '#2b2420' },
 }
 
+/** Die Stapelhöhe ist der Wert. Ein Chip je Stufe, ohne Augenzahl. */
 export function Wuerfel({ art, wert, s = 1 }: { art: keyof typeof WUERFEL_FARBE; wert: number; s?: number }) {
   const f = WUERFEL_FARBE[art]
-  const seite = 1.05 * s
+  const n = Math.max(1, Math.min(6, Math.round(wert)))
+  const rx = 0.4 * s
+  const ry = 0.15 * s
+  const stufe = 0.12 * s
+  const unten = ((n - 1) * stufe) / 2
   return (
-    <g>
-      <rect x={-seite / 2} y={-seite / 2 + 0.09 * s} width={seite} height={seite} rx={0.2 * s} fill={f.rand} />
-      <rect x={-seite / 2} y={-seite / 2} width={seite} height={seite} rx={0.2 * s} fill={f.flach} stroke={f.rand} strokeWidth={0.06 * s} />
-      {(AUGEN[wert] ?? []).map(([x, y], i) => (
-        <circle key={i} cx={x * seite * 1.25} cy={y * seite * 1.25} r={(wert >= 4 ? 0.085 : 0.1) * s} fill={f.auge} />
-      ))}
+    <g data-stapel={n}>
+      {Array.from({ length: n }, (_, i) => {
+        const y = unten - i * stufe
+        return (
+          <g key={i} data-chip={i + 1}>
+            <ellipse cx={0} cy={y + 0.045 * s} rx={rx} ry={ry} fill={f.rand} />
+            <ellipse cx={0} cy={y} rx={rx} ry={ry} fill={i === n - 1 ? f.flach : f.rand} stroke={f.rand} strokeWidth={0.035 * s} />
+            {i === n - 1 && <ellipse cx={0} cy={y} rx={rx * 0.72} ry={ry * 0.62} fill={f.flach} />}
+          </g>
+        )
+      })}
     </g>
   )
 }
@@ -104,7 +105,7 @@ export function StueckBild({ z, s = 1, vorher = null, dauer = 0 }: { z: Stueck; 
 
 export function StueckSvg({ z, groesse, className }: { z: Stueck; groesse: number; className?: string }) {
   return (
-    <svg width={groesse} height={groesse} viewBox="-0.8 -0.8 1.6 1.6" className={className} aria-hidden="true">
+    <svg width={groesse} height={groesse} viewBox="-0.9 -1.15 1.8 2.2" className={className} aria-hidden="true">
       <StueckBild z={z} />
     </svg>
   )

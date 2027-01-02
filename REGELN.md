@@ -1,6 +1,6 @@
 # Reaktor-Architekten – Bei mir lief er noch!
 
-Ein Spiel für 1 bis 4 Schichtleiter. Diese Regeln reichen für ein quadratisches Brett, Würfel und Marker. Die App rechnet genau so. Zahlen lassen sich im Konstruktionsbüro ändern.
+Ein Spiel für 1 bis 4 Schichtleiter. Diese Regeln reichen für ein quadratisches Brett, Chipstapel und Marker. Die Höhe des Stapels ist der Wert. Die App rechnet genau so. Zahlen lassen sich im Konstruktionsbüro ändern.
 
 ## Worum es geht
 
