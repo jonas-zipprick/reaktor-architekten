@@ -228,6 +228,11 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, richtung: Richtung, gest
         const alt = vorher[schuss.nach]
         if (alt !== null && neu !== undefined) buch.aendere(schuss.nach, schuss.text, neu - alt)
       }
+      if (schuss.gesenkt) {
+        const neu = s.plaetze[schuss.von]?.wert
+        const alt = vorher[schuss.von]
+        if (alt !== null && neu !== undefined) buch.aendere(schuss.von, schuss.text, neu - alt)
+      }
       buch.schritt({
         titel: 'Verbraucher',
         zeilen: schuss.text.split('\n').map((text) => ({ text, ton: 'info' as const })),

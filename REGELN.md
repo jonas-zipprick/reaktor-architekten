@@ -95,7 +95,7 @@ Uran sinkt, wenn es Wasser in Flugrichtung trifft und das Wasser kälter ist: es
 
 Wasser ab Temperatur 2 an der Turbine schießt in der gewählten Richtung ein Feld weit auf einen Frequenzwürfel. Wasser und Frequenzwürfel müssen beide das Turbinensymbol berühren. Trifft der Schuss, gibt das Wasser 1 ab und der Frequenzwürfel steigt um 1. Jeder Wasserwürfel gibt höchstens einmal je Runde ab. Ein leeres Feld wird nicht übersprungen. Verseuchtes Wasser verseucht den Würfel, den es hebt. Die Turbinenregel nennt Wasser ab 2 Dampf. Der Temperaturausgleich macht daraus keinen anderen Würfeltyp.
 
-In der gewählten Richtung schiebt jeder Frequenzwürfel ein Feld weit Energie. Trifft sie einen Verbraucher, steigt er um 1, höchstens bis 6. Ein leeres Feld wird nicht übersprungen. Der Frequenzwürfel bleibt. Der Verbraucher sendet nichts und senkt die Frequenz nicht. Ein Richtungsklick senkt ihn nicht. Danach zerstört eine Frequenz von 1 oder 6 jeden Verbraucher, der sie berührt.
+In der gewählten Richtung schiebt jeder Frequenzwürfel ein Feld weit Energie. Trifft sie einen Verbraucher, steigt der Verbraucher um 1, höchstens bis 6, und der Frequenzwürfel sinkt um 1. Die Energie bleibt erhalten. Kann der Verbraucher nicht steigen oder der Frequenzwürfel nicht sinken, bleibt beides. Ein leeres Feld wird nicht übersprungen. Der Verbraucher sendet nichts. Ein Richtungsklick senkt ihn nicht. Danach zerstört eine Frequenz von 1 oder 6 jeden Verbraucher, der sie berührt.
 
 Wasser am Ufer kühlt um 1. Verseuchtes Wasser bringt eine grüne Scheibe in den Fluss.
 

@@ -178,7 +178,7 @@ describe('Beispiele', () => {
     treffer.plaetze = [st('elektrizitaet', 4), st('netz', 2)]
     treffer.balance = { ...treffer.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
     const wirksam = simulationsTakt(treffer, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
-    expect(wirksam.state.plaetze[0]?.wert).toBe(4)
+    expect(wirksam.state.plaetze[0]?.wert).toBe(3)
     expect(wirksam.state.plaetze[1]?.wert).toBe(3)
     expect(wirksam.steps.some((x) => x.titel === 'Verbraucher' && x.linie?.[0] === 0 && x.linie?.[1] === 1)).toBe(true)
 
@@ -329,7 +329,7 @@ describe('Stoffe', () => {
     expect(west.state.plaetze[1]?.wert).toBe(2)
     expect(west.state.schichtkasse).toBe(0)
     const ost = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
-    expect(ost.state.plaetze[0]?.wert).toBe(4)
+    expect(ost.state.plaetze[0]?.wert).toBe(3)
     expect(ost.state.plaetze[1]?.wert).toBe(3)
     expect(ost.state.plaetze[1]?.teil).toBe('netz')
     expect(ost.state.schichtkasse).toBe(0)
@@ -353,7 +353,7 @@ describe('Stoffe', () => {
     s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
     s.schichtkasse = 0
     const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
-    expect(lauf.state.plaetze[0]?.wert).toBe(3)
+    expect(lauf.state.plaetze[0]?.wert).toBe(2)
     expect(lauf.state.plaetze[1]?.wert).toBe(6)
     expect(lauf.state.schichtkasse).toBe(0)
   })
@@ -505,6 +505,17 @@ describe('Auftrag Abschnitt 16', () => {
     const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
     expect(lauf.state.plaetze.map((z) => z?.wert)).toEqual([3, 2])
     expect(lauf.state.plaetze.every((z) => z?.teil === 'elektrizitaet')).toBe(true)
+  })
+
+  it('Frequenz 3 trifft Verbraucher 2 und wird 2, der Verbraucher 3', () => {
+    const s = brettMit(2, 1, [null, null])
+    s.plaetze = [st('elektrizitaet', 3), st('netz', 2)]
+    s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
+    expect(lauf.state.plaetze[0]?.wert).toBe(2)
+    expect(lauf.state.plaetze[1]?.wert).toBe(3)
+    expect(lauf.state.plaetze[0]?.teil).toBe('elektrizitaet')
+    expect(lauf.state.plaetze[1]?.teil).toBe('netz')
   })
 
   it('überträgt Frequenz nur von der höheren zur niedrigeren in Flugrichtung', () => {

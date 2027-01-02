@@ -55,7 +55,7 @@ export function beruehrtTurbine(s: GameState, p: number): boolean {
   return s.brett.turbinen.some((t) => p === t || offeneNachbarn(s.brett, t).includes(p))
 }
 
-/** In der gewählten Richtung schiebt der Frequenzwürfel Energie ein Feld weit. Trifft sie einen Verbraucher, steigt er um 1. */
+/** In der gewählten Richtung schiebt der Frequenzwürfel Energie ein Feld weit. Trifft sie einen Verbraucher und kann der steigen, steigt der Verbraucher um 1 und der Frequenzwürfel sinkt um 1. */
 export function schiesseVerbraucher(s: GameState, von: number, richtung: Richtung): Schuss | null {
   const freq = s.plaetze[von]
   if (!freq || freq.teil !== 'elektrizitaet') return null
@@ -73,24 +73,26 @@ export function schiesseVerbraucher(s: GameState, von: number, richtung: Richtun
     }
   }
   const vorher = kunde.wert
-  if (vorher >= s.balance.maxWert) {
+  const vorherFreq = freq.wert
+  if (vorher >= s.balance.maxWert || vorherFreq - 1 < s.balance.minWert) {
     return {
       von,
       nach,
       getroffen: true,
       gesenkt: false,
       gehoben: false,
-      text: `Frequenz ${freq.wert} schiebt nach ${WORT[richtung]} Energie auf Verbraucher ${vorher}.\nVerbraucher bleibt ${vorher}.`,
+      text: `Frequenz ${vorherFreq} schiebt nach ${WORT[richtung]} Energie auf Verbraucher ${vorher}.\nVerbraucher bleibt ${vorher}.`,
     }
   }
   kunde.wert = vorher + 1
+  freq.wert = vorherFreq - 1
   return {
     von,
     nach,
     getroffen: true,
-    gesenkt: false,
+    gesenkt: true,
     gehoben: true,
-    text: `Frequenz ${freq.wert} schiebt nach ${WORT[richtung]} Energie auf Verbraucher ${vorher}.\nVerbraucher steigt auf ${kunde.wert}.`,
+    text: `Frequenz ${vorherFreq} schiebt nach ${WORT[richtung]} Energie auf Verbraucher ${vorher}.\nVerbraucher steigt auf ${kunde.wert}.\nFrequenz sinkt auf ${freq.wert}.`,
   }
 }
 
