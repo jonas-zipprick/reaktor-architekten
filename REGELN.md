@@ -54,7 +54,7 @@ Du hast keine Grenze. Ein Zug trägt einen Würfel auf einen freien Platz oder z
 
 Jeder freie Platz ist erlaubt. Eine ungünstige Lage bleibt ungünstig. Wasser kommt nur vom Ufer zurück in den Fluss. Ein verseuchter Frequenzwürfel kommt nicht in den Vorrat. Höchstens 8 Verbraucher liegen zugleich auf dem Brett.
 
-Ein Frequenzwürfel startet bei 1. Berührt er beim Legen direkt einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht.
+Ein Frequenzwürfel startet bei 1. Berührt er beim Legen direkt einen Frequenzwürfel oder einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste.
 
 ## Wärme und die Richtung
 

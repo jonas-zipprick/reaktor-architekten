@@ -59,7 +59,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
           <b>Start.</b> Die Partie beginnt in der normalen Spielphase. {s?.szenario === 'lehre' ? 'Auf der Lehranlage liegen nur die Verbraucher schon auf dem Brett, in den Ecken. Uran und Stäbe liegen in der Kiste, Wasser holt man aus dem Fluss, Frequenzwürfel aus dem Vorrat.' : `${b.uran} Uran mit 1 und ${b.staebe} Kontrollstäbe auf 1 liegen schon auf dem Brett.`} Ein Klick auf eine Richtung beendet die Runde.
         </p>
         <p>
-          <b>Züge.</b> Ein Zug trägt ein Teil: erst antippen, dann den Zielort antippen. Jeder freie Platz ist erlaubt, auch ungünstige Lagen. Ein Frequenzwürfel startet bei 1. Berührt er beim Legen direkt einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht. Einen Stab verstellen geht auch. Es gibt keine Grenze, und kein Zug verbraucht eine Zahl.
+          <b>Züge.</b> Ein Zug trägt ein Teil: erst antippen, dann den Zielort antippen. Jeder freie Platz ist erlaubt, auch ungünstige Lagen. Ein Frequenzwürfel startet bei 1. Berührt er beim Legen direkt einen Frequenzwürfel oder einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Einen Stab verstellen geht auch. Es gibt keine Grenze, und kein Zug verbraucht eine Zahl.
         </p>
         <p>
           <b>Kontrollstäbe.</b> Ein Neutron fliegt durch einen Stab, wenn das sendende Uran mindestens den Stabwert zeigt. Zeigt es weniger, hält der Stab das Neutron auf, und dahinter wird kein Uran getroffen. Uran, das kein Wasser trifft, kühlt nicht. Trifft es Wasser und kein Neutron, kühlt es um {b.uranKuehlung}.

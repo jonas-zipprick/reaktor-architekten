@@ -550,6 +550,21 @@ describe('Auftrag Abschnitt 16', () => {
     expect(einmal.state.plaetze[2]?.wert).toBe(2)
   })
 
+  it('legt einen Frequenzwürfel neben einen höheren Frequenzwürfel und übernimmt dessen Zahl', () => {
+    const s = neuePartie({ szenario: 'lehre', spieler: ['A'], seed: 'frequenz-legen' })
+    s.plaetze[8] = st('elektrizitaet', 4)
+    const allein = ziehe(s, { von: 'vorrat', nach: 16 })
+    expect(allein.ok).toBe(true)
+    if (!allein.ok) return
+    expect(allein.state.plaetze[16]?.wert).toBe(1)
+    const daneben = ziehe(s, { von: 'vorrat', nach: 9 })
+    expect(daneben.ok).toBe(true)
+    if (!daneben.ok) return
+    expect(daneben.state.plaetze[9]?.teil).toBe('elektrizitaet')
+    expect(daneben.state.plaetze[9]?.wert).toBe(4)
+    expect(daneben.state.plaetze[8]?.wert).toBe(4)
+  })
+
   it('nennt den Ausgleich Wasser 6 und Wasser 1 als Wasser 5 und Wasser 2', () => {
     const s = brettMit(2, 1, [6, 1])
     const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })

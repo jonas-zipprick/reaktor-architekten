@@ -101,13 +101,16 @@ export function ziele(s: GameState, von: Ort): Ort[] {
 
 const stabWert = (s: GameState, w: number | undefined): number => Math.min(s.balance.maxWert, Math.max(s.balance.minWert, Math.round(w ?? s.balance.minWert)))
 
-/** Ein Frequenzwürfel startet bei 1. Berührt er beim Legen einen Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. Ein Frequenzwürfel daneben ändert den Startwert nicht. */
+/** Ein Frequenzwürfel startet bei 1. Berührt er beim Legen einen Frequenzwürfel oder Verbraucher, übernimmt er dessen Zahl, bei mehreren die höchste. */
 export function frequenzBeimLegen(brett: GameState['brett'], plaetze: GameState['plaetze'], platz: number, minWert: number): number {
-  const werte = offeneNachbarn(brett, platz).flatMap((p) => (plaetze[p]?.teil === 'netz' ? [plaetze[p]!.wert] : []))
+  const werte = offeneNachbarn(brett, platz).flatMap((p) => {
+    const nachbar = plaetze[p]
+    return nachbar?.teil === 'elektrizitaet' || nachbar?.teil === 'netz' ? [nachbar.wert] : []
+  })
   return werte.length ? Math.max(minWert, ...werte) : minWert
 }
 
-/** Ein neuer Frequenzwürfel ohne Verbraucher daneben beginnt bei 1. */
+/** Ein neuer Frequenzwürfel ohne Frequenz oder Verbraucher daneben beginnt bei 1. */
 export const neueFrequenzWert = (b: GameState['balance']): number => b.minWert
 
 /** Den Wert eines liegenden Stabs ändern. */
@@ -156,7 +159,7 @@ export function ziehe(s: GameState, zug: Zug): Result {
       }
       if (typeof zug.nach === 'number') {
         const wert = frequenzBeimLegen(next.brett, next.plaetze, zug.nach, next.balance.minWert)
-        if (wert !== stueck.wert) text = `Frequenzwürfel: Er übernimmt ${wert} vom höchsten Verbraucher daneben.`
+        if (wert !== stueck.wert) text = `Frequenzwürfel: Er übernimmt ${wert} vom höchsten Frequenzwürfel oder Verbraucher daneben.`
         else if (!zurueck) text = undefined
         stueck.wert = wert
       }
