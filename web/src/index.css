@@ -341,6 +341,16 @@ p {
   fill: #2b2420;
 }
 
+.chip-zahl {
+  font-family: var(--titel);
+  font-weight: 700;
+  fill: #1d1a17;
+  stroke: #f7f1e4;
+  stroke-width: 0.06px;
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
 .w8-pfeil {
   font-size: 0.28px;
   fill: #f4efe4;

@@ -10,7 +10,7 @@ export const WUERFEL_FARBE = {
   verbraucher: { flach: '#fbf8f0', rand: '#8a7c66', auge: '#2b2420' },
 }
 
-/** Die Stapelhöhe ist der Wert. Ein Chip je Stufe, ohne Augenzahl. */
+/** Die Stapelhöhe ist der Wert. Ein Chip je Stufe. Darüber steht die Zahl. */
 export function Wuerfel({ art, wert, s = 1 }: { art: keyof typeof WUERFEL_FARBE; wert: number; s?: number }) {
   const f = WUERFEL_FARBE[art]
   const n = Math.max(1, Math.min(6, Math.round(wert)))
@@ -18,6 +18,7 @@ export function Wuerfel({ art, wert, s = 1 }: { art: keyof typeof WUERFEL_FARBE;
   const ry = 0.15 * s
   const stufe = 0.12 * s
   const unten = ((n - 1) * stufe) / 2
+  const oben = unten - (n - 1) * stufe - ry
   return (
     <g data-stapel={n}>
       {Array.from({ length: n }, (_, i) => {
@@ -30,6 +31,9 @@ export function Wuerfel({ art, wert, s = 1 }: { art: keyof typeof WUERFEL_FARBE;
           </g>
         )
       })}
+      <text className="chip-zahl" data-zahl={n} x={0} y={oben - 0.08 * s} textAnchor="middle" dominantBaseline="text-after-edge" fontSize={0.32 * s}>
+        {n}
+      </text>
     </g>
   )
 }
@@ -105,7 +109,7 @@ export function StueckBild({ z, s = 1, vorher = null, dauer = 0 }: { z: Stueck; 
 
 export function StueckSvg({ z, groesse, className }: { z: Stueck; groesse: number; className?: string }) {
   return (
-    <svg width={groesse} height={groesse} viewBox="-0.9 -1.15 1.8 2.2" className={className} aria-hidden="true">
+    <svg width={groesse} height={groesse} viewBox="-0.9 -1.35 1.8 2.4" className={className} aria-hidden="true">
       <StueckBild z={z} />
     </svg>
   )
