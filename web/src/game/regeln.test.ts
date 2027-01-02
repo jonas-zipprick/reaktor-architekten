@@ -162,25 +162,25 @@ describe('Beispiele', () => {
 
   it('animiert nur wirksame Schüsse und Teilchen', () => {
     const leer = brettMit(2, 1, [null, null])
-    leer.plaetze = [st('netz', 2), null]
+    leer.plaetze = [st('elektrizitaet', 4), null]
     leer.balance = { ...leer.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
     const ohneTreffer = simulationsTakt(leer, { leise: false, wurf: false, richtung: 'WO' })
     expect(ohneTreffer.steps.some((x) => x.titel === 'Verbraucher' && !x.linie)).toBe(true)
 
     const voll = brettMit(2, 1, [null, null])
-    voll.plaetze = [st('netz', 6), st('elektrizitaet', 4)]
+    voll.plaetze = [st('elektrizitaet', 4), st('netz', 6)]
     voll.balance = { ...voll.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
     const ohneEffekt = simulationsTakt(voll, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
-    expect(ohneEffekt.state.plaetze[0]?.wert).toBe(6)
+    expect(ohneEffekt.state.plaetze[1]?.wert).toBe(6)
     expect(ohneEffekt.steps.some((x) => x.titel === 'Verbraucher' && x.zeilen.some((z) => z.text.includes('Verbraucher bleibt 6')) && !x.linie)).toBe(true)
 
     const treffer = brettMit(2, 1, [null, null])
-    treffer.plaetze = [st('netz', 2), st('elektrizitaet', 4)]
+    treffer.plaetze = [st('elektrizitaet', 4), st('netz', 2)]
     treffer.balance = { ...treffer.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
     const wirksam = simulationsTakt(treffer, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
-    expect(wirksam.state.plaetze[0]?.wert).toBe(3)
-    expect(wirksam.state.plaetze[1]?.wert).toBe(4)
-    expect(wirksam.steps.some((x) => x.titel === 'Verbraucher' && x.linie?.[0] === 1 && x.linie?.[1] === 0)).toBe(true)
+    expect(wirksam.state.plaetze[0]?.wert).toBe(4)
+    expect(wirksam.state.plaetze[1]?.wert).toBe(3)
+    expect(wirksam.steps.some((x) => x.titel === 'Verbraucher' && x.linie?.[0] === 0 && x.linie?.[1] === 1)).toBe(true)
 
     const neutron = brettMit(2, 1, [null, null])
     neutron.plaetze = [st('uran', 2), null]
@@ -311,43 +311,52 @@ describe('Stoffe', () => {
     expect(west.state.plaetze.map((z) => z?.wert)).toEqual([2, 2, 1])
   })
 
-  it('ein Treffer hebt nur den Verbraucher in Schubrichtung und zahlt einmal', () => {
+  it('Energie in Flugrichtung hebt nur den Verbraucher davor und zahlt nicht', () => {
     const s = brettMit(2, 1, [null, null])
     s.plaetze = [st('elektrizitaet', 4), st('netz', 2)]
     s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, uranWasser: 0, uranUran: 0, turbineWirkung: 0 }
     s.schichtkasse = 0
-    const ost = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
-    expect(ost.state.plaetze[0]?.wert).toBe(4)
-    expect(ost.state.plaetze[1]?.wert).toBe(2)
-    expect(ost.state.schichtkasse).toBe(0)
     const west = simulationsTakt(s, { leise: false, wurf: false, richtung: 'OW', nurAusbreitung: true })
     expect(west.state.plaetze[0]?.wert).toBe(4)
-    expect(west.state.plaetze[1]?.wert).toBe(3)
-    expect(west.state.plaetze[1]?.teil).toBe('netz')
-    expect(west.state.schichtkasse).toBe(2)
-    expect(west.steps.some((x) => x.titel === 'Verbraucher' && x.zeilen.some((z) => z.text.includes('Verbraucher steigt auf 3')))).toBe(true)
+    expect(west.state.plaetze[1]?.wert).toBe(2)
+    expect(west.state.schichtkasse).toBe(0)
+    const ost = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
+    expect(ost.state.plaetze[0]?.wert).toBe(4)
+    expect(ost.state.plaetze[1]?.wert).toBe(3)
+    expect(ost.state.plaetze[1]?.teil).toBe('netz')
+    expect(ost.state.schichtkasse).toBe(0)
+    expect(ost.steps.some((x) => x.titel === 'Verbraucher' && x.zeilen.some((z) => z.text.includes('Verbraucher steigt auf 3')))).toBe(true)
   })
 
-  it('ein leeres Feld wird vom Verbrauchertreffer nicht übersprungen', () => {
+  it('ein leeres Feld wird von der Energie zum Verbraucher nicht übersprungen', () => {
     const s = brettMit(3, 1, [null, null, null])
-    s.plaetze = [st('netz', 2), null, st('elektrizitaet', 4)]
+    s.plaetze = [st('elektrizitaet', 4), null, st('netz', 2)]
     s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
     s.schichtkasse = 0
     const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
-    expect(lauf.state.plaetze[0]?.wert).toBe(2)
-    expect(lauf.state.plaetze[2]?.wert).toBe(4)
+    expect(lauf.state.plaetze[0]?.wert).toBe(4)
+    expect(lauf.state.plaetze[2]?.wert).toBe(2)
     expect(lauf.state.schichtkasse).toBe(0)
   })
 
   it('ein Treffer hebt den Verbraucher auch dann, wenn er höher ist als die Frequenz', () => {
     const s = brettMit(2, 1, [null, null])
-    s.plaetze = [st('netz', 5), st('elektrizitaet', 3)]
+    s.plaetze = [st('elektrizitaet', 3), st('netz', 5)]
     s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
     s.schichtkasse = 0
     const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
-    expect(lauf.state.plaetze[0]?.wert).toBe(6)
-    expect(lauf.state.plaetze[1]?.wert).toBe(3)
-    expect(lauf.state.schichtkasse).toBe(5)
+    expect(lauf.state.plaetze[0]?.wert).toBe(3)
+    expect(lauf.state.plaetze[1]?.wert).toBe(6)
+    expect(lauf.state.schichtkasse).toBe(0)
+  })
+
+  it('ein Verbraucher neben der Frequenz steigt nicht, wenn die Energie von ihm wegfliegt', () => {
+    const s = brettMit(2, 1, [null, null])
+    s.plaetze = [st('netz', 2), st('elektrizitaet', 4)]
+    s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
+    const lauf = simulationsTakt(s, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
+    expect(lauf.state.plaetze[0]?.wert).toBe(2)
+    expect(lauf.state.plaetze[1]?.wert).toBe(4)
   })
 
   it('am Zugende behält der Verbraucher den ersten Wurf unter seinem Wert, Verbraucher 1 bleibt', () => {

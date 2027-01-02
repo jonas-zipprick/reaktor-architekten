@@ -4,7 +4,7 @@ Ein Spiel für 1 bis 4 Schichtleiter. Diese Regeln reichen für ein quadratische
 
 ## Worum es geht
 
-Alle bedienen nacheinander dasselbe Kraftwerk. Angeschlossene Verbraucher würfeln zu Rundenbeginn. Nur wer danach Leistung bekommt, zahlt seinen Wurf in die Schichtkasse. Erst die Übergabe macht die Kasse zu deinem Geld. Wer am Schalter sitzt, wenn der Kern schmilzt, verliert die Schichtkasse und die Hälfte seines Vermögens. Ist der Brennstoff leer, wird abgerechnet. Wer dann am meisten hat, gewinnt.
+Alle bedienen nacheinander dasselbe Kraftwerk. Trifft Energie einen Verbraucher, steigt er um 1. Am Zugende würfelt er und behält den ersten niedrigeren Wurf. Die Übergabe macht die Schichtkasse zu deinem Geld. Wer am Schalter sitzt, wenn der Kern schmilzt, verliert die Schichtkasse und die Hälfte seines Vermögens. Ist der Brennstoff leer, wird abgerechnet. Wer dann am meisten hat, gewinnt.
 
 ## Das Brett
 
@@ -42,12 +42,11 @@ Jeder bekommt 10 Rubel. Es gibt keine Schadensmarker.
 
 ## Eine Runde
 
-1. Angeschlossene Verbraucher haben ihren Bedarf schon. Wer keinen Frequenzwürfel berührt, würfelt nicht und zahlt nichts.
-2. Der aktive Spieler macht seine Handgriffe in beliebiger Reihenfolge.
-3. Der Spieler wählt eine Richtung: Nord nach Süd, Süd nach Nord, West nach Ost oder Ost nach West. Dieser Klick beendet die Runde. Vorher ist die Richtung offen. Eine zweite Richtung gibt es nicht.
-4. Die gewählte Richtung läuft vollständig. Neutronen, Wärmeteilchen, Verbraucherschüsse und Turbinenschüsse fliegen nur in diese Richtung.
-5. Uran, das Wasser getroffen und kein Neutron abbekommen hat, kühlt. Das Ufer kühlt. Verseuchung, Natur und Brennstoff folgen. Turbine und Verbraucher haben schon in der gewählten Richtung geschossen.
-6. Die Schichtkasse steht. Der Spieler darf in der nächsten Runde weitermachen oder, vor dem ersten Handgriff, die Schicht übergeben.
+1. Der aktive Spieler macht seine Handgriffe in beliebiger Reihenfolge. Die Richtung ist noch nicht gewählt.
+2. Der Spieler wählt eine Richtung: Nord nach Süd, Süd nach Nord, West nach Ost oder Ost nach West. Dieser Klick beendet die Runde. Vorher ist die Richtung offen. Eine zweite Richtung gibt es nicht.
+3. Die gewählte Richtung läuft vollständig. Neutronen, Wärmeteilchen, Turbinenschüsse und die Energie zu den Verbrauchern fliegen nur in diese Richtung.
+4. Uran, das Wasser getroffen und kein Neutron abbekommen hat, kühlt. Das Ufer kühlt. Verseuchung, Natur und Brennstoff folgen. Turbine und Frequenz haben schon in der gewählten Richtung geschossen. Am Zugende würfeln die Verbraucher.
+5. Die Schichtkasse steht. Der Spieler darf in der nächsten Runde weitermachen oder, vor dem ersten Handgriff, die Schicht übergeben.
 
 ### Handgriffe
 
@@ -96,7 +95,7 @@ Uran sinkt, wenn es Wasser in Flugrichtung trifft und das Wasser kälter ist: es
 
 Wasser ab Temperatur 2 an der Turbine schießt in der gewählten Richtung ein Feld weit auf einen Frequenzwürfel. Wasser und Frequenzwürfel müssen beide das Turbinensymbol berühren. Trifft der Schuss, gibt das Wasser 1 ab und der Frequenzwürfel steigt um 1. Jeder Wasserwürfel gibt höchstens einmal je Runde ab. Ein leeres Feld wird nicht übersprungen. Verseuchtes Wasser verseucht den Würfel, den es hebt. Die Turbinenregel nennt Wasser ab 2 Dampf. Der Temperaturausgleich macht daraus keinen anderen Würfeltyp.
 
-In der gewählten Richtung schießt jeder Verbraucher ein Feld weit. Trifft der Schuss einen Frequenzwürfel, sinkt dieser um 1, nicht unter 1. Ein leeres Feld wird nicht übersprungen. Der Verbraucher muss nicht niedriger sein als der Frequenzwürfel. Wer in dieser Runde mindestens einen Frequenzwürfel senkt, bezieht Leistung und zahlt seinen schon gewürfelten Bedarf, einmal je Runde. Wer keinen Würfel senkt, zahlt nichts. Danach zerstört eine Frequenz von 1 oder 6 jeden Verbraucher, der sie berührt.
+In der gewählten Richtung schiebt jeder Frequenzwürfel ein Feld weit Energie. Trifft sie einen Verbraucher, steigt er um 1. Ein leeres Feld wird nicht übersprungen. Der Frequenzwürfel bleibt. Der Verbraucher schießt nicht selbst und senkt die Frequenz nicht. Danach zerstört eine Frequenz von 1 oder 6 jeden Verbraucher, der sie berührt. Am Zugende würfelt jeder Verbraucher, bis ein Ergebnis niedriger ist als sein Wert, und behält dieses Ergebnis. Verbraucher 1 bleibt stehen.
 
 Wasser am Ufer kühlt um 1. Verseuchtes Wasser bringt eine grüne Scheibe in den Fluss.
 

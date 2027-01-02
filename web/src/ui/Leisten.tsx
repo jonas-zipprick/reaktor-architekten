@@ -104,7 +104,7 @@ export function ereignisKurz(schritt: { titel: string; zeilen: { text: string }[
     return 'Turbine hebt'
   }
   if (schritt.titel === 'Verbraucher') {
-    if (text.includes('keinen Frequenz')) return 'Verbrauch daneben'
+    if (text.includes('Kein Verbraucher')) return 'Verbrauch daneben'
     if (text.includes('bleibt')) return 'Verbraucher bleibt'
     if (text.includes('steigt')) return 'Verbraucher steigt'
     return 'Verbraucher'

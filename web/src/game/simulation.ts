@@ -105,7 +105,7 @@ function schrittVon(s: GameState, titel: string, text: string, orte: number[], e
   }
 }
 
-function phaseAusbreitung(s: GameState, buch: Laufbuch, richtung: Richtung, gestiegen: Set<number>, wasserTreffer: Set<number>, bezogen: Set<number>, gegeben: Set<number>): number {
+function phaseAusbreitung(s: GameState, buch: Laufbuch, richtung: Richtung, gestiegen: Set<number>, wasserTreffer: Set<number>, gegeben: Set<number>): number {
   let kanten = 0
   const gesehen = new Set<string>()
   const kontext = neuerKontext()
@@ -218,18 +218,14 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, richtung: Richtung, gest
         paar: [schuss.von, schuss.nach],
       })
     }
-    for (const von of quellenInRichtung(s, richtung, 'netz')) {
+    for (const von of quellenInRichtung(s, richtung, 'elektrizitaet')) {
       const vorher = s.plaetze.map((z) => (z ? z.wert : null))
       const schuss = schiesseVerbraucher(s, von, richtung)
       if (!schuss) continue
       if (schuss.gehoben) {
-        const neu = s.plaetze[von]?.wert
-        const alt = vorher[von]
-        if (alt !== null && neu !== undefined) buch.aendere(von, schuss.text, neu - alt)
-        if (!bezogen.has(von)) {
-          bezogen.add(von)
-          s.schichtkasse += vorher[von] ?? s.plaetze[von]!.wert
-        }
+        const neu = s.plaetze[schuss.nach]?.wert
+        const alt = vorher[schuss.nach]
+        if (alt !== null && neu !== undefined) buch.aendere(schuss.nach, schuss.text, neu - alt)
       }
       buch.schritt({
         titel: 'Verbraucher',
@@ -237,11 +233,11 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, richtung: Richtung, gest
         orte: [schuss.von, schuss.nach],
         treffer: [],
         nachher: cloneState(s),
-        wirkungen: [{ von: schuss.nach, nach: schuss.von, art: 'verbrauch' }],
+        wirkungen: [{ von: schuss.von, nach: schuss.nach, art: 'verbrauch' }],
         konten: structuredClone(buch.konten),
         richtung,
         phase: RICHTUNG_TEXT[richtung],
-        linie: schuss.gehoben ? [schuss.nach, schuss.von] : undefined,
+        linie: schuss.gehoben ? [schuss.von, schuss.nach] : undefined,
         paar: [schuss.von, schuss.nach],
       })
     }
@@ -359,10 +355,9 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
     s.letzteRichtung = richtung
     buch.schritt(schrittVon(s, 'Richtung', `Richtung: ${RICHTUNG_TEXT[richtung]}.`, [], { richtung, phase: RICHTUNG_TEXT[richtung] }))
     const vorherUran = s.plaetze.map((z) => (z?.teil === 'uran' ? z.wert : null))
-    const bezogen = new Set<number>()
     const gegeben = new Set<number>()
     const wasserTreffer = new Set<number>()
-    kanten = phaseAusbreitung(s, buch, richtung, gestiegen, wasserTreffer, bezogen, gegeben)
+    kanten = phaseAusbreitung(s, buch, richtung, gestiegen, wasserTreffer, gegeben)
     s.plaetze.forEach((z, p) => {
       if (z?.teil === 'uran' && vorherUran[p] !== null && z.wert > vorherUran[p]!) gestiegen.add(p)
     })

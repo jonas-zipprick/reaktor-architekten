@@ -26,7 +26,7 @@ const WORT: Record<Richtung, string> = {
 }
 
 /** Quellen in der gewählten Richtung. Zweite Leserichtung: West nach Ost, Nord nach Süd. */
-export function quellenInRichtung(s: GameState, richtung: Richtung, teil: 'netz' | 'wasser'): number[] {
+export function quellenInRichtung(s: GameState, richtung: Richtung, teil: 'netz' | 'wasser' | 'elektrizitaet'): number[] {
   const { breite, hoehe } = s.brett
   const zelle = (r: number, c: number) => r * breite + c
   const passt = (p: number) => s.plaetze[p]?.teil === teil
@@ -55,21 +55,21 @@ export function beruehrtTurbine(s: GameState, p: number): boolean {
   return s.brett.turbinen.some((t) => p === t || offeneNachbarn(s.brett, t).includes(p))
 }
 
-/** In der gewählten Richtung, ein Feld weit. Trifft der Verbraucher einen Frequenzwürfel, wird Energie auf ihn geschoben und er steigt um 1. */
+/** In der gewählten Richtung schiebt der Frequenzwürfel Energie ein Feld weit. Trifft sie einen Verbraucher, steigt er um 1. */
 export function schiesseVerbraucher(s: GameState, von: number, richtung: Richtung): Schuss | null {
-  const kunde = s.plaetze[von]
-  if (!kunde || kunde.teil !== 'netz') return null
+  const freq = s.plaetze[von]
+  if (!freq || freq.teil !== 'elektrizitaet') return null
   const nach = feldInRichtung(s, von, richtung)
   if (nach === null) return null
-  const ziel = s.plaetze[nach]
-  if (!ziel || ziel.teil !== 'elektrizitaet') {
+  const kunde = s.plaetze[nach]
+  if (!kunde || kunde.teil !== 'netz') {
     return {
       von,
       nach,
       getroffen: false,
       gesenkt: false,
       gehoben: false,
-      text: `Verbraucher ${kunde.wert} trifft nach ${WORT[richtung]} keinen Frequenzwürfel.`,
+      text: `Frequenz ${freq.wert} schiebt nach ${WORT[richtung]}. Kein Verbraucher getroffen.`,
     }
   }
   const vorher = kunde.wert
@@ -80,7 +80,7 @@ export function schiesseVerbraucher(s: GameState, von: number, richtung: Richtun
       getroffen: true,
       gesenkt: false,
       gehoben: false,
-      text: `Frequenz ${ziel.wert} schiebt nach ${WORT[richtung]} Energie auf Verbraucher ${vorher}.\nVerbraucher bleibt ${vorher}.`,
+      text: `Frequenz ${freq.wert} schiebt nach ${WORT[richtung]} Energie auf Verbraucher ${vorher}.\nVerbraucher bleibt ${vorher}.`,
     }
   }
   kunde.wert = vorher + 1
@@ -90,7 +90,7 @@ export function schiesseVerbraucher(s: GameState, von: number, richtung: Richtun
     getroffen: true,
     gesenkt: false,
     gehoben: true,
-    text: `Frequenz ${ziel.wert} schiebt nach ${WORT[richtung]} Energie auf Verbraucher ${vorher}.\nVerbraucher steigt auf ${kunde.wert}.`,
+    text: `Frequenz ${freq.wert} schiebt nach ${WORT[richtung]} Energie auf Verbraucher ${vorher}.\nVerbraucher steigt auf ${kunde.wert}.`,
   }
 }
 
