@@ -1,6 +1,6 @@
 import { kantenDerRichtung, RICHTUNG_FEST, RICHTUNGEN, RICHTUNG_TEXT, type Richtung } from './ausbreitung.ts'
 import { offeneNachbarn } from './brett.ts'
-import { neuerKontext, werteKante } from './interaktion.ts'
+import { frequenzQuellen, neuerKontext, sendeFrequenz, werteKante } from './interaktion.ts'
 import { sendeNeutron, uranInRichtung } from './neutron.ts'
 import { quellenInRichtung, schiesseTurbine, schiesseVerbraucher } from './schuss.ts'
 import { sendeWaerme, waermeQuellen } from './teilchen.ts'
@@ -170,6 +170,29 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, richtung: Richtung, gest
         phase: RICHTUNG_TEXT[richtung],
         linie: kante.linie,
         paar: [kante.a, kante.b],
+      })
+    }
+    for (const von of frequenzQuellen(s, richtung)) {
+      const vorher = s.plaetze.map((z) => (z ? z.wert : null))
+      const flug = sendeFrequenz(s, von, richtung)
+      if (!flug) continue
+      for (const p of [flug.von, flug.nach]) {
+        const alt = vorher[p]
+        const neu = s.plaetze[p]?.wert
+        if (alt !== null && neu !== undefined && neu !== alt) buch.aendere(p, flug.text, neu - alt)
+      }
+      buch.schritt({
+        titel: 'Frequenz',
+        zeilen: flug.text.split('\n').map((text) => ({ text, ton: 'info' as const })),
+        orte: [flug.von, flug.nach],
+        treffer: [],
+        nachher: cloneState(s),
+        wirkungen: [{ von: flug.von, nach: flug.nach, art: 'wasser' }],
+        konten: structuredClone(buch.konten),
+        richtung,
+        phase: RICHTUNG_TEXT[richtung],
+        linie: flug.menge > 0 ? [flug.von, flug.nach] : undefined,
+        paar: [flug.von, flug.nach],
       })
     }
     for (const von of quellenInRichtung(s, richtung, 'wasser')) {

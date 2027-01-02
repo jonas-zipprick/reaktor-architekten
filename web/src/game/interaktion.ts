@@ -1,4 +1,6 @@
-import type { GameState, Stueck } from './types.ts'
+import type { Richtung } from './ausbreitung.ts'
+import { balkenZwischen } from './brett.ts'
+import type { GameState } from './types.ts'
 
 export interface WirkungKante {
   text: string
@@ -16,14 +18,6 @@ export const neuerKontext = (): KantenKontext => ({ verbunden: new Set() })
 
 const leer: WirkungKante = { text: '', geaendert: [], schaden: 0, gestiegen: [] }
 
-const name = (z: Stueck): string => {
-  if (z.teil === 'wasser') return `Wasser ${z.wert}`
-  if (z.teil === 'uran') return `Uran ${z.wert}`
-  if (z.teil === 'elektrizitaet') return `Frequenz ${z.wert}`
-  if (z.teil === 'stab') return `Kontrollstab ${z.wert}`
-  return `Verbraucher ${z.wert}`
-}
-
 function setze(s: GameState, p: number, wert: number): void {
   const z = s.plaetze[p]
   if (!z) return
@@ -36,27 +30,80 @@ export function werteKante(s: GameState, a: number, b: number, _kontext: KantenK
   const za = s.plaetze[a]
   const zb = s.plaetze[b]
   if (!za || !zb) return leer
-  const paar = `${name(za)} ↔ ${name(zb)}`
+  return leer
+}
 
-  if (za.teil === 'elektrizitaet' && zb.teil === 'elektrizitaet' && s.balance.frequenzTausch) {
-    const vorherA = za.wert
-    const vorherB = zb.wert
-    const diff = Math.abs(vorherA - vorherB)
-    if (diff < 1 || vorherA === vorherB) return { ...leer, text: `${paar}. Keine Übertragung.` }
-    const menge = Math.min(s.balance.waermeMenge, 1)
-    if (menge <= 0) return leer
-    const hoch = vorherA > vorherB ? a : b
-    const tief = vorherA > vorherB ? b : a
-    if (s.plaetze[hoch]!.wert - menge < s.balance.minWert || s.plaetze[tief]!.wert + menge > s.balance.maxWert) return leer
-    setze(s, hoch, s.plaetze[hoch]!.wert - menge)
-    setze(s, tief, s.plaetze[tief]!.wert + menge)
+const SCHRITT: Record<Richtung, [number, number]> = {
+  NS: [1, 0],
+  SN: [-1, 0],
+  WO: [0, 1],
+  OW: [0, -1],
+}
+
+const WORT: Record<Richtung, string> = {
+  NS: 'Süden',
+  SN: 'Norden',
+  WO: 'Osten',
+  OW: 'Westen',
+}
+
+export interface FrequenzFlug {
+  von: number
+  nach: number
+  text: string
+  menge: number
+}
+
+/** Frequenzwürfel in der gewählten Richtung. Dieselbe Leserichtung wie die Wärme. */
+export function frequenzQuellen(s: GameState, richtung: Richtung): number[] {
+  const { breite, hoehe } = s.brett
+  const zelle = (r: number, c: number) => r * breite + c
+  const out: number[] = []
+  if (richtung === 'NS' || richtung === 'SN') {
+    const reihen = richtung === 'NS' ? [...Array(hoehe).keys()] : [...Array(hoehe).keys()].map((i) => hoehe - 1 - i)
+    for (const r of reihen) for (let c = 0; c < breite; c++) if (s.plaetze[zelle(r, c)]?.teil === 'elektrizitaet') out.push(zelle(r, c))
+    return out
+  }
+  const spalten = richtung === 'WO' ? [...Array(breite).keys()] : [...Array(breite).keys()].map((i) => breite - 1 - i)
+  for (const c of spalten) for (let r = 0; r < hoehe; r++) if (s.plaetze[zelle(r, c)]?.teil === 'elektrizitaet') out.push(zelle(r, c))
+  return out
+}
+
+function nachbarInRichtung(s: GameState, p: number, richtung: Richtung): number | null {
+  const [dr, dc] = SCHRITT[richtung]
+  const r = Math.floor(p / s.brett.breite) + dr
+  const c = (p % s.brett.breite) + dc
+  if (r < 0 || c < 0 || r >= s.brett.hoehe || c >= s.brett.breite) return null
+  const q = r * s.brett.breite + c
+  if (balkenZwischen(s.brett, p, q) === 'dicht') return null
+  return q
+}
+
+/** Eine höhere Frequenz gibt 1 in Flugrichtung an eine niedrigere. Umgekehrt passiert nichts. */
+export function sendeFrequenz(s: GameState, von: number, richtung: Richtung): FrequenzFlug | null {
+  if (!s.balance.frequenzTausch) return null
+  const quelle = s.plaetze[von]
+  if (!quelle || quelle.teil !== 'elektrizitaet') return null
+  const nach = nachbarInRichtung(s, von, richtung)
+  if (nach === null) return null
+  const ziel = s.plaetze[nach]
+  if (!ziel || ziel.teil !== 'elektrizitaet') return null
+  const vorherVon = quelle.wert
+  const vorherNach = ziel.wert
+  if (vorherVon <= vorherNach || vorherVon - 1 < s.balance.minWert || vorherNach + 1 > s.balance.maxWert) {
     return {
-      text: `${paar}. Unterschied: ${diff}. Übertragung: ${menge}. Ergebnis: Frequenz ${s.plaetze[a]!.wert} ↔ Frequenz ${s.plaetze[b]!.wert}`,
-      geaendert: [a, b],
-      schaden: 0,
-      gestiegen: [],
+      von,
+      nach,
+      menge: 0,
+      text: `Frequenz ${vorherVon} sendet nach ${WORT[richtung]} auf Frequenz ${vorherNach}.\nÜbertragung: 0\nErgebnis: Frequenz ${vorherVon} und Frequenz ${vorherNach}`,
     }
   }
-
-  return leer
+  setze(s, von, vorherVon - 1)
+  setze(s, nach, vorherNach + 1)
+  return {
+    von,
+    nach,
+    menge: 1,
+    text: `Frequenz ${vorherVon} sendet nach ${WORT[richtung]} auf Frequenz ${vorherNach}.\nÜbertragung: 1\nErgebnis: Frequenz ${s.plaetze[von]!.wert} und Frequenz ${s.plaetze[nach]!.wert}`,
+  }
 }

@@ -73,6 +73,10 @@ export function ereignisKurz(schritt: { titel: string; zeilen: { text: string }[
     return 'Wärme'
   }
   if (schritt.titel === 'Kante') return 'Frequenz gleicht'
+  if (schritt.titel === 'Frequenz') {
+    if (text.includes('Übertragung: 0')) return 'Frequenz bleibt'
+    return 'Frequenz gibt'
+  }
   if (schritt.titel === 'Turbine') {
     if (text.includes('Kein Frequenz')) return 'Turbine daneben'
     if (text.includes('bleibt')) return 'Turbine ohne Wirkung'

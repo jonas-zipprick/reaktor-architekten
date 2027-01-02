@@ -507,6 +507,19 @@ describe('Auftrag Abschnitt 16', () => {
     expect(lauf.state.plaetze.every((z) => z?.teil === 'elektrizitaet')).toBe(true)
   })
 
+  it('überträgt Frequenz nur von der höheren zur niedrigeren in Flugrichtung', () => {
+    const ost = brettMit(2, 1, [null, null])
+    ost.plaetze = [st('elektrizitaet', 3), st('elektrizitaet', 2)]
+    ost.balance = { ...ost.balance, frequenzTausch: 1, wasserTausch: 0, uranWasser: 0, turbineWirkung: 0 }
+    const nachOst = simulationsTakt(ost, { leise: true, wurf: false, richtung: 'WO', nurAusbreitung: true })
+    expect(nachOst.state.plaetze.map((z) => z?.wert)).toEqual([2, 3])
+    const west = brettMit(2, 1, [null, null])
+    west.plaetze = [st('elektrizitaet', 3), st('elektrizitaet', 2)]
+    west.balance = { ...west.balance, frequenzTausch: 1, wasserTausch: 0, uranWasser: 0, turbineWirkung: 0 }
+    const nachWest = simulationsTakt(west, { leise: true, wurf: false, richtung: 'OW', nurAusbreitung: true })
+    expect(nachWest.state.plaetze.map((z) => z?.wert)).toEqual([3, 2])
+  })
+
   it('aktiviert Turbine und Stabpaar je Runde nur einmal und endet ohne Schleife', () => {
     const s = brettMit(3, 1, [null, null, null])
     s.brett.turbinen = [0, 1]

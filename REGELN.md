@@ -64,7 +64,7 @@ Wasser gibt 1 an das Wasser in Flugrichtung, wenn es mindestens 2 wärmer ist, u
 
 Uran heizt das Wasser in Flugrichtung, wenn das Wasser kälter ist, höchstens bis zum eigenen Uranwert und höchstens um die Quellenwärme. Es sinkt um die abgegebene Wärme, nicht unter 1. Das Wasser bleibt Wasser. Uran heizt kein Wasser, das nicht in Flugrichtung liegt.
 
-Zwei benachbarte Frequenzwürfel geben 1 weiter, wenn ihre Kante drankommt und ihre Werte sich unterscheiden. Der höhere sinkt um 1, der niedrigere steigt um 1. Das gilt auch bei Unterschied 1.
+Eine höhere Frequenz gibt 1 an die Frequenz in Flugrichtung, wenn diese niedriger ist, und sinkt um 1. Die niedrigere steigt um 1. Zeigt die Richtung von der niedrigeren zur höheren, passiert nichts. Gleiche Werte übertragen nichts.
 
 Die gewählte Richtung bestimmt die Flugrichtung der Wärme:
 
@@ -77,7 +77,7 @@ Die gewählte Richtung bestimmt die Flugrichtung der Wärme:
 
 Nord nach Süd beginnt in der obersten Reihe und geht mit jeder Reihe nach Süden. Süd nach Nord beginnt unten. West nach Ost beginnt links, Ost nach West rechts. Innerhalb einer Reihe geht es von West nach Ost, innerhalb einer Spalte von Nord nach Süd.
 
-Zuerst fliegen in der Richtung die Neutronen, dann die Wärmeteilchen, dann die Frequenzkanten, dann die Turbinenschüsse, dann die Verbraucherschüsse. Änderungen gelten sofort. Frequenzkanten kommen nur auf der gewählten Achse dran: bei Nord nach Süd und Süd nach Nord die senkrechten Kanten, bei West nach Ost und Ost nach West die waagerechten. Die andere Achse bleibt in dieser Runde stehen.
+Zuerst fliegen in der Richtung die Neutronen, dann die Wärmeteilchen, dann die Frequenzübertragung, dann die Turbinenschüsse, dann die Verbraucherschüsse. Änderungen gelten sofort. Frequenz überträgt nur in der gewählten Richtung, nicht quer dazu.
 
 Beispiel, Nord nach Süd, drei Wasser untereinander 6, 3, 2: zuerst 5, 4, 2, am Ende 5, 3, 3.
 

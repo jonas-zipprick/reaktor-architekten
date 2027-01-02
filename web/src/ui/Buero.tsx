@@ -58,7 +58,7 @@ const WERTE: Record<keyof Balance, string> = {
   uranWasser: 'Uran heizt Wasser',
   uranUran: 'Uran sendet Neutronen',
   stabWirkung: 'Kontrollstab wirkt',
-  frequenzTausch: 'Frequenz gleicht sich aus',
+  frequenzTausch: 'Frequenz überträgt in Flugrichtung',
   turbineWirkung: 'Turbine wirkt',
 }
 
