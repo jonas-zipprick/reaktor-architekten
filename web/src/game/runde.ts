@@ -1,7 +1,7 @@
 import { simulationsTakt, versorgtMoeglich } from './simulation.ts'
 import type { GameState, Step } from './types.ts'
 
-export { beruehrtTurbine, freieNachbarn, frequenzOrte, naturRisiko, simulationsTakt, uranQuellen, verbraucherOrte, versorgtMoeglich, waehleRichtung, wertSumme, wuerfleBedarf } from './simulation.ts'
+export { beruehrtTurbine, freieNachbarn, frequenzOrte, naturRisiko, senkeVerbraucher, simulationsTakt, uranQuellen, verbraucherOrte, versorgtMoeglich, waehleRichtung, wertSumme } from './simulation.ts'
 
 export function verbunden(s: GameState): boolean {
   return versorgtMoeglich(s)

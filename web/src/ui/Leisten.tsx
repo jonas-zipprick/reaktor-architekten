@@ -104,11 +104,12 @@ export function ereignisKurz(schritt: { titel: string; zeilen: { text: string }[
     return 'Turbine hebt'
   }
   if (schritt.titel === 'Verbraucher') {
-    if (text.includes('Kein Frequenz')) return 'Schuss daneben'
-    if (text.includes('bleibt')) return 'Frequenz bleibt'
-    if (text.includes('sinkt')) return 'Frequenz sinkt'
+    if (text.includes('keinen Frequenz')) return 'Verbrauch daneben'
+    if (text.includes('bleibt')) return 'Verbraucher bleibt'
+    if (text.includes('steigt')) return 'Verbraucher steigt'
     return 'Verbraucher'
   }
+  if (schritt.titel === 'Verbrauch') return text.includes('behält') ? 'Verbraucher würfelt' : 'Verbraucher steht'
   if (schritt.titel === 'Uran') return 'Uran kühlt'
   if (schritt.titel === 'Verbraucherschäden') return 'Verbraucher zerstört'
   if (schritt.titel === 'Ufer') return 'Ufer kühlt'

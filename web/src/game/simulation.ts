@@ -72,12 +72,26 @@ export function waehleRichtung(s: GameState, vorgabe?: Richtung): Richtung {
   return RICHTUNGEN[nextInt(s, RICHTUNGEN.length)]
 }
 
-/** Angeschlossene Verbraucher würfeln zu Rundenbeginn, vor den Spieleraktionen. */
-export function wuerfleBedarf(s: GameState): void {
+/** Am Zugende würfelt jeder Verbraucher, bis ein Ergebnis niedriger ist als sein Wert, und behält dieses Ergebnis. Verbraucher 1 bleibt stehen. */
+export function senkeVerbraucher(s: GameState): { ort: number; vorher: number; wuerfe: number[]; nachher: number }[] {
+  const out: { ort: number; vorher: number; wuerfe: number[]; nachher: number }[] = []
   for (const p of verbraucherOrte(s)) {
-    if (!offeneNachbarn(s.brett, p).some((q) => istFreq(s.plaetze[q]))) continue
-    s.plaetze[p]!.wert = 1 + nextInt(s, 6)
+    const kunde = s.plaetze[p]!
+    const vorher = kunde.wert
+    if (vorher <= s.balance.minWert) {
+      out.push({ ort: p, vorher, wuerfe: [], nachher: vorher })
+      continue
+    }
+    const wuerfe: number[] = []
+    let wurf = 0
+    do {
+      wurf = 1 + nextInt(s, 6)
+      wuerfe.push(wurf)
+    } while (wurf >= vorher)
+    kunde.wert = wurf
+    out.push({ ort: p, vorher, wuerfe, nachher: kunde.wert })
   }
+  return out
 }
 
 function schrittVon(s: GameState, titel: string, text: string, orte: number[], extra: Partial<Step> = {}): Step {
@@ -208,13 +222,13 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, richtung: Richtung, gest
       const vorher = s.plaetze.map((z) => (z ? z.wert : null))
       const schuss = schiesseVerbraucher(s, von, richtung)
       if (!schuss) continue
-      if (schuss.gesenkt) {
-        const alt = vorher[schuss.nach]
-        const neu = s.plaetze[schuss.nach]?.wert
-        if (alt !== null && neu !== undefined) buch.aendere(schuss.nach, schuss.text, neu - alt)
+      if (schuss.gehoben) {
+        const neu = s.plaetze[von]?.wert
+        const alt = vorher[von]
+        if (alt !== null && neu !== undefined) buch.aendere(von, schuss.text, neu - alt)
         if (!bezogen.has(von)) {
           bezogen.add(von)
-          s.schichtkasse += s.plaetze[von]!.wert
+          s.schichtkasse += vorher[von] ?? s.plaetze[von]!.wert
         }
       }
       buch.schritt({
@@ -223,11 +237,11 @@ function phaseAusbreitung(s: GameState, buch: Laufbuch, richtung: Richtung, gest
         orte: [schuss.von, schuss.nach],
         treffer: [],
         nachher: cloneState(s),
-        wirkungen: [{ von: schuss.von, nach: schuss.nach, art: 'verbrauch' }],
+        wirkungen: [{ von: schuss.nach, nach: schuss.von, art: 'verbrauch' }],
         konten: structuredClone(buch.konten),
         richtung,
         phase: RICHTUNG_TEXT[richtung],
-        linie: schuss.gesenkt ? [schuss.von, schuss.nach] : undefined,
+        linie: schuss.gehoben ? [schuss.nach, schuss.von] : undefined,
         paar: [schuss.von, schuss.nach],
       })
     }
@@ -361,6 +375,14 @@ export function simulationsTakt(s0: GameState, opt: TaktOpt = {}): Lauf {
   if (opt.nurAusbreitung) return { state: s, steps: buch.steps, geschmolzen: null, verseucht: false, konten: buch.konten, kanten }
   phaseVerseuchung(s, buch)
   const verseucht = phaseNatur(s, buch, wurf)
+  const gesenkt = senkeVerbraucher(s)
+  if (gesenkt.length) {
+    for (const eintrag of gesenkt) {
+      if (eintrag.nachher !== eintrag.vorher) buch.aendere(eintrag.ort, 'Verbrauch würfelt', eintrag.nachher - eintrag.vorher)
+    }
+    const text = gesenkt.map((eintrag) => eintrag.wuerfe.length ? `Verbraucher ${eintrag.vorher} würfelt ${eintrag.wuerfe.join(', ')} und behält ${eintrag.nachher}.` : `Verbraucher ${eintrag.vorher} bleibt stehen.`).join('\n')
+    buch.schritt(schrittVon(s, 'Verbrauch', text, gesenkt.map((eintrag) => eintrag.ort), { konten: structuredClone(buch.konten) }))
+  }
   const geschmolzen = phaseBrennstoff(s, buch, gestiegen)
   return { state: s, steps: buch.steps, geschmolzen, verseucht, konten: buch.konten, kanten }
 }

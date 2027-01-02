@@ -213,7 +213,7 @@ function RichtungVergleich({ spiel, sag }: { spiel: Spiel; sag: (t: string) => v
   return (
     <>
       <h3>Ausbreitung</h3>
-      <p className="buero-hinweis">Beim Rundenende wählt der Spieler eine Richtung. Neutronen, Wärmeteilchen, Verbraucherschüsse und Turbinenschüsse fliegen nur dorthin. Eine zweite Phase gibt es nicht. Frequenzkanten laufen nur auf dieser Achse.</p>
+      <p className="buero-hinweis">Beim Rundenende wählt der Spieler eine Richtung. Neutronen, Wärmeteilchen, Turbinenschüsse und die Energie zu den Verbrauchern fliegen nur dorthin. Eine zweite Phase gibt es nicht. Frequenzkanten laufen nur auf dieser Achse.</p>
       <div className="reihe">
         {RICHTUNGEN.map((r) => (
           <button key={r} className={`knopf leise ${richtung === r ? 'haupt' : ''}`} onClick={() => setRichtung(r)}>

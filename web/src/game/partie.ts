@@ -1,7 +1,7 @@
 import { baueBrett, plaetzeZahl } from './brett.ts'
 import { LEHR_BALANCE, ZWEITE_BALANCE, mergeBalance } from './config.ts'
 import { hashSeed } from './rng.ts'
-import { simulationsTakt, verbraucherOrte, wuerfleBedarf } from './simulation.ts'
+import { simulationsTakt, verbraucherOrte } from './simulation.ts'
 import type { Balance, GameState, Player, Result, Step, Szenario } from './types.ts'
 import { cloneState, handgriffeFuer } from './zuege.ts'
 
@@ -107,7 +107,6 @@ export function neuePartie(start: Start): GameState {
     begonnen: 0,
     letzteRichtung: null,
   }
-  wuerfleBedarf(s)
   return s
 }
 
@@ -193,7 +192,6 @@ function abschliessen(b: { state: GameState; steps: Step[]; verseucht: boolean; 
   next.runde += 1
   next.angefasst = false
   next.letzteRichtung = null
-  wuerfleBedarf(next)
   return { state: next, steps: [...steps, ...b.steps] }
 }
 
@@ -227,7 +225,6 @@ export function uebergeben(s: GameState, leise = false): Result & Partial<Ablauf
     next.angefasst = false
     next.handgriffe = handgriffeFuer(next, 0)
     next.phase = 'uebergabe'
-    wuerfleBedarf(next)
     return { ok: true, state: next, steps: [] }
   }
   next.wassili = true
