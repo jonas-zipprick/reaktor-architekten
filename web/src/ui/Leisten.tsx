@@ -109,7 +109,7 @@ export function ereignisKurz(schritt: { titel: string; zeilen: { text: string }[
     if (text.includes('steigt')) return 'Verbraucher steigt'
     return 'Verbraucher'
   }
-  if (schritt.titel === 'Übergabe') return text.includes('rot') ? 'Verbraucher rot' : 'Verbraucher auf 1'
+  if (schritt.titel === 'Übergabe') return text.includes('rot') ? 'Verbraucher rot' : 'Verbraucher zerstört'
   if (schritt.titel === 'Uran') return 'Uran kühlt'
   if (schritt.titel === 'Verbraucherschäden') return 'Verbraucher zerstört'
   if (schritt.titel === 'Ufer') return 'Ufer kühlt'

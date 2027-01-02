@@ -8,7 +8,7 @@ Die vollständigen Regeln stehen in [REGELN.md](REGELN.md), in der App unter „
 
 - Teil antippen, dann einen leuchtenden Platz oder eine Ablage antippen. Ziehen geht auch.
 - Langes Drücken oder Rechtsklick erklärt jeden Platz, jede Ablage und das Netz.
-- Die vier Richtungsknöpfe stehen wie Pfeiltasten. Jeder Knopf zeigt nur einen Pfeil in die Flugrichtung: unten ist Nord nach Süd, oben Süd nach Nord, rechts West nach Ost, links Ost nach West. Ein Klick beendet die Runde. Neutronen, Wärmeteilchen und die Schüsse von Turbine und Verbraucher fliegen nur dorthin.
+- Die vier Richtungsknöpfe stehen wie Pfeiltasten. Jeder Knopf zeigt nur einen Pfeil in die Flugrichtung: unten ist Nord nach Süd, oben Süd nach Nord, rechts West nach Ost, links Ost nach West. Ein Klick beendet die Runde. Neutronen, Wärmeteilchen, Turbinenschüsse und die Energie zu den Verbrauchern fliegen nur dorthin.
 - Tasten: `1` bis `4` oder N/S/O/W wählen die Richtung, `Strg+Z` nimmt einen Handgriff zurück, `Esc` legt das Teil zurück, Tab und Enter bedienen das Brett.
 - Das Konstruktionsbüro im Menü enthält Balancewerte, Seeds, Testszenarien und Playtest-Berichte.
 

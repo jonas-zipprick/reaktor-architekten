@@ -50,7 +50,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
     <Blatt titel="Regelheft" onZu={onZu} breit>
       <section className="regeln-kurz">
         <p>
-          <b>Ziel.</b> Alle bedienen nacheinander dasselbe Kraftwerk. Trifft Energie einen Verbraucher, steigt er um 1, höchstens bis 6. Bei der Schichtübergabe werden die Verbraucher rot und gehen danach auf 1. Die Übergabe macht die Schichtkasse zu deinem Geld. Wer am Schalter sitzt, wenn der Kern schmilzt, verliert die Schichtkasse und die Hälfte seines Vermögens. Am Ende gewinnt, wer am meisten hat.
+          <b>Ziel.</b> Alle bedienen nacheinander dasselbe Kraftwerk. Trifft Energie einen Verbraucher, steigt er um 1, höchstens bis 6. Der Verbraucher sendet nichts. Bei der Schichtübergabe wird ein Verbraucher auf 1 oder 6 zerstört. Die anderen bleiben. Die Übergabe macht die Schichtkasse zu deinem Geld. Wer am Schalter sitzt, wenn der Kern schmilzt, verliert die Schichtkasse und die Hälfte seines Vermögens. Am Ende gewinnt, wer am meisten hat.
         </p>
         <p>
           <b>Das Brett.</b> Ein quadratisches Raster. Jeder Platz hat höchstens vier Nachbarn: Norden, Osten, Süden und Westen. Diagonalen zählen nicht. Auf jedem Platz liegt höchstens ein Würfel. Der Reaktorkern ist markiert, sein Rand hält die Verseuchung nicht auf. Die Turbine sitzt auf einem Platz. Die unterste Reihe kühlt Wasser am Rundenende. Darunter fließt der Fluss.
@@ -80,7 +80,7 @@ export function Regelheft({ s, onZu }: { s: GameState | null; onZu: () => void }
       </ol>
       <h3>Schicht übergeben</h3>
       <p>
-        Nach mindestens einer Runde und vor dem ersten Handgriff. Erst dann gehört dir die Schichtkasse. Die Verbraucher werden rot und gehen danach auf 1. Allein übernimmt Genosse Wassili für eine Runde, fasst nichts an und behält die Einnahmen. Schmilzt der Kern bei ihm, endet die Partie, und du behältst dein Geld.
+        Nach mindestens einer Runde und vor dem ersten Handgriff. Erst dann gehört dir die Schichtkasse. Ein Verbraucher auf 1 oder 6 wird zerstört. Die anderen bleiben. Allein übernimmt Genosse Wassili für eine Runde, fasst nichts an und behält die Einnahmen. Schmilzt der Kern bei ihm, endet die Partie, und du behältst dein Geld.
       </p>
       <h3>Netz</h3>
       <p>{NETZ_TEXT}</p>

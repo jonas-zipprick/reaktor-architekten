@@ -377,19 +377,36 @@ describe('Stoffe', () => {
     expect(lauf.steps.some((x) => x.titel === 'Verbrauch')).toBe(false)
   })
 
-  it('die Schichtübergabe markiert Verbraucher und setzt sie auf 1', () => {
+  it('ein Verbraucher sendet nichts', () => {
+    const s = brettMit(2, 1, [null, null])
+    s.plaetze = [st('netz', 4), st('elektrizitaet', 3)]
+    s.balance = { ...s.balance, frequenzTausch: 0, wasserTausch: 0, turbineWirkung: 0, uranUran: 0 }
+    const lauf = simulationsTakt(s, { leise: false, wurf: false, richtung: 'WO', nurAusbreitung: true })
+    expect(lauf.state.plaetze[0]?.wert).toBe(4)
+    expect(lauf.state.plaetze[1]?.wert).toBe(3)
+    expect(lauf.steps.filter((x) => x.titel === 'Verbraucher').every((x) => x.paar?.[0] !== 0 && x.linie?.[0] !== 0)).toBe(true)
+  })
+
+  it('die Schichtübergabe zerstört Verbraucher auf 1 oder 6 und lässt die anderen', () => {
     const s = neuePartie({ szenario: 'lehre', spieler: ['Jonas', 'Wassili'], seed: 'uebergabe' })
-    s.plaetze[0] = st('netz', 4)
+    s.plaetze[0] = st('netz', 1)
+    s.plaetze[5] = st('netz', 6)
+    s.plaetze[30] = st('netz', 3)
+    s.plaetze[35] = st('netz', 4)
     s.rundenInSchicht = 1
     s.angefasst = false
     const lauf = uebergeben(s)
     expect(lauf.ok).toBe(true)
     if (!lauf.ok) return
     expect(lauf.steps?.[0]?.titel).toBe('Übergabe')
-    expect(lauf.steps?.[0]?.treffer).toContain(0)
-    expect(lauf.steps?.[0]?.nachher.plaetze[0]?.wert).toBe(4)
-    expect(lauf.steps?.[1]?.nachher.plaetze.every((z) => z?.teil !== 'netz' || z.wert === 1)).toBe(true)
-    expect(lauf.state.plaetze.every((z) => z?.teil !== 'netz' || z.wert === 1)).toBe(true)
+    expect(lauf.steps?.[0]?.treffer).toEqual([0, 5])
+    expect(lauf.steps?.[0]?.nachher.plaetze[0]?.wert).toBe(1)
+    expect(lauf.steps?.[1]?.nachher.plaetze[0]).toBeNull()
+    expect(lauf.steps?.[1]?.nachher.plaetze[5]).toBeNull()
+    expect(lauf.state.plaetze[0]).toBeNull()
+    expect(lauf.state.plaetze[5]).toBeNull()
+    expect(lauf.state.plaetze[30]?.wert).toBe(3)
+    expect(lauf.state.plaetze[35]?.wert).toBe(4)
   })
 })
 

@@ -212,28 +212,31 @@ function abrechnen(s: GameState): void {
   s.schichtkasse = 0
 }
 
-/** Bei der Schichtübergabe werden die Verbraucher rot und gehen danach auf 1. */
-export function setzeVerbraucherZurueck(s: GameState): Step[] {
-  const orte = verbraucherOrte(s)
-  if (!orte.length) return []
+/** Bei der Schichtübergabe wird ein Verbraucher auf 1 oder 6 zerstört. Die anderen bleiben. */
+export function pruefeVerbraucherBeiUebergabe(s: GameState): Step[] {
+  const tot = verbraucherOrte(s).filter((p) => {
+    const wert = s.plaetze[p]?.wert
+    return wert === s.balance.minWert || wert === s.balance.maxWert
+  })
+  if (!tot.length) return []
   const rot: Step = {
     titel: 'Übergabe',
-    zeilen: [{ text: 'Verbraucher werden rot.', ton: 'info' }],
-    orte,
-    treffer: orte,
+    zeilen: [{ text: 'Verbraucher auf 1 oder 6 werden rot.', ton: 'info' }],
+    orte: tot,
+    treffer: tot,
     nachher: cloneState(s),
   }
-  for (const p of orte) {
-    const kunde = s.plaetze[p]
-    if (kunde?.teil === 'netz') kunde.wert = s.balance.minWert
+  for (const p of tot) {
+    s.plaetze[p] = null
+    s.stats.zerstoert++
   }
   return [
     rot,
     {
       titel: 'Übergabe',
-      zeilen: [{ text: 'Verbraucher stehen auf 1.', ton: 'info' }],
-      orte,
-      treffer: [],
+      zeilen: [{ text: 'Verbraucher auf 1 oder 6 sind zerstört.', ton: 'info' }],
+      orte: tot,
+      treffer: tot,
       nachher: cloneState(s),
     },
   ]
@@ -244,8 +247,14 @@ export function uebergeben(s: GameState, leise = false): Result & Partial<Ablauf
   if (!darf.ok) return { ok: false, grund: darf.grund }
   const next = cloneState(s)
   abrechnen(next)
-  const zurueck = setzeVerbraucherZurueck(next)
+  const zurueck = pruefeVerbraucherBeiUebergabe(next)
   if (leise) zurueck.length = 0
+  if (verbraucherOrte(next).length === 0 && next.stats.zerstoert > 0) {
+    next.phase = 'ende'
+    next.ende = { art: 'netzlos', ort: -1, spieler: next.players[next.aktiv].name, verloren: 0, strafe: 0, wassili: false, kette: next.kette.slice(-6) }
+    next.log.push({ runde: next.runde, text: 'Alle Verbraucher sind zerstört. Die Partie endet und wird abgerechnet.', ton: 'info' })
+    return { ok: true, state: next, steps: zurueck }
+  }
   if (!next.solo) {
     next.aktiv = (next.aktiv + 1) % next.players.length
     next.schicht += 1

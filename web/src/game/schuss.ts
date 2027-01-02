@@ -26,7 +26,7 @@ const WORT: Record<Richtung, string> = {
 }
 
 /** Quellen in der gewählten Richtung. Zweite Leserichtung: West nach Ost, Nord nach Süd. */
-export function quellenInRichtung(s: GameState, richtung: Richtung, teil: 'netz' | 'wasser' | 'elektrizitaet'): number[] {
+export function quellenInRichtung(s: GameState, richtung: Richtung, teil: 'wasser' | 'elektrizitaet'): number[] {
   const { breite, hoehe } = s.brett
   const zelle = (r: number, c: number) => r * breite + c
   const passt = (p: number) => s.plaetze[p]?.teil === teil
